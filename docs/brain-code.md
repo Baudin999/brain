@@ -52,6 +52,10 @@ a block whose code does not fit.
 An agent the session sent, a builder or a validator, opens read only, live while it runs, from its own transcript in
 `projects/<folder>/<session-id>/subagents/agent-<id>.jsonl`, found by the `toolUseId` in the `.meta.json` beside it. Its
 row says it runs until that meta says `finished`, since the call of an agent sent in the background gives back at once.
+An agent runs inside the claude that sent it, so one sent before the session's claude that runs now started, as one sent
+before the session moved in or before a crash, or any agent of a session whose claude ended, has stopped, whatever its
+meta says. Claude Code writes no failure of a background agent: its meta says only `finished`, and the notice it sends
+the session says `completed`, so such an agent shows failed only when its Agent call itself gave back an error.
 The transcripts are watched through the system's file events, never polled. Each pane scrolls on its
 own: the conversation, the agents panel beside it and an agent's what-happened view. A pane at its end follows it as
 its content grows, as a diagram is drawn or an image loads, and as its own height shrinks; a pane the user scrolled
@@ -243,8 +247,12 @@ record in `perf/code/`.
 ## The agents a session sent
 
 A session shows every agent it sent in a panel beside its conversation: its kind, what it was sent to do, whether it
-runs, finished, was stopped by you or failed, and how long it ran. A builder and each validator whose brief names the
-builder's agent id are one piece of work, and a readiness check belongs to the agent it checked.
+runs, finished, was stopped or failed, and how long it ran. A mark before its kind says which: a pulsing dot while it
+runs, a square in the yes color once it finished, an open square once it was stopped and a filled one once it failed, in
+the no color; an agent that ended says the time it last wrote. How long a running agent runs counts on by itself. When
+you open an agent, the panel stays beside it with that agent marked, so a click opens another in its place. A builder
+and each validator whose brief names the builder's agent id are one piece of work, and a readiness check belongs to the
+agent it checked: one whose brief names a builder joins that builder's work at once, before its validator is sent.
 
 The panel draws them as a flow by default. The open agent, the session itself, is the root, and a trunk runs down from
 it with a branch to each piece of work and to each agent of no work, such as an Explore agent. A piece of work is two
@@ -252,9 +260,12 @@ lifelines, the builder's on the left and its validator's on the right, in the or
 check a diamond in its verdict's color, which says when it asks questions; each agent a block, which says what it does
 now while it runs; and between the lifelines one line for each step, whose arrow points the way it went: the builder's
 report and each answer to the validator, with their commits, and each round of findings back to the builder. The
-builder's worktree is a mark where it was opened, and another where it was removed. The work ends in its landing, with
-the range it moved the default branch by and its commits, or says where it stands; under it, the work's Navarone
-signals, counted by how they ended. A click on a block or a line opens what the list opens.
+builder's worktree is a mark where it was opened, and another where it was removed. A work that landed ends in a solid
+end node in the yes color with a check, which says it landed on the default branch, with the commit the branch moved
+to, the time it landed and its commits, and its whole lane is ruled in the yes color. A work not landed ends in a dashed
+node that says where it stands: who works on it now, that it waits for a validator, that the validator reported
+without landing it, that it failed or was stopped, or, once its worktree is gone, that it ended without landing. Under
+it, the work's Navarone signals, counted by how they ended. A click on a block or a line opens what the list opens.
 
 The server reads the worktree from the agents' own work: the one Claude Code gave the builder, opened as it started, or
 the one the builder's own Bash call added with git's `worktree add`, opened when that call ran. It was removed when a
@@ -265,21 +276,23 @@ Whether the work landed is asked of git, never of what an agent printed. The wor
 gave the builder, or the one its `worktree add` names: the branch of `-b`, else the one it checks out, else the
 worktree folder's name. The work landed when the reflog of the default branch, the branch the primary checkout is on,
 holds a fast-forward of that branch after the builder started, as the validator's `git merge --ff-only <branch>` writes
-it. The reflog keeps it after the worktree is removed and the branch deleted, and its range holds the commits as they
-landed, so a branch the validator rebased first shows the rebased commits. The last validator's report carries the
-landing.
+it, and, once every agent of the work ended, by the time the last of them wrote. The reflog keeps it after the worktree
+is removed and the branch deleted, and its range holds the commits as they landed, so a branch the validator rebased
+first shows the rebased commits. The landing is a step of the work at the time the reflog gives it, and it shows the
+moment git has it, before the validator reports. The reflog is read again only when the primary checkout's `HEAD`,
+the default branch's reflog file or the reftable's list changed, so a read while nothing moved asks git nothing.
 
 The List setting draws the agents in a column in the order sent, each piece of work joined at its start. The session's
 row counts the agents that still run, so a new agent marks its session without taking the view, and the stop confirm
-names those same agents.
+and the reload button count those same agents.
 
 Each agent opens in a view made for its kind, with its whole conversation one switch away.
 
 - A readiness check, `brain-ready`, shows its verdict, READY or NOT READY, and its questions.
 - A builder and a validator show the trail of their work, top to bottom: the builder's report; each round's findings,
   the message the validator sent the builder with SendMessage, and the builder's answer, what it sent or handed back
-  next, with the commits git printed meanwhile; then each validator's report, and a landing with the commits git says
-  it put on the default branch.
+  next, with the commits git printed meanwhile; each validator's report; and the landing, at the time git's reflog
+  gives it, with the commits git says it put on the default branch.
 
 The server numbers each round: findings by their place among the validators' messages, an answer by how many the
 builder had been sent before it, so messages that cross keep their rounds. A validator's findings reach the builder's

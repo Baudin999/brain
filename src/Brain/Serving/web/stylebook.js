@@ -569,7 +569,8 @@ function demoAgentRow(sent, opened = false) {
 }
 
 // A session's agents as brain code's flow draws them: a piece of work that landed after two rounds, its worktree opened
-// and removed; one whose validator is in round 1; one still building; and an Explore agent of no work.
+// and removed; one whose validator is in round 1; one still building; one whose builder reported and waits for a
+// validator; and an Explore agent of no work.
 const DEMO_FLOW = [
   { tool: 'f1', agent: 'r1', type: 'brain-ready', kind: 'ready', description: 'Check the lens', state: 'finished', verdict: 'NOT READY', asks: true, attached: 'f3', started: '2026-11-06T19:00:00Z', ended: '2026-11-06T19:00:40Z' },
   { tool: 'f2', agent: 'r2', type: 'brain-ready', kind: 'ready', description: 'Check the lens', state: 'finished', verdict: 'READY', attached: 'f3', started: '2026-11-06T19:01:00Z', ended: '2026-11-06T19:01:30Z' },
@@ -583,7 +584,8 @@ const DEMO_FLOW = [
       { kind: 'answer', tool: 'f3', at: '2026-11-06T19:25:00Z', round: 1, commits: 1 },
       { kind: 'findings', tool: 'f5', at: '2026-11-06T19:28:00Z', round: 2, commits: 0 },
       { kind: 'answer', tool: 'f3', at: '2026-11-06T19:31:00Z', round: 2, commits: 1 },
-      { kind: 'verdict', tool: 'f5', at: '2026-11-06T19:35:00Z', commits: 3, landed: 'cbfdcf1..8124cb8' },
+      { kind: 'landed', tool: 'f5', at: '2026-11-06T19:34:30Z', commits: 3, landed: 'cbfdcf1..8124cb8' },
+      { kind: 'verdict', tool: 'f5', at: '2026-11-06T19:35:00Z', commits: 0 },
     ],
   },
   { tool: 'f4', agent: 'r3', type: 'brain-ready', kind: 'ready', description: 'Check the lens review', state: 'finished', verdict: 'READY', attached: 'f5', started: '2026-11-06T19:16:00Z', ended: '2026-11-06T19:16:20Z' },
@@ -599,6 +601,10 @@ const DEMO_FLOW = [
   { tool: 'f7', agent: 'v2', type: 'validator', kind: 'validator', description: 'Validate the dial', state: 'running', work: 'b2', started: '2026-11-06T19:24:00Z', now: 'SendMessage b2' },
   { tool: 'f8', agent: 'x1', type: 'Explore', kind: 'other', description: 'Find the old gauge', state: 'finished', started: '2026-11-06T19:08:00Z', ended: '2026-11-06T19:09:00Z' },
   { tool: 'f9', agent: 'b3', type: 'builder', kind: 'builder', description: 'Build the gauge', state: 'running', work: 'b3', started: '2026-11-06T19:37:00Z', now: 'Edit src/Gauge.cs', steps: [] },
+  {
+    tool: 'f10', agent: 'b4', type: 'builder', kind: 'builder', description: 'Build the knob', state: 'finished', work: 'b4', started: '2026-11-06T19:10:00Z', ended: '2026-11-06T19:40:00Z',
+    steps: [{ kind: 'report', tool: 'f10', at: '2026-11-06T19:40:00Z', round: 0, commits: 2 }],
+  },
 ];
 
 function demoAgentFlow(agents, open = null) {
@@ -832,7 +838,7 @@ function componentsView() {
     h('section', { class: 'doc-section sb-group' },
       h('h2', {}, 'Agent flow, .agent-flow, shared/components/agent-flow.css'),
       stateRow('a session’s agents', [
-        ['three pieces of work and an agent of no work', demoAgentFlow(DEMO_FLOW)],
+        ['four pieces of work and an agent of no work', demoAgentFlow(DEMO_FLOW)],
         ['the validator open', demoAgentFlow(DEMO_FLOW.slice(5, 7), 'f7')],
       ])),
     h('section', { class: 'doc-section sb-group' },
@@ -848,7 +854,7 @@ function componentsView() {
         ['findings', demoTrailStep({ kind: 'findings', round: 1, commits: [] })],
         ['answer', demoTrailStep({ kind: 'answer', round: 1, commits: DEMO_COMMITS })],
         ['report', demoTrailStep({ kind: 'verdict', commits: [] })],
-        ['landed', demoTrailStep({ kind: 'verdict', landed: 'cbfdcf1..8124cb8', commits: DEMO_COMMITS })],
+        ['landed', demoTrailStep({ kind: 'landed', landed: 'cbfdcf1..8124cb8', commits: DEMO_COMMITS })],
       ])),
     h('section', { class: 'doc-section sb-group' },
       h('h2', {}, 'Trail outline, .trail-outline, shared/components/trail-step.js'),
@@ -856,7 +862,7 @@ function componentsView() {
         ['report', demoTrailOutline({ kind: 'report', round: 0, commits: 2 })],
         ['findings', demoTrailOutline({ kind: 'findings', round: 1 })],
         ['answer', demoTrailOutline({ kind: 'answer', round: 1, commits: 1 })],
-        ['landed', demoTrailOutline({ kind: 'verdict', landed: 'cbfdcf1..8124cb8' })],
+        ['landed', demoTrailOutline({ kind: 'landed', landed: 'cbfdcf1..8124cb8', commits: 3 })],
       ])),
     h('section', { class: 'doc-section sb-group' },
       h('h2', {}, 'Navarone signal, .navarone-signal, shared/components/navarone-signal.js'),

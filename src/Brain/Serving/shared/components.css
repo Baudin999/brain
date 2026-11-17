@@ -455,14 +455,33 @@ textarea.field { field-sizing: content; resize: none; min-height: calc(var(--lin
    readiness check's verdict in the yes or the no color. Drawn by shared/components/agent-row.js. */
 
 .row.agent-row { flex-wrap: wrap; }
-.agent-row-kind { color: var(--ink); font: 600 var(--text-2)/1.4 var(--sans); }
+.agent-row-kind { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--ink); font: 600 var(--text-2)/1.4 var(--sans); }
 .agent-row-what { flex-basis: 100%; min-width: 0; color: var(--ink-soft); font-size: var(--text-2); overflow-wrap: anywhere; }
 .agent-row-now { flex-basis: 100%; color: var(--muted); font-size: var(--text-1); overflow-wrap: anywhere; }
 .agent-row-state { color: var(--muted); font-size: var(--text-1); }
 .agent-row[data-state="running"] .agent-row-state { color: var(--focus); }
-.agent-row[data-state="failed"] .agent-row-state { color: var(--no); }
+.agent-row:is([data-state="failed"], [data-state="stopped"]) .agent-row-state { color: var(--no); }
 .agent-row[data-verdict="READY"] .agent-row-state { color: var(--yes); }
 .agent-row[data-verdict="NOT READY"] .agent-row-state { color: var(--no); }
+
+/* The agent mark: whether an agent runs or how it ended, before its kind in the agent row and the agent flow. A running
+   agent's is a dot in the focus color that pulses; a finished one's a square in the yes color; a stopped one's an
+   open square and a failed one's a filled square, both in the no color. Drawn by shared/components/agent-row.js and
+   agent-flow.js. */
+
+.agent-mark { flex: none; width: 8px; height: 8px; border: 2px solid var(--muted); border-radius: var(--radius-1); background: var(--muted); }
+.agent-mark[data-state="running"] { border-color: var(--focus); border-radius: var(--radius-pill); background: var(--focus); animation: agent-mark-pulse 1.6s ease-in-out infinite; }
+.agent-mark[data-state="finished"] { border-color: var(--yes); background: var(--yes); }
+.agent-mark[data-state="stopped"] { border-color: var(--no); background: none; }
+.agent-mark[data-state="failed"] { border-color: var(--no); background: var(--no); }
+
+@keyframes agent-mark-pulse {
+  50% { opacity: .25; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-mark[data-state="running"] { animation: none; }
+}
 
 /* The agent message: words one agent sent another. One from another agent sits on canvas with a bar of the stale
    color at its start and says who sent it; one the agent sent hangs under its call, ruled at its start. Drawn by

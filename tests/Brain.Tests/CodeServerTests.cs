@@ -216,6 +216,36 @@ public sealed partial class CodeServerTests : IDisposable
         Assert.Equal(0, sessions.RootElement.GetProperty("sessions")[0].GetProperty("agents").GetInt32());
     }
 
+    /// <summary>
+    /// An agent runs inside the claude that sent it: one sent before the session's claude that runs now started, as one
+    /// sent before the session moved in or before a crash, was stopped with the claude that sent it, though its meta never
+    /// said so. It lists as stopped, with when it last wrote, its last words are its report, and the session's row counts
+    /// it no longer running.
+    /// </summary>
+    [Fact]
+    public async Task AnAgentSentBeforeTheSessionsClaudeStartedHasStoppedThoughItsMetaNeverSaidSo()
+    {
+        var id = Guid.NewGuid().ToString("D");
+        const string Called = """{"type":"assistant","timestamp":"2020-01-01T10:00:00Z","message":{"content":[{"type":"tool_use","id":"toolu_6","name":"Agent","input":{"subagent_type":"builder","description":"Build","run_in_background":true}}]}}""";
+        WriteTranscript("q", id, $$$"""{"type":"user","cwd":"{{{project}}}","message":{"role":"user","content":"build it"}}""", Called);
+        var agents = Path.Combine(config, "projects", "q", id, "subagents");
+        Directory.CreateDirectory(agents);
+        await Agent(agents, "g1", """{"agentType":"builder","toolUseId":"toolu_6","description":"Build"}""", """{"type":"user","timestamp":"2020-01-01T10:00:01Z","message":{"role":"user","content":"Build it."}}""", """{"type":"assistant","timestamp":"2020-01-01T10:05:00Z","message":{"content":[{"type":"text","text":"Half built."}]}}""");
+        var token = await Trade(Code(windows[0]));
+        await Send(HttpMethod.Post, "/api/start", Json(new { agent = "brain", cwd = project, resume = id }), token: token, origin: server.Origin);
+
+        var listed = await Json(await Send(HttpMethod.Get, $"/api/sent?session={id}", token: token));
+        var view = await Json(await Send(HttpMethod.Get, $"/api/sent-agent?session={id}&tool=toolu_6", token: token));
+        var sessions = await Json(await Send(HttpMethod.Get, "/api/sessions", token: token));
+
+        var ghost = listed.RootElement.GetProperty("agents").EnumerateArray().Single();
+        Assert.Equal("stopped", ghost.GetProperty("state").GetString());
+        Assert.Equal(DateTimeOffset.Parse("2020-01-01T10:05:00Z", System.Globalization.CultureInfo.InvariantCulture), ghost.GetProperty("ended").GetDateTimeOffset());
+        Assert.False(ghost.TryGetProperty("now", out _));
+        Assert.Equal("Half built.", view.RootElement.GetProperty("report").GetString());
+        Assert.Equal(0, sessions.RootElement.GetProperty("sessions")[0].GetProperty("agents").GetInt32());
+    }
+
     [Fact]
     public async Task ASessionMovedInRunsInItsProjectWhereItRanAndShowsItsHistoryAtOnce()
     {
@@ -393,7 +423,13 @@ public sealed partial class CodeServerTests : IDisposable
     private static string Call(string tool, string type, string description) =>
         $$$"""{"type":"assistant","message":{"content":[{"type":"tool_use","id":"{{{tool}}}","name":"Agent","input":{"subagent_type":"{{{type}}}","description":"{{{description}}}","run_in_background":true}}]}}""";
 
-    private static string Stamp(int second) => new DateTimeOffset(2026, 11, 6, 19, 0, 0, TimeSpan.Zero).AddSeconds(second).ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+    /// <summary>
+    /// The time a session's written agents count from: tomorrow, so they were sent after the session's claude started, by
+    /// the claude that runs, as an agent that runs is.
+    /// </summary>
+    private static readonly DateTimeOffset SentFrom = new(DateTime.UtcNow.Date.AddDays(1), TimeSpan.Zero);
+
+    private static string Stamp(int second) => SentFrom.AddSeconds(second).ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
 
     private static string Brief(int second, string text) =>
         $$$"""{"type":"user","timestamp":"{{{Stamp(second)}}}","message":{"role":"user","content":"{{{text}}}"}}""";

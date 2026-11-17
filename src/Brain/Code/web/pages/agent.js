@@ -5,25 +5,37 @@
 // touched. The brief an agent was sent sits behind its own fold, and ids, hashes and the worktree behind the one
 // details fold. The agent's whole conversation is the other side of the switch in the head. The permission requests
 // the agent asked wait at the end of either side, to be answered there; the questions it asked through brain ask stand
-// where it asked them in its conversation, and at the end of what happened. Back returns to the session.
+// where it asked them in its conversation, and at the end of what happened. The session's agents panel stays beside it,
+// with this agent marked, so a click opens another agent in its place. Back returns to the session.
 import { html, nothing } from '/lit-html.js';
 import { conversationView, toEndView } from '/components/conversation.js';
 import { asksView } from '/components/asks.js';
 import { sessionQuestionView } from '/components/session-question.js';
-import { kindLabel, ranFor } from '/components/agent-row.js';
+import { kindLabel, ranFor, clockOf } from '/components/agent-row.js';
 import { verdictView } from '/components/verdict.js';
 import { proseOf, trailView, trailLead, trailDetails } from '/components/trail.js';
 import { signalsView, signalsDetails } from '/components/signals.js';
+import { agentListView } from '/components/agent-list.js';
 
-// What happened, in one sentence: the agent's state, how long it ran, and what it is doing now.
+// When an agent that ended ended, as a lead says it; empty when it wrote nothing.
+function endedAt(sent) {
+  if (!sent.ended) return '';
+  return ` at ${clockOf(sent.ended)}`;
+}
+
+// What happened, in one sentence: the agent's state, when it ended, how long it ran, and what it is doing now.
 function leadOf(view) {
   const sent = view.sent;
   const ran = ranFor(sent, Date.now());
-  if (sent.state === 'failed') return `It failed after ${ran}.`;
-  if (sent.state === 'stopped') return `It was stopped after ${ran}.`;
-  if (sent.state === 'finished') return `It finished after ${ran}.`;
-  if (sent.now) return `It is working, for ${ran} so far. Now: ${sent.now}`;
-  return `It is working, for ${ran} so far.`;
+  let after = '';
+  if (ran) after = `, after ${ran}`;
+  if (sent.state === 'failed') return `It failed${endedAt(sent)}${after}.`;
+  if (sent.state === 'stopped') return `It was stopped${endedAt(sent)}${after}.`;
+  if (sent.state === 'finished') return `It finished${endedAt(sent)}${after}.`;
+  let sofar = '';
+  if (ran) sofar = `, for ${ran} so far`;
+  if (sent.now) return `It is working${sofar}. Now: ${sent.now}`;
+  return `It is working${sofar}.`;
 }
 
 function briefView(view) {
@@ -129,9 +141,10 @@ function titleOf(agent, view) {
 }
 
 // The page of the agent open, { id, name, shows }, in its session, with its view from the server, or null before it
-// came, its conversation and the session's agents; shows is 'happened' or 'conversation'.
+// came, its conversation and the session's agents; agent.shows is 'happened' or 'conversation', and the actions' shows
+// whether the agents panel draws a flow or a list.
 export function agentPage(session, agent, view, conversation, agents, actions) {
-  const { onBack, onAgent, onCall, selected, kinds, onShow, onAnswer, answering, away, onToEnd } = actions;
+  const { onBack, onAgent, onCall, selected, kinds, onShow, onAnswer, answering, away, onToEnd, shows: panelShows } = actions;
   const permissions = asksView(session, session.asks.filter((ask) => ask.call === agent.id), { onAnswer, answering });
   const questions = session.questions.filter((asked) => asked.call === agent.id);
   const questionView = (asked) => sessionQuestionView(session, asked, actions);
@@ -153,6 +166,9 @@ export function agentPage(session, agent, view, conversation, agents, actions) {
         <button aria-pressed=${String(agent.shows === 'conversation')} @click=${() => onShow('conversation')}>Conversation</button>
       </div>
     </header>
-    ${body}
+    <div class="code-body">
+      <div class="code-talk">${body}</div>
+      ${agentListView(agents, agent.id, { shows: panelShows, root: session.agent, onOpen: onAgent })}
+    </div>
   `;
 }

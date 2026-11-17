@@ -170,7 +170,7 @@ internal sealed class CodeSession : IDisposable
         string? prompt = null;
         if (Follow() is { } read)
         {
-            agents = sent.Running(read);
+            agents = sent.Running(read, Live());
             name = read.Name();
             prompt = Prompted(read);
         }
@@ -182,6 +182,23 @@ internal sealed class CodeSession : IDisposable
         }
 
         return new CodeSessionView(Id, Agent, Cwd, alive, answering, why, started, running, asks.All(), questions.All(), agents, name, title, prompt);
+    }
+
+    /// <summary>
+    /// When the session's claude that runs now started, or null when none runs: the agents it sent run inside it, so one
+    /// sent before it started, or while none runs, has stopped.
+    /// </summary>
+    private DateTimeOffset? Live()
+    {
+        lock (gate)
+        {
+            if (run is null || exited || stopped)
+            {
+                return null;
+            }
+        }
+
+        return started;
     }
 
     /// <summary>The name the user gave the session with <c>/rename</c>, or null when it has none.</summary>
@@ -257,7 +274,7 @@ internal sealed class CodeSession : IDisposable
             return new CodeSentList([]);
         }
 
-        return new CodeSentList(sent.All(read, signals, new Landings(Cwd, records)));
+        return new CodeSentList(sent.All(read, Live(), signals, new Landings(Cwd, records)));
     }
 
     /// <summary>
@@ -306,7 +323,7 @@ internal sealed class CodeSession : IDisposable
             throw new BrainException(none);
         }
 
-        if (sent.View(read, toolUseId, signals, new Landings(Cwd, records)) is not { } view)
+        if (sent.View(read, Live(), toolUseId, signals, new Landings(Cwd, records)) is not { } view)
         {
             throw new BrainException(none);
         }

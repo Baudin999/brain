@@ -7,18 +7,21 @@
 // its verdict's color, and says when it asks questions. Between the lifelines, each step that passed between the agents
 // is a line whose arrow points the way the information went: the builder's report and each answer to the validator,
 // each round of findings back to the builder. Where the builder's worktree was opened, and where it was removed, is a
-// mark on its lifeline. The work ends in the landing, with the range it moved the default branch by and its commits,
-// or says where it stands, which only it says; under it, the Navarone signals the work touched, counted by how they
-// ended. A verdict that landed the work is that landing. Which agents are one piece of work is the shared agent work's.
+// mark on its lifeline. Each agent's block carries a mark that pulses while it runs and, once it ended, says how,
+// finished, stopped or failed, with the time it ended. The work ends in the landing the moment git has it, a terminal
+// that says it landed, with the commit the default branch moved to, the time and its commits, and the whole lane turns
+// the landing's color; or the work says where it stands, which only it says: who works on it now, that it waits for a
+// validator, that the validator reported without landing it, or that it ended without landing. Under it, the Navarone
+// signals the work touched, counted by how they ended. Which agents are one piece of work is the shared agent work's.
 //
 // A click opens what the list opens: a block the agent's own view, a line the view of the agent that wrote it at that
-// step, a worktree mark or the signals the builder's view, the landing the validator's at its report. Nothing here
-// keeps state: the flow is drawn from what the server says, and a new block or line moves nothing else.
+// step, a worktree mark or the signals the builder's view, the landing that of the agent that landed it, at the landing.
+// Nothing here keeps state: the flow is drawn from what the server says, and a new block or line moves nothing else.
 //
 // Each agent is the server's shape: { agent, tool, type, kind, description, state, started, ended, work, verdict,
 // attached, asks, now, worktree, steps, signals }; a builder's worktree is { path, opened, removed, removedAt }.
 import { html, nothing } from '/lit-html.js';
-import { kindLabel, ranFor } from '/components/agent-row.js';
+import { kindLabel, stateWords, clockOf } from '/components/agent-row.js';
 import { stepKey } from '/components/trail-step.js';
 import { piecesOf } from '/components/agent-work.js';
 
@@ -74,8 +77,8 @@ function workRows(work) {
     rows.push({ at: timeOf(validator.sent.started), side: 'validator', draws: { agent: validator.sent } });
   }
   for (const step of builder.steps || []) {
-    // A verdict that landed the work is the landing the work ends in.
-    if (step.landed) continue;
+    // The landing is what the work ends in.
+    if (step.kind === 'landed') continue;
     let side = 'both';
     if (step.kind === 'verdict') side = 'validator';
     rows.push({ at: timeOf(step.at), side, draws: { step } });
@@ -115,10 +118,22 @@ function plural(count, word) {
   return `${count} ${word}s`;
 }
 
-// Where the work stands, { end, words }: landed, in review, building, checking, failed, stopped or ended.
+// Where the work stands once nothing of it runs: failed, stopped, ended with its worktree gone, the validator's report
+// without a landing, or waiting for a validator.
+function restingEnd(work, steps) {
+  const all = [work.builder, ...work.validators.map((one) => one.sent)];
+  if (all.some((sent) => sent.state === 'failed')) return { end: 'failed', words: 'It failed before it landed' };
+  if (all.some((sent) => sent.state === 'stopped')) return { end: 'stopped', words: 'It was stopped before it landed' };
+  if (work.builder.worktree?.removed) return { end: 'ended', words: 'It ended without landing' };
+  const last = steps[steps.length - 1];
+  if (last && last.kind === 'verdict') return { end: 'waiting', words: 'The validator reported without landing it' };
+  return { end: 'waiting', words: 'Waiting for a validator' };
+}
+
+// Where the work stands, { end, words }: landed, in review, building, checking, or at rest.
 function workEnd(work) {
   const steps = work.builder.steps || [];
-  const landing = steps.find((step) => step.landed);
+  const landing = steps.find((step) => step.kind === 'landed');
   if (landing) return { end: 'landed', words: 'Landed on the default branch', landing };
   const rounds = roundsOf(work);
   const validators = work.validators.map((one) => one.sent);
@@ -132,25 +147,10 @@ function workEnd(work) {
     return { end: 'building', words: `The builder is answering round ${rounds}` };
   }
   if (checks.some((sent) => sent.state === 'running')) return { end: 'checking', words: 'A readiness check is running' };
-  const all = [work.builder, ...validators];
-  if (all.some((sent) => sent.state === 'failed')) return { end: 'failed', words: 'It failed before it landed' };
-  if (all.some((sent) => sent.state === 'stopped')) return { end: 'stopped', words: 'It was stopped before it landed' };
-  return { end: 'ended', words: 'It ended without landing' };
+  return restingEnd(work, steps);
 }
 
 // ---- Drawing ----
-
-function clockOf(at) {
-  if (!at) return '';
-  return new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-}
-
-// An agent's state and how long it ran, in words.
-function stateWords(sent, now) {
-  const ran = ranFor(sent, now);
-  if (!ran) return sent.state;
-  return `${sent.state} · ${ran}`;
-}
 
 // A readiness check: a gate in its verdict's color, and whether it asks questions.
 function checkView(check, { open, onOpen }) {
@@ -181,7 +181,7 @@ function agentView(sent, { open, now, onOpen, described = true }) {
     <button class="agent-flow-agent" data-kind=${sent.kind} data-state=${sent.state}
       aria-current=${sent.tool === open ? 'true' : 'false'} @click=${() => onOpen(sent.tool)}>
       <span class="agent-flow-agent-head">
-        <span class="agent-flow-agent-kind">${kindLabel(sent)}</span>
+        <span class="agent-flow-agent-kind"><span class="agent-mark" data-state=${sent.state} aria-hidden="true"></span>${kindLabel(sent)}</span>
         <span class="agent-flow-agent-state">${stateWords(sent, now)}</span>
       </span>
       ${what}
@@ -272,8 +272,14 @@ function signalsView(work, onOpen) {
   `;
 }
 
-// Where the work ends: the landing, with its range and commits, which opens the validator's report; or where it
-// stands, in words.
+// The commit a landing moved the default branch to: the end of its range.
+function headOf(range) {
+  const ends = range.split('..');
+  return ends[ends.length - 1];
+}
+
+// Where the work ends: the landing, with the commit it moved the default branch to, when and its commits, which opens
+// the agent that landed it at the landing; or where it stands, in words.
 function endView(end, onOpen) {
   if (end.end !== 'landed') {
     return html`<p class="agent-flow-end" data-end=${end.end}><span class="agent-flow-end-words">${end.words}</span></p>`;
@@ -282,9 +288,11 @@ function endView(end, onOpen) {
   let commits = nothing;
   if (landing.commits > 0) commits = html`<span class="agent-flow-end-commits">${plural(landing.commits, 'commit')}</span>`;
   return html`
-    <button class="agent-flow-end" data-end="landed" @click=${() => onOpen(landing.tool, stepKey(landing))}>
+    <button class="agent-flow-end" data-end="landed" title=${landing.landed} @click=${() => onOpen(landing.tool, stepKey(landing))}>
+      <span class="agent-flow-end-mark" aria-hidden="true"></span>
       <span class="agent-flow-end-words">${end.words}</span>
-      <span class="agent-flow-end-range">${landing.landed}</span>
+      <span class="agent-flow-end-hash">${headOf(landing.landed)}</span>
+      <span class="agent-flow-end-when">${clockOf(landing.at)}</span>
       ${commits}
     </button>
   `;

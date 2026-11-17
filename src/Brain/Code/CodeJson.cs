@@ -187,8 +187,8 @@ internal sealed record CodeDecision(bool Allow, [property: JsonIgnore(Condition 
 
 /// <summary>
 /// One agent a session sent, as the window lists it: its id, the id of the call that sent it, its type and the kind
-/// of view it opens in, what it was sent to do, whether it runs, finished, was stopped or failed, when it started and
-/// last wrote, the id of the builder whose work it is part of, a readiness check's verdict, and the worktree it builds
+/// of view it opens in, what it was sent to do, whether it runs, finished, was stopped or failed, when it started and,
+/// once it ended, when it last wrote, the id of the builder whose work it is part of, a readiness check's verdict, and the worktree it builds
 /// in, with when it was opened and whether it was removed. A readiness check carries the call id of the agent it
 /// checked, <c>Attached</c>, and none when no agent was sent after it yet, and whether its verdict asks questions; a
 /// running agent what it does now; a builder the outline of the steps of its work and the Navarone signals it touched.
@@ -219,7 +219,10 @@ internal sealed record CodeSent(
     public const string Running = "running";
     public const string Finished = "finished";
 
-    /// <summary>The user stopped it, as an interrupt of the session's turn stops the agents it sent, before it finished.</summary>
+    /// <summary>
+    /// It ended before it finished: the user stopped it, as an interrupt of the session's turn stops the agents it sent,
+    /// or the claude that sent it, and ran it, ended.
+    /// </summary>
     public const string Stopped = "stopped";
 
     public const string Failed = "failed";
@@ -269,10 +272,11 @@ internal sealed record CodeTrail(string Builder, IReadOnlyList<CodeStep> Steps, 
 
 /// <summary>
 /// One step of a trail, of a <see cref="Trail"/> kind: the agent that wrote it, when, its words as markdown, the commits
-/// it made, for the validator's report of a work that landed the range git says the landing moved the default branch by,
-/// and the round a step is of: findings by their place among the messages validators sent the builder, from 1; the
-/// builder's word by how many of those it had been sent before it, its report being round 0; null for a validator's
-/// report.
+/// it made, and the round a step is of: findings by their place among the messages validators sent the builder, from 1;
+/// the builder's word by how many of those it had been sent before it, its report being round 0; null for a validator's
+/// report. The landing is a step no agent wrote, <see cref="Trail.Landed"/>: when git's reflog says the default branch
+/// moved, the agent of the work that ran it, no words, the commits it put on the default branch and the range it moved
+/// the default branch by.
 /// </summary>
 internal sealed record CodeStep(
     string Kind,

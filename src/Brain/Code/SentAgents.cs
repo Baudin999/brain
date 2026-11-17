@@ -4,8 +4,10 @@ namespace Brain.Code;
 /// The agents one session sent, read from the metas and transcripts beside the session's own: each in the order the
 /// session sent it, with its kind of view, its state and how long it ran, and for one agent its brief, what it does
 /// now, its report and the trail of the work it is part of, and the worktree it builds in. A validator is part of the
-/// work of the builder its brief names by agent id. Each agent's transcript is kept once found, so a read costs what was
-/// written since.
+/// work of the builder its brief names by agent id. An agent runs inside the claude that sent it, so it runs only while
+/// that claude does: one the session's live claude did not send, as one sent before the session moved in or before a
+/// crash, was stopped with the claude that sent it, whatever its meta says. Each agent's transcript is kept once found,
+/// so a read costs what was written since.
 /// </summary>
 internal sealed class SentAgents
 {
@@ -27,10 +29,11 @@ internal sealed class SentAgents
     /// <summary>
     /// Every agent the session sent, in the order it sent them. Whether a work landed, and the commits the landing put on
     /// the default branch, come from <paramref name="landings"/>, and the work's Navarone signals from <paramref name="signals"/>.
+    /// <paramref name="live"/> is when the session's claude that runs now started, or null when none runs.
     /// </summary>
-    public IReadOnlyList<CodeSent> All(Transcript session, WorkSignals signals, Landings landings)
+    public IReadOnlyList<CodeSent> All(Transcript session, DateTimeOffset? live, WorkSignals signals, Landings landings)
     {
-        var agents = Read(session);
+        var agents = Read(session, live);
         var work = new Work(agents, session.Cwd(), signals, landings);
         var listed = new List<CodeSent>();
         foreach (var agent in agents)
@@ -42,17 +45,18 @@ internal sealed class SentAgents
     }
 
     /// <summary>How many of the agents the session sent still run, by the same state the list shows.</summary>
-    public int Running(Transcript session) => Read(session).Count(agent => agent.Sent.State == CodeSent.Running);
+    public int Running(Transcript session, DateTimeOffset? live) => Read(session, live).Count(agent => agent.Sent.State == CodeSent.Running);
 
     /// <summary>
     /// The agent the session's call <paramref name="toolUseId"/> sent, as its view draws it, or null when the session
     /// sent none by that call. Whether its work landed, and the commits the landing put on the default branch, come from
-    /// <paramref name="landings"/>, and the work's Navarone signals from <paramref name="signals"/>.
+    /// <paramref name="landings"/>, and the work's Navarone signals from <paramref name="signals"/>. <paramref name="live"/>
+    /// is when the session's claude that runs now started, or null when none runs.
     /// </summary>
     // navarone: 0000190
-    public CodeAgentView? View(Transcript session, string toolUseId, WorkSignals signals, Landings landings)
+    public CodeAgentView? View(Transcript session, DateTimeOffset? live, string toolUseId, WorkSignals signals, Landings landings)
     {
-        var agents = Read(session);
+        var agents = Read(session, live);
         var agent = agents.Find(one => one.Meta.ToolUseId == toolUseId);
         if (agent is null)
         {
@@ -65,22 +69,42 @@ internal sealed class SentAgents
         return new CodeAgentView(sent, agent.Brief, agent.Report, trail, agent.Questions);
     }
 
-    /// <summary>Each agent the session sent, with its events, the earliest sent first: by when its transcript starts.</summary>
+    /// <summary>
+    /// Each agent the session sent, with its events, the earliest sent first: by when its transcript starts. One the
+    /// claude that started at <paramref name="live"/> did not send runs no more.
+    /// </summary>
     // navarone: 0000191
-    private List<Agent> Read(Transcript session)
+    private List<Agent> Read(Transcript session, DateTimeOffset? live)
     {
         var calls = session.All();
         var failed = CodeEvent.FailedCalls(calls);
+        var called = CalledAt(calls);
         var metas = WithUnwritten(calls, session.Sent());
         var builders = metas.Where(meta => meta.Type == Agent.BuilderType && meta.Agent.Length > 0).Select(meta => meta.Agent).ToList();
         var agents = new List<Agent>();
         foreach (var meta in metas)
         {
             var events = Opened(meta)?.All() ?? [];
-            agents.Add(new Agent(meta, events, failed, builders));
+            var sender = new Sender(failed, called.GetValueOrDefault(meta.ToolUseId), live);
+            agents.Add(new Agent(meta, events, sender, builders));
         }
 
         return [.. agents.OrderBy(agent => agent.Sent.Started ?? DateTimeOffset.MaxValue)];
+    }
+
+    /// <summary>When the session called each Agent call, by its id; a call whose line has no time is left out.</summary>
+    private static Dictionary<string, DateTimeOffset?> CalledAt(IReadOnlyList<CodeEvent> calls)
+    {
+        var called = new Dictionary<string, DateTimeOffset?>(StringComparer.Ordinal);
+        foreach (var call in calls)
+        {
+            if (call is { Kind: CodeEvent.Agent, Id: { } id, At: { } at })
+            {
+                called[id] = at;
+            }
+        }
+
+        return called;
     }
 
     /// <summary>
@@ -145,6 +169,7 @@ internal sealed class SentAgents
         /// One agent as the list shows it: with the agent it checked and whether it asks questions, for a check; its
         /// worktree; and for a builder the outline of its work and the work's signals.
         /// </summary>
+        // navarone: 0000229
         public CodeSent Listing(Agent agent)
         {
             var attached = CheckedBy(agent);
@@ -174,7 +199,12 @@ internal sealed class SentAgents
             return new CodeTrail(builder.Meta.Agent, piece.Steps, SignalsOf(builder, piece));
         }
 
-        /// <summary>The call id of the agent the check <paramref name="check"/> checked; null for any other agent, and for a check with no agent sent after it.</summary>
+        /// <summary>
+        /// The call id of the agent the check <paramref name="check"/> checked: the builder or validator sent with its
+        /// brief; for a brief that names a builder, as a validator's does, the first validator of that builder sent after
+        /// the check, or the builder itself while none is; else the next builder or validator sent. Null for any other
+        /// agent, and for a check that matches none.
+        /// </summary>
         private string? CheckedBy(Agent check)
         {
             if (check.Sent.Kind != CodeSent.Ready)
@@ -182,23 +212,50 @@ internal sealed class SentAgents
                 return null;
             }
 
-            var works = agents.Where(IsWork).ToList();
             var sentAfter = agents.Skip(agents.IndexOf(check) + 1).Where(IsWork).ToList();
-            if (check.Brief is { } brief)
+            if (check.Brief is not { } brief)
             {
-                var same = sentAfter.Find(one => one.Brief == brief) ?? works.Find(one => one.Brief == brief);
-                if (same is not null)
+                return sentAfter.FirstOrDefault()?.Meta.ToolUseId;
+            }
+
+            var same = sentAfter.Find(one => one.Brief == brief) ?? agents.Where(IsWork).FirstOrDefault(one => one.Brief == brief);
+            if (same is not null)
+            {
+                return same.Meta.ToolUseId;
+            }
+
+            var named = BuilderNamedIn(brief);
+            if (named is null)
+            {
+                return sentAfter.FirstOrDefault()?.Meta.ToolUseId;
+            }
+
+            var validator = sentAfter.Find(one => one.Sent.Kind == CodeSent.Validator && one.Sent.Work == named.Meta.Agent);
+            return (validator ?? named).Meta.ToolUseId;
+        }
+
+        /// <summary>The builder whose agent id <paramref name="brief"/> names, as a validator's brief does; null when it names none.</summary>
+        private Agent? BuilderNamedIn(string brief)
+        {
+            foreach (var one in agents)
+            {
+                if (one.Sent.Kind != CodeSent.Builder || one.Meta.Agent.Length == 0)
                 {
-                    return same.Meta.ToolUseId;
+                    continue;
+                }
+
+                if (brief.Contains(one.Meta.Agent, StringComparison.Ordinal))
+                {
+                    return one;
                 }
             }
 
-            return sentAfter.FirstOrDefault()?.Meta.ToolUseId;
+            return null;
         }
 
         /// <summary>
-        /// A builder's work: the validators sent for it, its steps, the last validator's report with the landing git
-        /// says it had, and the worktree it builds in.
+        /// A builder's work: the validators sent for it, its steps, with the landing git says it had in its place among
+        /// them, and the worktree it builds in.
         /// </summary>
         private sealed record Piece(List<Agent> Validators, IReadOnlyList<CodeStep> Steps, CodeWorktree? Worktree);
 
@@ -207,8 +264,50 @@ internal sealed class SentAgents
             var validators = agents.Where(one => one.Sent.Kind == CodeSent.Validator && one.Sent.Work == builder.Meta.Agent).ToList();
             var worktree = Worktrees.Of(builder.Meta, builder.Sent.Started, builder.Events, [.. validators.Select(one => one.Events)], cwd);
             var steps = Trail.Of(builder.Worker, [.. validators.Select(one => one.Worker)]);
-            var told = landings.Told(steps, worktree?.Branch, builder.Sent.Started);
+            List<Agent> all = [builder, .. validators];
+            var landing = landings.Of(worktree?.Branch, builder.Sent.Started, EndOf(all));
+            if (landing is null)
+            {
+                return new Piece(validators, steps, worktree);
+            }
+
+            var landed = new CodeStep(Trail.Landed, LanderOf(all, landing.At), landing.At, string.Empty, landing.Commits, landing.Range, Round: null);
+            var told = steps.Append(landed).OrderBy(step => step.At ?? DateTimeOffset.MaxValue).ToList();
             return new Piece(validators, told, worktree);
+        }
+
+        /// <summary>When the last agent of a work last wrote, once all of them ended; null while one runs, as the work can still land.</summary>
+        private static DateTimeOffset? EndOf(List<Agent> work)
+        {
+            if (work.Any(one => one.Sent.State == CodeSent.Running))
+            {
+                return null;
+            }
+
+            return work.Max(one => one.Sent.Ended);
+        }
+
+        /// <summary>
+        /// The agent of a work, its builder first and then its validators in the order sent, that landed it at
+        /// <paramref name="at"/>: the last one that started before it, a validator as a rule.
+        /// </summary>
+        private static string LanderOf(List<Agent> work, DateTimeOffset at)
+        {
+            var lander = work[0];
+            foreach (var one in work)
+            {
+                if (one.Sent.Started is not { } started)
+                {
+                    continue;
+                }
+
+                if (started <= at)
+                {
+                    lander = one;
+                }
+            }
+
+            return lander.Meta.Agent;
         }
 
         /// <summary>The Navarone signals the work touched on its worktree; none read for a work with no worktree.</summary>
@@ -246,9 +345,14 @@ internal sealed class SentAgents
     }
 
     /// <summary>
-    /// An agent the session sent: its meta and its events so far, and what they say of it. <c>failed</c> holds the
-    /// calls whose result was an error, and <c>builders</c> the ids of the session's builders, one of which a
-    /// validator's brief names.
+    /// What the session says of an agent it sent: the calls whose result was an error, when it called the agent, and when
+    /// the session's claude that runs now started, null when none runs.
+    /// </summary>
+    private sealed record Sender(IReadOnlySet<string> Failed, DateTimeOffset? Called, DateTimeOffset? Live);
+
+    /// <summary>
+    /// An agent the session sent: its meta and its events so far, and what they say of it. <c>sender</c> is what the
+    /// session says of it, and <c>builders</c> the ids of the session's builders, one of which a validator's brief names.
     /// </summary>
     private sealed class Agent
     {
@@ -264,14 +368,15 @@ internal sealed class SentAgents
         /// <summary>What may follow a verdict before its questions: a colon, a stop, a dash, a line's end.</summary>
         private static readonly char[] VerdictEnd = [':', '.', '-', ' ', '\r', '\n'];
 
-        public Agent(SentMeta meta, IReadOnlyList<CodeEvent> events, IReadOnlySet<string> failed, IReadOnlyList<string> builders)
+        public Agent(SentMeta meta, IReadOnlyList<CodeEvent> events, Sender sender, IReadOnlyList<string> builders)
         {
             Meta = meta;
             Events = events;
-            var state = StateOf(meta, failed);
             var started = events.FirstOrDefault(one => one.At is not null)?.At;
+            var state = StateOf(meta, sender, sender.Called ?? started);
+            Ended = state != CodeSent.Running;
             DateTimeOffset? ended = null;
-            if (state != CodeSent.Running)
+            if (Ended)
             {
                 ended = events.LastOrDefault(one => one.At is not null)?.At;
             }
@@ -291,16 +396,19 @@ internal sealed class SentAgents
 
         public CodeSent Sent { get; }
 
+        /// <summary>The agent no longer runs: it finished, was stopped or failed.</summary>
+        public bool Ended { get; }
+
         /// <summary>The kind of view the agent opens in, from its type.</summary>
         public string Kind => KindOf(Meta.Type);
 
         /// <summary>The agent as a part of a piece of work.</summary>
-        public Worker Worker => new(Meta.Agent, Events, Meta.Ended);
+        public Worker Worker => new(Meta.Agent, Events, Ended);
 
         /// <summary>What the agent was sent to do: the first words it was given.</summary>
         public string? Brief => Events.FirstOrDefault(one => one.Kind == CodeEvent.User)?.Text;
 
-        /// <summary>The agent's report: the last it handed back, or, once it finished, its last words; null before it gave one.</summary>
+        /// <summary>The agent's report: the last it handed back, or, once it ended, its last words; null before it gave one.</summary>
         public string? Report
         {
             get
@@ -311,7 +419,7 @@ internal sealed class SentAgents
                     return handed.Text;
                 }
 
-                if (!Meta.Ended)
+                if (!Ended)
                 {
                     return null;
                 }
@@ -402,11 +510,12 @@ internal sealed class SentAgents
 
         /// <summary>
         /// Running until its meta says it finished, or that the user stopped it; failed when the call that sent it gave
-        /// back an error.
+        /// back an error. One sent at <paramref name="sent"/> runs only while the session's claude that sent it runs: it
+        /// was stopped when no claude runs, or when the one that runs started after it was sent.
         /// </summary>
-        private static string StateOf(SentMeta meta, IReadOnlySet<string> failed)
+        private static string StateOf(SentMeta meta, Sender sender, DateTimeOffset? sent)
         {
-            if (failed.Contains(meta.ToolUseId))
+            if (sender.Failed.Contains(meta.ToolUseId))
             {
                 return CodeSent.Failed;
             }
@@ -419,6 +528,16 @@ internal sealed class SentAgents
             if (meta.Finished)
             {
                 return CodeSent.Finished;
+            }
+
+            if (sender.Live is not { } live)
+            {
+                return CodeSent.Stopped;
+            }
+
+            if (sent < live)
+            {
+                return CodeSent.Stopped;
             }
 
             return CodeSent.Running;

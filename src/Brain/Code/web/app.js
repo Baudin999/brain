@@ -1,6 +1,6 @@
 // brain code's window: the sessions a developer works with agents in, listed on the side, the one in view beside them
 // with the agents it sent, and an agent a session sent opened read only in its place, in the view of its kind or as its
-// whole conversation. It is an interface over sessions: each runs in brain code's server, and the window only draws
+// whole conversation, with the agents panel still beside it. It is an interface over sessions: each runs in brain code's server, and the window only draws
 // what the server says and sends what the user does.
 //
 // Global state is what the server says and what the user looks at: the sessions, the agents to start one with, the
@@ -24,7 +24,8 @@
 // outside; while they are out, the sessions read again each second, so they come and go as they do. Once a newer build
 // of brain code is published, the head of the sessions shows the reload button, disabled while a session runs and
 // highlighted once none does; a click puts the server on the new build, every session with it, and this window moves
-// onto it in place, on the session that was in view. Each action and each read is a record, sent to the server for the
+// onto it in place, on the session that was in view. While an agent of the session in view runs, the window draws again
+// every few seconds, so how long it has run counts on by itself. Each action and each read is a record, sent to the server for the
 // log of perf/code, on this machine only.
 //
 // Text selected in the conversation or in the information panel is quoted into the composer of the session in view,
@@ -72,6 +73,10 @@ const RECORDS_SEND_MS = 10000;
 const READ_BUDGET_MS = 100;
 // How often the sessions read again while a session's processes are folded out, so they show as they come and go.
 const FOLD_READ_MS = 1000;
+// How often the window draws again while an agent of the session in view runs, so its running time, counted in
+// minutes, counts on: often enough that a minute shows a few seconds late at most, rarely enough that a long
+// conversation is not drawn every second.
+const TICK_MS = 5000;
 // How near its end, in pixels, a conversation counts as at its end.
 const AT_END_PX = 48;
 // The keys of the strip, by the key's place, since Alt can change the letter a layout types: the conversation, the
@@ -707,20 +712,26 @@ function dismiss(session, asked) {
   return settle(session, asked, 'question.dismiss', '/api/dismiss', {});
 }
 
-// Puts the agent the selected session's call tool sent in view, as shows says, 'happened' or 'conversation', and reads it.
+// Puts the agent the selected session's call tool sent in view, as shows says, 'happened' or 'conversation', and reads it;
+// what was read of another agent open before it is forgotten.
 async function enterAgent(tool, shows) {
   const sent = (state.sent.get(state.selected) || []).find((one) => one.tool === tool);
+  if (state.agent && state.agent.id !== tool) forgetAgent(state.agent.id);
   state.agent = { id: tool, name: sent?.type, shows };
   await readShown();
 }
 
 // Takes the open agent out of view, back to the session, and forgets what was read of it.
 async function leaveAgent() {
-  const left = state.agent.id;
+  forgetAgent(state.agent.id);
   state.agent = null;
-  state.conversations.delete(left);
-  state.views.delete(left);
   await readShown();
+}
+
+// Drops what was read of an agent the user left: its view and its conversation.
+function forgetAgent(tool) {
+  state.conversations.delete(tool);
+  state.views.delete(tool);
 }
 
 // Opens the agent the selected session's call tool sent, in the view of its kind.
@@ -1069,15 +1080,26 @@ async function endProcess(session, job) {
 }
 
 // While a fold is out, the sessions read again, so its processes and how long each is idle show as they change; and
-// while a reload waits for a session that runs, so the reload button lights once none does, since a process that ends
-// says nothing.
+// while a reload waits for a session's processes, so the reload button lights once none runs, since a process that ends
+// says nothing. Everything else a reload waits for, a turn, an agent, a request or a question, ends with a change the
+// server says, so a reload that waits on none of them reads nothing.
 function readOften() {
   if (state.closed) return;
   if (state.fold !== null) {
     timed('processes.read', state.fold, READ_BUDGET_MS, readSessions);
     return;
   }
-  if (state.reload === 'running') timed('reload.read', '', READ_BUDGET_MS, readSessions);
+  if (state.reload !== 'running') return;
+  if (!state.sessions.some((session) => session.alive && session.running.length > 0)) return;
+  timed('reload.read', '', READ_BUDGET_MS, readSessions);
+}
+
+// While an agent of the session in view runs, the window draws again, so how long it has run counts on by itself.
+function tick() {
+  if (state.closed || !state.selected) return;
+  const agents = state.sent.get(state.selected) || [];
+  if (!agents.some((sent) => sent.state === 'running')) return;
+  draw();
 }
 
 function answerKey(session, request) {
@@ -1533,4 +1555,5 @@ window.addEventListener('pagehide', () => {
 });
 setInterval(() => windowSendRecords(unsent, false), RECORDS_SEND_MS);
 setInterval(readOften, FOLD_READ_MS);
+setInterval(tick, TICK_MS);
 boot();

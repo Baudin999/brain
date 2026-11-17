@@ -40,9 +40,11 @@ public sealed partial class CodeServerTests
         Assert.False(Listed(agents, "toolu_x").TryGetProperty("worktree", out _));
         Assert.True(Listed(agents, "toolu_r1").GetProperty("asks").GetBoolean());
         Assert.False(Listed(agents, "toolu_r2").TryGetProperty("asks", out _));
-        var landing = Listed(agents, "toolu_b1").GetProperty("steps").EnumerateArray().Last();
+        var landing = Listed(agents, "toolu_b1").GetProperty("steps").EnumerateArray().Single((step) => step.GetProperty("kind").GetString() == "landed");
         Assert.Equal(range, landing.GetProperty("landed").GetString());
         Assert.Equal(2, landing.GetProperty("commits").GetInt32());
+        Assert.Equal(At(2005), landing.GetProperty("at").GetDateTimeOffset());
+        Assert.Equal("toolu_v1", landing.GetProperty("tool").GetString());
         Assert.All(Listed(agents, "toolu_b2").GetProperty("steps").EnumerateArray(), (step) => Assert.False(step.TryGetProperty("landed", out _)));
     }
 
@@ -131,15 +133,21 @@ public sealed partial class CodeServerTests
             await window.Until("[...document.querySelectorAll('.agent-flow-work')].map((work) => work.dataset.end).join()", "landed,review,building").ConfigureAwait(false);
             const string Lens = "document.querySelectorAll('.agent-flow-work')[0]";
             await window.Until($"[...{Lens}.querySelectorAll('.agent-flow-check')].map((check) => check.dataset.verdict).join()", "NOT READY,READY,READY").ConfigureAwait(false);
-            await window.Until($"[...{Lens}.querySelectorAll('.agent-flow-step')].map((step) => step.dataset.way).join()", "forth,back,forth,back,forth").ConfigureAwait(false);
+            await window.Until($"[...{Lens}.querySelectorAll('.agent-flow-step')].map((step) => step.dataset.way).join()", "forth,back,forth,back,forth,own").ConfigureAwait(false);
             await window.Until($"[...{Lens}.querySelectorAll('.agent-flow-tree')].map((tree) => tree.dataset.opened).join()", "true,false").ConfigureAwait(false);
-            await window.Until($"{Lens}.querySelector('.agent-flow-end-range').textContent", range).ConfigureAwait(false);
+            await window.Until($"{Lens}.querySelector('.agent-flow-end-hash').textContent", range.Split("..")[1]).ConfigureAwait(false);
+            await window.Until($"{Lens}.querySelector('.agent-flow-end').title", range).ConfigureAwait(false);
             const string Dial = "document.querySelectorAll('.agent-flow-work')[1]";
             await window.Until($"{Dial}.querySelector('.agent-flow-end').textContent.trim()", "The validator is in round 1").ConfigureAwait(false);
             await window.Until($"[...{Dial}.querySelectorAll('.agent-flow-tree')].map((tree) => tree.dataset.opened).join()", "true").ConfigureAwait(false);
 
             await window.Eval($"{Lens}.querySelectorAll('.agent-flow-step')[1].click()").ConfigureAwait(false);
             await window.Until("document.querySelector('.code-main .pane-title')?.textContent", "Validator: Validate the lens").ConfigureAwait(false);
+            await window.Until("document.querySelectorAll('.code-agents .agent-flow-work').length", "3").ConfigureAwait(false);
+            await window.Until("document.querySelector('.code-agents [aria-current=\"true\"]')?.dataset.kind", "validator").ConfigureAwait(false);
+            await window.Eval($"{Lens}.querySelector('.agent-flow-agent[data-kind=\"builder\"]').click()").ConfigureAwait(false);
+            await window.Until("document.querySelector('.code-main .pane-title')?.textContent", "Builder: Build the lens").ConfigureAwait(false);
+            await window.Until("document.querySelector('.code-agents [aria-current=\"true\"]')?.dataset.kind", "builder").ConfigureAwait(false);
             await window.Eval("document.querySelector('.code-head .button').click()").ConfigureAwait(false);
             await window.Until("document.querySelectorAll('.agent-flow-work').length", "3").ConfigureAwait(false);
 

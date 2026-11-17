@@ -1,6 +1,7 @@
 // The trail: one piece of work told top to bottom as a story of rounds, each step the shared trail step. The builder's
 // report comes first; then each round, the findings a validator sent the builder and the builder's answer with the
-// commits it made; then each validator's own report, and the landing with the commits it put on the default branch.
+// commits it made; then each validator's own report, and the landing, the moment git's reflog holds it, with the commits
+// it put on the default branch.
 // The words of every step are drawn as their agent wrote them, as markdown, through the one markdownView; each step's
 // round is the server's. Hashes and ids are not drawn here: the page keeps them in its one details fold, from
 // trailDetails.
@@ -26,7 +27,7 @@ export function trailLead(trail) {
   const rounds = trail.steps.filter((step) => step.kind === 'findings').length;
   let counted = `${rounds} rounds`;
   if (rounds === 1) counted = '1 round';
-  if (trail.steps.some((step) => step.landed)) return `The work landed after ${counted} of findings.`;
+  if (trail.steps.some((step) => step.kind === 'landed')) return `The work landed after ${counted} of findings.`;
   if (rounds > 0) return `The validator sent ${counted} of findings; the work has not landed.`;
   if (trail.steps.length > 0) return 'The builder reported; no validator has sent findings yet.';
   return 'The builder has not reported yet.';
@@ -42,7 +43,7 @@ export function trailView(trail) {
 // The hashes of the trail's commits and the range of its landing, for the page's details fold.
 export function trailDetails(trail) {
   const commits = trail.steps.flatMap((step) => step.commits);
-  const ranges = trail.steps.filter((step) => step.landed).map((step) => step.landed);
+  const ranges = trail.steps.filter((step) => step.kind === 'landed').map((step) => step.landed);
   return html`
     <p>Builder ${trail.builder}</p>
     ${ranges.map((range) => html`<p>Landed ${range}</p>`)}

@@ -8,7 +8,8 @@ namespace Brain.Tests;
 /// Whether a piece of work landed, asked of a real repo's git and never of what an agent printed: a branch the
 /// validator rebased, fast-forwarded the default branch with, then removed with its worktree, landed with the rebased
 /// commits; a branch that never reached the default branch did not land; a landing of the same branch name before the
-/// builder started, or after its last validator reported, is another work's.
+/// builder started, or after its work ended, is another work's. A landing shows the moment the reflog holds it, and the
+/// reflog is read again only when git moved a ref.
 /// </summary>
 public sealed class LandingsTests : IDisposable
 {
@@ -44,14 +45,15 @@ public sealed class LandingsTests : IDisposable
         TempBrain.Git(repo, "worktree", "remove", tree);
         TempBrain.Git(repo, "branch", "-q", "-d", "lens");
 
-        var told = new Landings(repo, records).Told(Steps(), "lens", since);
+        var landing = new Landings(repo, records).Of("lens", since, until: null);
 
         var landed = Hashes(repo, before + "..main");
-        Assert.Equal($"{before}..{Short(repo, "main")}", told[1].Landed);
-        Assert.Equal(landed, told[1].Commits.Select((commit) => commit.Hash));
-        Assert.Equal(["Draw the lens", "Test the lens"], told[1].Commits.Select((commit) => commit.Subject));
+        Assert.NotNull(landing);
+        Assert.Equal($"{before}..{Short(repo, "main")}", landing.Range);
+        Assert.Equal(landed, landing.Commits.Select((commit) => commit.Hash));
+        Assert.Equal(["Draw the lens", "Test the lens"], landing.Commits.Select((commit) => commit.Subject));
         Assert.Empty(landed.Intersect(built));
-        Assert.Null(told[0].Landed);
+        Assert.InRange(landing.At, since, DateTimeOffset.UtcNow.AddMinutes(1));
     }
 
     [Fact]
@@ -61,10 +63,7 @@ public sealed class LandingsTests : IDisposable
         TempBrain.Git(repo, "worktree", "add", "-q", tree, "-b", "lens", "main");
         Commit(tree, "Draw the lens");
 
-        var told = new Landings(repo, records).Told(Steps(), "lens", since);
-
-        Assert.All(told, (step) => Assert.Null(step.Landed));
-        Assert.All(told, (step) => Assert.Empty(step.Commits));
+        Assert.Null(new Landings(repo, records).Of("lens", since, until: null));
     }
 
     [Fact]
@@ -74,46 +73,48 @@ public sealed class LandingsTests : IDisposable
         Commit(tree, "Draw the lens");
         TempBrain.Git(repo, "merge", "-q", "--ff-only", "lens");
 
-        var told = new Landings(repo, records).Told(Steps(), "lens", DateTimeOffset.UtcNow.AddMinutes(1));
-
-        Assert.All(told, (step) => Assert.Null(step.Landed));
+        Assert.Null(new Landings(repo, records).Of("lens", DateTimeOffset.UtcNow.AddMinutes(1), until: null));
     }
 
     [Fact]
-    public void ALandingOfTheSameBranchAfterTheLastValidatorReportedIsALaterWorks()
+    public void ALandingOfTheSameBranchAfterTheWorkEndedIsALaterWorks()
     {
         var since = DateTimeOffset.UtcNow.AddMinutes(-2);
-        var reported = DateTimeOffset.UtcNow.AddMinutes(-1);
+        var ended = DateTimeOffset.UtcNow.AddMinutes(-1);
         TempBrain.Git(repo, "worktree", "add", "-q", tree, "-b", "lens", "main");
         Commit(tree, "Draw the lens");
         TempBrain.Git(repo, "merge", "-q", "--ff-only", "lens");
 
-        var told = new Landings(repo, records).Told(Steps(reported), "lens", since);
-
-        Assert.All(told, (step) => Assert.Null(step.Landed));
+        Assert.Null(new Landings(repo, records).Of("lens", since, ended));
     }
 
+    /// <summary>
+    /// A work still under way lands the moment git's reflog holds its fast-forward, with no report after it; while no ref
+    /// moved, a read asks git nothing.
+    /// </summary>
     [Fact]
-    public void AReportNewerThanTheLastReadOfTheReflogReadsItAgain()
+    public void ALandingShowsTheMomentTheReflogHoldsItAndAReadAsksGitAgainOnlyOnceARefMoved()
     {
         var since = DateTimeOffset.UtcNow.AddMinutes(-2);
         TempBrain.Git(repo, "worktree", "add", "-q", tree, "-b", "lens", "main");
         Commit(tree, "Draw the lens");
-        var early = new Landings(repo, records).Told(Steps(DateTimeOffset.UtcNow.AddMinutes(1)), "lens", since);
+        var early = new Landings(repo, records).Of("lens", since, until: null);
+        var reads = ReflogReads();
+        var again = new Landings(repo, records).Of("lens", since, until: null);
+        var unmoved = ReflogReads();
         TempBrain.Git(repo, "merge", "-q", "--ff-only", "lens");
 
-        var told = new Landings(repo, records).Told(Steps(DateTimeOffset.UtcNow.AddMinutes(2)), "lens", since);
+        var landing = new Landings(repo, records).Of("lens", since, until: null);
 
-        Assert.Null(early[1].Landed);
-        Assert.NotNull(told[1].Landed);
+        Assert.Null(early);
+        Assert.Null(again);
+        Assert.Equal(reads, unmoved);
+        Assert.NotNull(landing);
+        Assert.Equal(reads + 1, ReflogReads());
     }
 
-    /// <summary>A work's steps: the builder's report and a validator's report, written at <paramref name="reported"/>.</summary>
-    private static List<CodeStep> Steps(DateTimeOffset? reported = null) =>
-    [
-        new CodeStep(Trail.Report, "b1", null, "Built the lens.", [], Landed: null, Round: 0),
-        new CodeStep(Trail.Verdict, "v1", reported, "Done.", [], Landed: null, Round: null),
-    ];
+    /// <summary>How many times the server read a reflog, by its records.</summary>
+    private int ReflogReads() => records.Since(0).Records.Count((record) => record.Name == "git" && record.Args.StartsWith("reflog", StringComparison.Ordinal));
 
     /// <summary>Commits a new file in <paramref name="directory"/>, named for <paramref name="subject"/>.</summary>
     private static void Commit(string directory, string subject)

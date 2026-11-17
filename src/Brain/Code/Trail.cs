@@ -16,6 +16,9 @@ internal static partial class Trail
     public const string Answer = "answer";
     public const string Verdict = "verdict";
 
+    /// <summary>The work landed: a step no agent wrote, which <see cref="Landings"/> reads from git's reflog.</summary>
+    public const string Landed = "landed";
+
     private const string Send = "SendMessage";
     private const string Handback = "SubagentHandback";
     private const string Bash = "Bash";

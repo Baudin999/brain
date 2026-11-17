@@ -6,13 +6,13 @@ namespace Brain.Code;
 /// <summary>
 /// Whether a piece of work landed, asked of git in the repo at <paramref name="repo"/>: the default branch, the branch
 /// the primary checkout is on, landed the work when its reflog holds a fast-forward of the work's branch, as the
-/// validator's <c>git merge --ff-only &lt;branch&gt;</c> writes it, after the builder started and by the time the last
-/// validator reported, as a validator lands before it reports. The reflog keeps it once the worktree is removed and the
-/// branch deleted, and its range holds the commits as they landed, rebased or not. Each git call is a record. The
-/// reflog read stands for every landing up to a moment a little before it was read, as a landing is in the reflog
-/// before the validator reports it: it is read again only for a report newer than that, and the commits of a range,
-/// which never change, are read once for the life of the process. The window asks for the agents of a session at every
-/// change of it, so a work that is told over and over costs git once.
+/// validator's <c>git merge --ff-only &lt;branch&gt;</c> writes it, after the builder started and, once every agent of the
+/// work ended, by the time the last of them wrote. The reflog keeps it once the worktree is removed and the branch
+/// deleted, and its range holds the commits as they landed, rebased or not. A landing shows the moment the reflog holds
+/// it, before the validator reports. Each git call is a record. The reflog is read again only when a file git writes
+/// with every move of a ref changed: the primary checkout's <c>HEAD</c>, the default branch's reflog file, or the
+/// reftable's table list. Seeing that costs a stat, so a read per streamed line or per poll costs no git while nothing
+/// moved. The commits of a range, which never change, are read once for the life of the process.
 /// </summary>
 internal sealed class Landings(string repo, Records records)
 {
@@ -22,114 +22,139 @@ internal sealed class Landings(string repo, Records records)
 
     private static readonly ConcurrentDictionary<(string Repo, string Range), IReadOnlyList<CodeCommit>> Known = new();
 
-    /// <summary>How long before a read a report must be for the read to hold its landing: the clocks of git and the transcript agree to the second.</summary>
-    private static readonly TimeSpan Slack = TimeSpan.FromSeconds(2);
+    /// <summary>The common git dir of each repo, asked of git once; null for a folder git says is in no repo.</summary>
+    private static readonly ConcurrentDictionary<string, string?> CommonDirs = new();
 
     private static readonly ConcurrentDictionary<string, Reflog> Reflogs = new();
 
     /// <summary>
-    /// The steps of a work on <paramref name="branch"/> whose builder started at <paramref name="since"/>; when the work
-    /// landed, its last validator's report carries the range and the commits the landing put on the default branch.
+    /// The landing of a work on <paramref name="branch"/> whose builder started at <paramref name="since"/>: the first
+    /// fast-forward of the default branch with it from then until <paramref name="until"/>, with no end while
+    /// <paramref name="until"/> is null; null when there is none.
     /// </summary>
-    // navarone: 0000220
-    public IReadOnlyList<CodeStep> Told(IReadOnlyList<CodeStep> steps, string? branch, DateTimeOffset? since)
+    // navarone: 0000230
+    public Landing? Of(string? branch, DateTimeOffset? since, DateTimeOffset? until)
     {
         if (branch is null)
         {
-            return steps;
+            return null;
         }
 
-        var report = LastVerdict(steps);
-        if (report < 0)
+        var move = FirstFastForward(branch, since, until);
+        if (move is null)
         {
-            return steps;
+            return null;
         }
 
-        var range = LandingOf(branch, since, steps[report].At);
-        if (range is null)
-        {
-            return steps;
-        }
-
-        var told = steps.ToList();
-        told[report] = told[report] with { Landed = range, Commits = Commits(range) };
-        return told;
+        var at = DateTimeOffset.FromUnixTimeSeconds(move.At);
+        return new Landing(move.Range, at, Commits(move.Range));
     }
 
-    /// <summary>Where the last validator's report is among <paramref name="steps"/>; -1 when there is none.</summary>
-    private static int LastVerdict(IReadOnlyList<CodeStep> steps)
-    {
-        for (var at = steps.Count - 1; at >= 0; at--)
-        {
-            if (steps[at].Kind == Trail.Verdict)
-            {
-                return at;
-            }
-        }
-
-        return -1;
-    }
-
-    /// <summary>
-    /// The range of the first fast-forward of <paramref name="branch"/> from <paramref name="since"/> to
-    /// <paramref name="until"/>, <c>a..b</c>; null when there is none. With no time, either end is open. The reflog is
-    /// newest first, so the last one met is the first.
-    /// </summary>
-    private string? LandingOf(string branch, DateTimeOffset? since, DateTimeOffset? until)
+    /// <summary>The first fast-forward of the default branch with <paramref name="branch"/> from <paramref name="since"/> to <paramref name="until"/>; with no time, either end is open.</summary>
+    private Move? FirstFastForward(string branch, DateTimeOffset? since, DateTimeOffset? until)
     {
         var said = Merge + branch + FastForward;
         var from = since?.ToUnixTimeSeconds() ?? long.MinValue;
         var to = until?.ToUnixTimeSeconds() ?? long.MaxValue;
-        string? landed = null;
-        foreach (var move in Moves(until))
+        Move? first = null;
+        foreach (var move in Moves())
         {
             if (move.Said != said)
             {
                 continue;
             }
 
-            if (move.At < from)
+            if (move.At < from || move.At > to)
             {
                 continue;
             }
 
-            if (move.At > to)
-            {
-                continue;
-            }
-
-            landed = move.Range;
+            // The reflog is newest first, so the last one met is the first.
+            first = move;
         }
 
-        return landed;
+        return first;
     }
 
     /// <summary>
-    /// Every move of the default branch the reflog held when last read, the newest first, with none when git cannot tell;
-    /// the caller keeps those up to <paramref name="until"/>. The reflog last read serves while it was read after
-    /// <paramref name="until"/>; with no time, it is read anew.
+    /// Every move of the default branch, the newest first, with none when git cannot tell: the reflog last read while
+    /// the files git writes with each move are as they were then, and else read anew.
     /// </summary>
-    private IReadOnlyList<Move> Moves(DateTimeOffset? until)
+    private IReadOnlyList<Move> Moves()
     {
-        if (until is { } at && Reflogs.TryGetValue(repo, out var known) && known.Read - Slack >= at)
-        {
-            return known.Moves;
-        }
-
-        var read = DateTimeOffset.UtcNow;
-        var moves = ReadMoves();
-        Reflogs[repo] = new Reflog(read, moves);
-        return moves;
-    }
-
-    private List<Move> ReadMoves()
-    {
-        if (!Directory.Exists(repo))
+        if (CommonDir() is not { } common)
         {
             return [];
         }
 
+        Reflogs.TryGetValue(repo, out var known);
+        var stamp = Stamp(common, known?.Branch);
+        if (known is not null && known.Stamp == stamp)
+        {
+            return known.Moves;
+        }
+
+        // Stamped before the read: a move between the two is read now and read again next time, never lost.
         var branch = DefaultBranch();
+        var read = Stamp(common, branch);
+        var moves = ReadMoves(branch);
+        Reflogs[repo] = new Reflog(read, branch, moves);
+        return moves;
+    }
+
+    /// <summary>The repo's common git dir, asked of git once; null for a folder with no <c>.git</c> or one git says is in no repo.</summary>
+    private string? CommonDir()
+    {
+        var dotGit = Path.Combine(repo, ".git");
+        if (!Directory.Exists(dotGit) && !File.Exists(dotGit))
+        {
+            return null;
+        }
+
+        return CommonDirs.GetOrAdd(repo, AskCommonDir);
+    }
+
+    private string? AskCommonDir(string folder)
+    {
+        var run = records.Time("git", "common dir", null, () => Git.Run(folder, "rev-parse", "--path-format=absolute", "--git-common-dir"));
+        if (!run.Ok)
+        {
+            return null;
+        }
+
+        return run.Output.Trim();
+    }
+
+    /// <summary>
+    /// What the files git writes with each move of the default branch say of their size and time: the primary
+    /// checkout's <c>HEAD</c>, which names the branch, the reflog of <paramref name="branch"/>, and the reftable's list.
+    /// </summary>
+    private static string Stamp(string common, string? branch)
+    {
+        var head = FileStamp(Path.Combine(common, "HEAD"));
+        var tables = FileStamp(Path.Combine(common, "reftable", "tables.list"));
+        var log = string.Empty;
+        if (branch is not null)
+        {
+            log = FileStamp(Path.Combine(common, "logs", "refs", "heads", branch));
+        }
+
+        return $"{head}|{log}|{tables}";
+    }
+
+    private static string FileStamp(string path)
+    {
+        var file = new FileInfo(path);
+        if (!file.Exists)
+        {
+            return "none";
+        }
+
+        return $"{file.Length}@{file.LastWriteTimeUtc.Ticks}";
+    }
+
+    private List<Move> ReadMoves(string? branch)
+    {
         if (branch is null)
         {
             return [];
@@ -234,8 +259,11 @@ internal sealed class Landings(string repo, Records records)
         return commits;
     }
 
-    /// <summary>The moves of the default branch as read at <paramref name="Read"/>.</summary>
-    private sealed record Reflog(DateTimeOffset Read, IReadOnlyList<Move> Moves);
+    /// <summary>The moves of the default branch <paramref name="Branch"/>, read while git's files said <paramref name="Stamp"/>.</summary>
+    private sealed record Reflog(string Stamp, string? Branch, IReadOnlyList<Move> Moves);
+
+    /// <summary>A work's landing: the range it moved the default branch by, <c>a..b</c>, when, and its commits, the oldest first.</summary>
+    internal sealed record Landing(string Range, DateTimeOffset At, IReadOnlyList<CodeCommit> Commits);
 
     /// <summary>One move of the default branch: the range it moved by, when, in unix seconds, and what git said of it.</summary>
     private sealed record Move(string Range, long At, string Said);

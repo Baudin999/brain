@@ -1,8 +1,8 @@
 // The trail step: one step of the story of a piece of work in brain code's window, and in its kinds in the Stylebook.
-// It is the builder's report, a round's findings the validator sent the builder, the builder's answer to a round, or a
-// validator's report, which says so when it landed the work. Its round is the server's, never counted here. The words
-// come drawn, as the markdown component draws them; under them, the subjects of the commits the step made, or put on
-// the default branch when it landed.
+// It is the builder's report, a round's findings the validator sent the builder, the builder's answer to a round, a
+// validator's report, or the landing git's reflog holds, with the range it moved the default branch by. Its round is
+// the server's, never counted here. The words come drawn, as the markdown component draws them; under them, the
+// subjects of the commits the step made, or put on the default branch when it is the landing.
 // The outline of a step is the same step in one line, as the agent list draws it between the agents: what passed between
 // them in words, a click opens the view of the agent that wrote it at that step. Its shape is the list's:
 // { kind, tool, at, round, commits, landed }, commits being a count.
@@ -20,7 +20,7 @@ function titleOf(step) {
   if (step.kind === 'report') return 'The builder’s report';
   if (step.kind === 'findings') return `Round ${step.round}: the validator’s findings, sent to the builder`;
   if (step.kind === 'answer') return `Round ${step.round}: the builder’s answer`;
-  if (step.landed) return 'Landed: the validator’s report';
+  if (step.kind === 'landed') return 'Landed on the default branch';
   return 'The validator’s report';
 }
 
@@ -32,7 +32,7 @@ function timeOf(at) {
 function commitsView(step) {
   if (step.commits.length === 0) return nothing;
   let label = 'Committed';
-  if (step.landed) label = 'Now on the default branch';
+  if (step.kind === 'landed') label = 'Now on the default branch';
   return html`
     <p class="trail-step-label">${label}</p>
     <ul class="trail-step-commits">${step.commits.map((commit) => html`<li>${commit.subject}</li>`)}</ul>
@@ -65,7 +65,7 @@ function outlineWords(step) {
   if (step.kind === 'report') return `Builder reported${commits}`;
   if (step.kind === 'findings') return `Validator sent round ${step.round} of findings back to the builder`;
   if (step.kind === 'answer') return `Builder answered round ${step.round}${commits}`;
-  if (step.landed) return `Validator landed the work, ${step.landed}`;
+  if (step.kind === 'landed') return `Landed on the default branch, ${step.landed}${commits}`;
   return 'Validator reported';
 }
 
