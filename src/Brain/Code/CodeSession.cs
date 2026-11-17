@@ -358,7 +358,8 @@ internal sealed class CodeSession : IDisposable
     /// <summary>
     /// Ends the agent's turn, as Ctrl+C does in a terminal: claude is asked over its input, and reads the next words once the
     /// turn ended. Claude Code stops the agents the session sent in the background with it, so every permission request
-    /// that waits is denied, and every open <c>brain ask</c> ends unanswered while a later one is asked as any other.
+    /// that waits is denied, and every open <c>brain ask</c> that waits (<c>wait: true</c>) ends unanswered while a later one is asked as
+    /// any other; an ask that does not wait stays open, since its agent went on.
     /// False when no turn runs, so nothing is interrupted, since claude would stop those agents even then; refused once
     /// the session stopped.
     /// </summary>
@@ -379,7 +380,7 @@ internal sealed class CodeSession : IDisposable
         }
 
         asks.Deny(InterruptedWhy);
-        Unanswered(questions.EndOpen(InterruptedWhy));
+        Unanswered(questions.EndWaiting(InterruptedWhy));
         changed(Id);
         return true;
     }
@@ -534,9 +535,33 @@ internal sealed class CodeSession : IDisposable
             var watcher = new FileSystemWatcher(folder, filter) { NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName };
             watcher.Changed += (_, _) => changed(Id);
             watcher.Created += (_, _) => changed(Id);
+            watcher.Error += (_, _) => Rearm(watcher);
             watcher.EnableRaisingEvents = true;
             watchers.Add(watcher);
         }
+    }
+
+    /// <summary>
+    /// A watch that failed, as when inotify overflows, stops sending events, so the window would keep stale state. The
+    /// watch is dropped and made again, and the session is said to have changed, so the next read finds what the lost
+    /// events wrote.
+    /// </summary>
+    private void Rearm(FileSystemWatcher failed)
+    {
+        var folder = failed.Path;
+        var filter = failed.Filter;
+        lock (gate)
+        {
+            if (!watchers.Remove(failed))
+            {
+                return;
+            }
+
+            failed.Dispose();
+        }
+
+        Watch(folder, filter);
+        changed(Id);
     }
 
     /// <summary>Reads claude's events, one JSON object a line, until it ends.</summary>

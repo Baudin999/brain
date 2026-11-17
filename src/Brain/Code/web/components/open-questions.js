@@ -4,10 +4,16 @@
 import { html, nothing } from '/lit-html.js';
 import { openQuestions } from '/session-state.js';
 
-// The first line of an ask's first question, without its markdown marks.
+// The first line of an ask's first question, without its markdown marks. A mark is a backtick, a run of asterisks, a
+// heading or quote sign opening the line, or an underscore at the edge of a word; the underscore of file_path stays.
 function headline(asked) {
   const text = asked.questions[0].text || '';
-  return text.split('\n')[0].replace(/[*_`#>]/g, '').trim();
+  const line = text.split('\n')[0];
+  return line
+    .replace(/^\s*(#+|>)\s*/, '')
+    .replace(/[*`]/g, '')
+    .replace(/(^|\W)_+|_+(?=\W|$)/g, '$1')
+    .trim();
 }
 
 function countOf(asked) {

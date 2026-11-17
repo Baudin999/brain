@@ -130,6 +130,18 @@ function confirmView(session, asked, onConfirm, onKeep) {
   return stopConfirmView(shown, { onStop: () => onConfirm(session), onKeep: () => onKeep(session) });
 }
 
+// The box shows the draft of its session only. lit writes .value when its binding changes, not when the box differs,
+// so a box reused for another session would keep the words typed in the first. After a draw, a box whose session
+// changed since the last one is set to the draft of the session it now serves.
+export function composerPaint(host) {
+  const box = host.querySelector('.code-composer textarea');
+  if (!box) return;
+  const id = box.dataset.session;
+  if (box.shownFor === id) return;
+  box.shownFor = id;
+  box.value = drafts.get(id) || '';
+}
+
 export function composerView(session, { onSend, onInterrupt, stopping, confirm, onConfirm, onKeep, onExplore, onChange }) {
   const id = session.id;
   const halting = stopping(session);
@@ -139,7 +151,7 @@ export function composerView(session, { onSend, onInterrupt, stopping, confirm, 
       ${confirmView(session, confirm(session), onConfirm, onKeep)}
       ${attachedView(id, onChange)}
       <textarea class="field code-words" placeholder="Write to ${session.agent}" ?disabled=${!session.alive}
-        .value=${drafts.get(id) || ''} @input=${(event) => drafts.set(id, event.target.value)}
+        .value=${drafts.get(id) || ''} data-session=${id} @input=${(event) => drafts.set(id, event.target.value)}
         @blur=${(event) => left(event, id)} @keydown=${(event) => keyed(event, id, onSend)}></textarea>
       <div class="code-composer-bar">
         <span class="code-status" data-state=${status}>${STATUS_WORDS[status]}</span>

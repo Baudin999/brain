@@ -49,7 +49,7 @@ import {
   fileExplorer, fileExplorerColumns, fileExplorerKey, fileExplorerMarked, fileExplorerReveal, fileExplorerShow, fileExplorerThumb,
   fileExplorerUnseen, fileExplorerView,
 } from '/components/file-explorer.js';
-import { composerAttach, composerQuote } from '/components/composer.js';
+import { composerAttach, composerPaint, composerQuote } from '/components/composer.js';
 import { quoteOfSelection, quotePlace, quoteView } from '/components/quote.js';
 import { attachProblem, dataUrlOf, imageOfFile, isImageFile, thumbnailOf } from '/attach.js';
 import { sessionListView, nameProblem } from '/components/session-list.js';
@@ -139,6 +139,8 @@ const state = {
   explorer: null,
   explorerProblem: null,
   problem: null,
+  // The action whose failure the problem says, or null when no action's success answers it.
+  problemOf: null,
   // What a reload onto a newer build waits for, as the server says: null until one is published, 'running' while a
   // session runs, and 'ready' once none does; and whether the user's reload is on its way.
   reload: null,
@@ -179,6 +181,12 @@ async function timed(name, args, budget, work, said = sayProblem) {
 
 function sayProblem(message) {
   state.problem = message;
+  state.problemOf = null;
+}
+
+function dismissProblem() {
+  state.problem = null;
+  draw();
 }
 
 function sayExplorerProblem(message) {
@@ -191,10 +199,19 @@ function explore(name, args, budget, work) {
   return timed(name, args, budget, work, sayExplorerProblem);
 }
 
-// A user's action: the problem shown goes, since the action may be what answers it, and the action is timed.
+// A user's action, timed. Its failure shows as the problem and names the action; the problem stays until the user clicks
+// it away with Dismiss or the same action succeeds. Any other click leaves it, so an error is not wiped before it is read.
 function act(name, args, budget, work) {
-  state.problem = null;
-  return timed(name, args, budget, work);
+  const said = (message) => {
+    state.problem = message;
+    state.problemOf = name;
+  };
+  const answered = async () => {
+    const result = await work();
+    if (state.problemOf === name) state.problem = null;
+    return result;
+  };
+  return timed(name, args, budget, answered, said);
 }
 
 // ---- The server ----
@@ -1127,6 +1144,7 @@ function draw() {
   const host = document.getElementById('app');
   render(page(), host);
   followAgents();
+  composerPaint(host);
   if (state.renaming?.focus) {
     state.renaming.focus = false;
     const field = host.querySelector('.code-session-rename');
@@ -1247,7 +1265,7 @@ function page() {
         ${questionsRowView(state.sessions, questionsInView, { onOpen: showQuestions })}
         ${sessionListView(state.sessions, current, state.renaming, { onPick: pick, onRenameStart: startRename, onRename: rename, onRenameCancel: cancelRename })}
         ${newSessionView(state.agents, state.project, { onStart: start })}
-        ${state.problem ? html`<p class="code-problem" role="status">${state.problem}</p>` : nothing}
+        ${state.problem ? html`<p class="code-problem" role="status">${state.problem} <button class="link" @click=${dismissProblem}>Dismiss</button></p>` : nothing}
       </nav>
       <main class="code-main" ?data-focus=${beside && state.focus === 'conversation'}>${mainView()}</main>
       ${workspacePaneView(folder, state.workspaces.get(folder) ?? null, beside && state.focus === 'workspace')}

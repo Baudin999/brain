@@ -1,5 +1,5 @@
 {
-  "granted": 222,
+  "granted": 223,
   "problems": [
     {
       "id": "0000001",
@@ -1629,12 +1629,12 @@
       "id": "0000195",
       "check": "split-complexity",
       "symbol": "brain::Brain.Code.WorkSignals.Of(string, long)",
-      "fingerprint": "91f6c84449b28ed7ccc00e6fbf88dbc0bf279226ee4893fd0cbc2b4c537f3a65",
-      "value": 19,
+      "fingerprint": "65fd2d378c7accde63c5cc1f1a627ffaa92b46cd85f7565669e6e3846f4c8513",
+      "value": 21,
       "resolution": {
-        "reason": "Of reads the log and the disputes once the mark changed and caches the result per worktree. Ended(IReadOnlyList\u003CNavaroneEvent\u003E, IReadOnlySet\u003C(string Worktree, string Id)\u003E, string) takes the worktree\u0027s stories from the log\u0027s one grouping and marks those the disputes hold as clashes, and Story tells each: Take(NavaroneEvent) dispatches on the event type, one case a step, Named(NavaroneEvent) and Accepted() are two of those steps. The count is the story\u0027s rules, met one named step at a time.",
-        "fingerprint": "91f6c84449b28ed7ccc00e6fbf88dbc0bf279226ee4893fd0cbc2b4c537f3a65",
-        "value": 19
+        "reason": "Of is a cache read: guard, read both commands, store. The helpers are the log\u0027s event state machine: Ended adds 3 (one problem per story, clash or not), Accepted adds 1, Named adds 2, Take adds 8 (one case per Navarone event type), and WaitsForJudge adds 1 (a read holding a clash is read again after two seconds). Each is a step of reading the log that Of only calls; inlining them would put the event table inside a cache lookup.",
+        "fingerprint": "65fd2d378c7accde63c5cc1f1a627ffaa92b46cd85f7565669e6e3846f4c8513",
+        "value": 21
       }
     },
     {

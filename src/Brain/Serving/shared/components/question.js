@@ -73,12 +73,19 @@ function choicesView(question, answer, open, onChange) {
   return html`<div class="question-choices" role="group">${question.options.map((option) => choiceView(question, option, answer, open, onChange))}</div>`;
 }
 
+// The words as a sentence: ended by one full stop, whether or not they came with one.
+function sentence(text) {
+  const bare = String(text).trimEnd();
+  if (/[.!?]$/.test(bare)) return bare;
+  return bare + '.';
+}
+
 // The agent's recommendation and why: beside the options, its reason; with none, its own answer and its reason.
 function whyView(question) {
   if (hasOptions(question)) {
     return html`<p class="question-why"><span class="question-why-head">Why ${question.recommend}:</span> ${question.why}</p>`;
   }
-  return html`<p class="question-why"><span class="question-why-head">The agent would answer:</span> ${question.recommend}. ${question.why}</p>`;
+  return html`<p class="question-why"><span class="question-why-head">The agent would answer:</span> ${sentence(question.recommend)} ${question.why}</p>`;
 }
 
 function wordsView(question, answer, open, onChange) {

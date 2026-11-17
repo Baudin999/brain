@@ -100,14 +100,20 @@ internal sealed class SessionQuestions
             ended ??= why;
         }
 
-        return EndOpen(why);
+        return EndMatching(why, (_) => true);
     }
 
     /// <summary>
-    /// Ends every open ask with <paramref name="why"/>, as an interrupt of the turn that asked does, and gives the asks
-    /// it ended, which the user never answered; one that comes later is asked as any other.
+    /// Ends every open ask that waits for its answers with <paramref name="why"/>, as an interrupt of the turn that asked
+    /// does, and gives the asks it ended, which the user never answered; one that comes later is asked as any other. An
+    /// ask that does not wait stays open: its agent went on, and the answer comes later as a message.
     /// </summary>
-    public IReadOnlyList<CodeQuestions> EndOpen(string why)
+    public IReadOnlyList<CodeQuestions> EndWaiting(string why)
+    {
+        return EndMatching(why, (asked) => asked.Wait);
+    }
+
+    private IReadOnlyList<CodeQuestions> EndMatching(string why, Func<CodeQuestions, bool> ends)
     {
         var waiting = new List<TaskCompletionSource<string>>();
         var unanswered = new List<CodeQuestions>();
@@ -116,6 +122,11 @@ internal sealed class SessionQuestions
             for (var at = 0; at < asks.Count; at++)
             {
                 if (asks[at].Asked.State != CodeQuestions.Open)
+                {
+                    continue;
+                }
+
+                if (!ends(asks[at].Asked))
                 {
                     continue;
                 }

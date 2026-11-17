@@ -118,7 +118,7 @@ would end claude itself, so it is not used.
 Claude Code stops the agents the session sent in the background with the turn. So while any of them still runs, Ctrl+C
 or Stop first shows the stop confirm of the Stylebook: it names each agent by its kind and what it was asked, and only
 its stop interrupts; Esc or Keep running leaves everything running. With no agent running, the turn ends at once.
-Every permission request that waits is denied with the turn. An agent the interrupt stopped has ended: Claude Code
+Every permission request that waits is denied with the turn, and so is every open question whose agent waits (`wait: true`); a question that does not wait stays open. An agent the interrupt stopped has ended: Claude Code
 marks its meta `stoppedByUser`. An interrupt claude refuses shows why, and Stop works again. With no turn running,
 Ctrl+C does nothing, since the interrupt would stop those agents even then. Brain's window asks with the same stop
 confirm before closing a chat stops what it started. Each interrupt, each ask and each keep is a record.

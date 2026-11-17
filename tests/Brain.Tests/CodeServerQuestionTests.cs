@@ -169,6 +169,24 @@ public sealed partial class CodeServerTests
         Assert.Equal(["ended", "open"], states);
     }
 
+    /// <summary>An interrupt ends what depends on the turn; a question that does not wait stays open, its agent went on.</summary>
+    [Fact]
+    public async Task AnInterruptLeavesAQuestionThatDoesNotWaitOpen()
+    {
+        var token = await Trade(Code(windows[0]));
+        var id = await StartSession();
+        await Say(token, id, "stream it");
+        await ConversationWhen(token, id, (read) => read.TryGetProperty("live", out _));
+
+        await Send(HttpMethod.Post, "/api/key/ask", Json(new { session = id, ask = Asking(false) }), key: Key());
+        await OpenAsk(token);
+        await Send(HttpMethod.Post, "/api/interrupt", Json(new { session = id }), token: token, origin: server.Origin);
+        var listed = await SessionWhen(token, id, (session) => !session.GetProperty("working").GetBoolean());
+
+        var states = listed.GetProperty("questions").EnumerateArray().Select((one) => one.GetProperty("state").GetString()).ToList();
+        Assert.Equal(["open"], states);
+    }
+
     [Fact]
     public async Task ABadAskOrAnUnknownSessionIsRefused()
     {

@@ -1,5 +1,5 @@
 // The questions page: every question that waits for the user, across all sessions, the oldest session first, each
-// under a line naming its session, its agent and its folder, which opens that session. He answers each here as he
+// under a line naming its session as its row in the list does, which opens that session. He answers each here as he
 // would in its session.
 import { html, nothing } from '/lit-html.js';
 import { openQuestions } from '/session-state.js';
@@ -11,10 +11,16 @@ function folderName(cwd) {
   return parts[parts.length - 1];
 }
 
+// The session's name, as its row in the list is headed; a session with no title is told by its agent and folder.
+function headOf(session) {
+  if (session.title) return session.title;
+  return `${session.agent} in ${folderName(session.cwd)}`;
+}
+
 function askedView(session, asked, actions) {
   return html`
     <div class="code-asked">
-      <button class="link code-asked-session" title=${session.cwd} @click=${() => actions.onPick(session.id)}>${session.agent} in ${folderName(session.cwd)}</button>
+      <button class="link code-asked-session" title=${session.cwd} @click=${() => actions.onPick(session.id)}>${headOf(session)}</button>
       ${sessionQuestionView(session, asked, actions)}
     </div>
   `;
