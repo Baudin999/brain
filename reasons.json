@@ -1,5 +1,5 @@
 {
-  "granted": 234,
+  "granted": 235,
   "problems": [
     {
       "id": "0000001",
@@ -1338,18 +1338,6 @@
       }
     },
     {
-      "id": "0000165",
-      "check": "split-complexity",
-      "symbol": "brain::Brain.Code.CodeSession.Start(string, string, string, string, ClaudeFiles, Action\u003Cstring\u003E, Action\u003Cstring\u003E, Action\u003Cstring, CodeQuestions\u003E)",
-      "fingerprint": "a8a04c35b63f8285e26b3e47bed2d3f8e2b8845d15dab173cc101843d2206793",
-      "value": 32,
-      "resolution": {
-        "reason": "Start wires one claude process as before: Listen reads its output until it ends, Event parses one stream-json line, Heard acts on it, Began starts a turn on init, Answered reads claude\u0027s answer to an interrupt, Ended ends a turn on its result, Error keeps the last lines of its errors. Each is one event or one stream of the process. This change only hands the session one more callback, streamed, for the live text growing, and adds no decision.",
-        "fingerprint": "a8a04c35b63f8285e26b3e47bed2d3f8e2b8845d15dab173cc101843d2206793",
-        "value": 32
-      }
-    },
-    {
       "id": "0000166",
       "check": "split-complexity",
       "symbol": "brain::Brain.Code.Transcript.From(int, string, CodeLive)",
@@ -1845,11 +1833,11 @@
       "id": "0000233",
       "check": "split-complexity",
       "symbol": "brain::Brain.Code.SessionClaude.Listen(Action, Action, Func\u003Cbool\u003E)",
-      "fingerprint": "46d37abc45bcb0248b30acf7481f4f1f7cc0243beca5d4bf398869818ef46915",
+      "fingerprint": "8374dee1c02132ad6e57cfe77894bbb4da1703da871df0d75cdd7d453c2abe4c",
       "value": 29,
       "resolution": {
-        "reason": "Listen reads one claude\u0027s stream-json output until it ends, moved whole out of CodeSession with no decision added: Event parses one line and says it to text or heard, Heard dispatches on its type, Began starts a turn on init, Answered reads claude\u0027s answer to an interrupt, Ended ends a turn on its result, ExitProblem says why the process stopped. Each is one kind of event of the protocol, the same split 0000165 accepted for CodeSession.Start. Inlined, they would be one method doing six things.",
-        "fingerprint": "46d37abc45bcb0248b30acf7481f4f1f7cc0243beca5d4bf398869818ef46915",
+        "reason": "Listen reads one claude\u0027s stream-json output until it ends. Event, Heard, Began, Answered and Ended moved whole out of CodeSession, where the same split was accepted on CodeSession.Start: Event parses one line and says it to text or heard, Heard dispatches on the event\u0027s type, Began starts a turn on init, Answered reads claude\u0027s answer to an interrupt, Ended ends a turn on its result. ExitProblem is new in this split: it is the sentence of why claude ended, which the old Listen built inline, taken out so Listen reads as read, then mark ended. Each helper is one kind of event or one message of the protocol; inlined, Listen would be one method doing six things.",
+        "fingerprint": "8374dee1c02132ad6e57cfe77894bbb4da1703da871df0d75cdd7d453c2abe4c",
         "value": 29
       }
     },
@@ -1863,6 +1851,18 @@
         "reason": "Rearm is the Error handler a FileSystemWatcher calls, not a step of Watch: it runs only when a watch fails, on the watcher\u0027s own thread, drops the failed watcher and makes it again. It moved whole out of CodeSession; Watch itself has cyclomatic 3. Inlining a failure handler into the method that arms the watch would mix the arming and the recovery.",
         "fingerprint": "1aa448ee926a420a92f32a49a979d309af78fdc3fd0a668020df525d076a8085",
         "value": 11
+      }
+    },
+    {
+      "id": "0000235",
+      "check": "control-coupling",
+      "symbol": "brain::Brain.Code.SessionClaude.ExitProblem(ClaudeRun, bool)",
+      "fingerprint": "d3392bc16da6b05112133ad4cfc2086fe2e560434a8d25ea4eafdd2a0bd8992e",
+      "value": 1,
+      "resolution": {
+        "reason": "wrote is a fact the sentence reports, not a behaviour the caller picks: ExitProblem builds the one message of why claude ended, and whether claude wrote its transcript is one of the facts that message states. The validator asked for this signature in place of a caller-built fragment, so the whole sentence is built in one place and its inputs are plain.",
+        "fingerprint": "d3392bc16da6b05112133ad4cfc2086fe2e560434a8d25ea4eafdd2a0bd8992e",
+        "value": 1
       }
     }
   ]

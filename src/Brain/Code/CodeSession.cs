@@ -82,7 +82,6 @@ internal sealed class CodeSession : IDisposable
     /// Starts a session of <paramref name="agent"/> in <paramref name="cwd"/>: a new one, or the Claude Code session
     /// <paramref name="resume"/> continued. <paramref name="program"/> is <c>claude</c>; a test names a stand-in.
     /// </summary>
-    // navarone: 0000165
     public static CodeSession Start(string program, string agent, string cwd, string? resume, ClaudeFiles claude, Action<string> changed, Action<string> streamed, Action<string, CodeQuestions> unanswered)
     {
         var id = Guid.NewGuid().ToString("D");
@@ -152,7 +151,7 @@ internal sealed class CodeSession : IDisposable
     }
 
     /// <summary>The claudes that can run the agents the session sent.</summary>
-    private Claudes RunningClaudes() => running.Claudes(started, claude);
+    private Claudes RunningClaudes() => running.Claudes(claude);
 
     /// <summary>The name the user gave the session with <c>/rename</c>, or null when it has none.</summary>
     public string? Name() => Follow()?.Name();
@@ -355,11 +354,12 @@ internal sealed class CodeSession : IDisposable
     /// </summary>
     public bool End(int pid)
     {
-        if (running.End(pid) is not { } ended)
+        if (!running.State().Alive)
         {
             return false;
         }
 
+        var ended = running.End(pid);
         changed(Id);
         return ended;
     }

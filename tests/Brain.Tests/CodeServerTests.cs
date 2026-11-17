@@ -576,6 +576,19 @@ public sealed partial class CodeServerTests : IDisposable
         Assert.Contains("<link rel=\"stylesheet\" href=\"/components.css\">", page, StringComparison.Ordinal);
     }
 
+    /// <summary>Each module the window imports is served from the files brain is built with, its own and its pages'.</summary>
+    [Theory]
+    [InlineData("/viewport.js")]
+    [InlineData("/pages/session.js")]
+    [InlineData("/components/composer.js")]
+    [InlineData("/code.css")]
+    public async Task EveryFileOfTheWindowIsServed(string path)
+    {
+        var response = await Send(HttpMethod.Get, path);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
     /// <summary>
     /// The window in a real browser: a session brain code starts shows in the list and in view, the words written in
     /// its composer reach claude with Enter, and the answer is drawn as markdown under them, with no error on the page.

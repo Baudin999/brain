@@ -65,50 +65,10 @@ internal sealed class CodeServer : IDisposable
     /// <summary>A folder listed past this many milliseconds is over its budget, as a workspace's tree is.</summary>
     private const double FolderBudgetMs = 200;
 
-    private static readonly Dictionary<string, (string Resource, string Type)> Assets = WebAssets.With(
-        ("/", "code/index.html", WebAssets.Page),
-        ("/code.css", "code/code.css", WebAssets.Sheet),
-        ("/app.js", "code/app.js", WebAssets.Script),
-        ("/state.js", "code/state.js", WebAssets.Script),
-        ("/records.js", "code/records.js", WebAssets.Script),
-        ("/server.js", "code/server.js", WebAssets.Script),
-        ("/viewport.js", "code/viewport.js", WebAssets.Script),
-        ("/keys.js", "code/keys.js", WebAssets.Script),
-        ("/draw.js", "code/draw.js", WebAssets.Script),
-        ("/sessions.js", "code/sessions.js", WebAssets.Script),
-        ("/turns.js", "code/turns.js", WebAssets.Script),
-        ("/answers.js", "code/answers.js", WebAssets.Script),
-        ("/agents.js", "code/agents.js", WebAssets.Script),
-        ("/views.js", "code/views.js", WebAssets.Script),
-        ("/navigate.js", "code/navigate.js", WebAssets.Script),
-        ("/past.js", "code/past.js", WebAssets.Script),
-        ("/images.js", "code/images.js", WebAssets.Script),
-        ("/quoting.js", "code/quoting.js", WebAssets.Script),
-        ("/session-state.js", "code/session-state.js", WebAssets.Script),
-        ("/attach.js", "code/attach.js", WebAssets.Script),
-        ("/pages/session.js", "code/pages/session.js", WebAssets.Script),
-        ("/pages/agent.js", "code/pages/agent.js", WebAssets.Script),
-        ("/components/session-list.js", "code/components/session-list.js", WebAssets.Script),
-        ("/components/new-session.js", "code/components/new-session.js", WebAssets.Script),
-        ("/components/conversation.js", "code/components/conversation.js", WebAssets.Script),
-        ("/components/code-wrap.js", "code/components/code-wrap.js", WebAssets.Script),
-        ("/components/composer.js", "code/components/composer.js", WebAssets.Script),
-        ("/components/quote.js", "code/components/quote.js", WebAssets.Script),
-        ("/components/asks.js", "code/components/asks.js", WebAssets.Script),
-        ("/pages/questions.js", "code/pages/questions.js", WebAssets.Script),
-        ("/components/session-question.js", "code/components/session-question.js", WebAssets.Script),
-        ("/components/open-questions.js", "code/components/open-questions.js", WebAssets.Script),
-        ("/components/questions-row.js", "code/components/questions-row.js", WebAssets.Script),
-        ("/components/agent-list.js", "code/components/agent-list.js", WebAssets.Script),
-        ("/components/trail.js", "code/components/trail.js", WebAssets.Script),
-        ("/components/signals.js", "code/components/signals.js", WebAssets.Script),
-        ("/pages/settings.js", "code/pages/settings.js", WebAssets.Script),
-        ("/components/settings-cog.js", "code/components/settings-cog.js", WebAssets.Script),
-        ("/components/history.js", "code/components/history.js", WebAssets.Script),
-        ("/components/reload.js", "code/components/reload.js", WebAssets.Script),
-        ("/components/tool-calls.js", "code/components/tool-calls.js", WebAssets.Script),
-        ("/components/view-strip.js", "code/components/view-strip.js", WebAssets.Script),
-        ("/components/workspace-pane.js", "code/components/workspace-pane.js", WebAssets.Script));
+    /// <summary>The prefix of the window's own files among the resources brain is built with.</summary>
+    private const string Resources = "code/";
+
+    private static readonly Dictionary<string, (string Resource, string Type)> Assets = WebAssets.With(Own());
 
     private readonly Lock gate = new();
     private readonly HashSet<string> pending = new(StringComparer.Ordinal);
@@ -846,4 +806,38 @@ internal sealed class CodeServer : IDisposable
 
     private static int From(HttpListenerRequest request) =>
         int.TryParse(request.QueryString["from"], NumberStyles.None, CultureInfo.InvariantCulture, out var from) ? from : 0;
+
+    /// <summary>
+    /// The window's own files, every one brain is built with under <c>code/</c>: the page at <c>/</c>, and each other file
+    /// at its path under <c>code/</c>, so a module the window imports is served once it is built in.
+    /// </summary>
+    private static (string Path, string Resource, string Type)[] Own()
+    {
+        var own = new List<(string Path, string Resource, string Type)>();
+        foreach (var resource in typeof(CodeServer).Assembly.GetManifestResourceNames())
+        {
+            if (!resource.StartsWith(Resources, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var path = "/" + resource[Resources.Length..];
+            if (resource == Resources + "index.html")
+            {
+                own.Add(("/", resource, WebAssets.Page));
+            }
+
+            if (resource.EndsWith(".js", StringComparison.Ordinal))
+            {
+                own.Add((path, resource, WebAssets.Script));
+            }
+
+            if (resource.EndsWith(".css", StringComparison.Ordinal))
+            {
+                own.Add((path, resource, WebAssets.Sheet));
+            }
+        }
+
+        return [.. own];
+    }
 }

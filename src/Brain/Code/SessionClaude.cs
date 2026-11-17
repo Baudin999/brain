@@ -77,20 +77,20 @@ internal sealed class SessionClaude : IDisposable
     }
 
     /// <summary>
-    /// The claudes that can run the agents the session sent: this one, from <paramref name="started"/>, null when it does
-    /// not run, and any other claude of the session <paramref name="claude"/> knows, as the terminal's copy of a session
-    /// moved in, until the user closes it. An agent runs inside the claude that sent it.
+    /// The claudes that can run the agents the session sent: this one, from when it started, null when it does not run,
+    /// and any other claude of the session <paramref name="claude"/> knows, as the terminal's copy of a session moved in,
+    /// until the user closes it. An agent runs inside the claude that sent it.
     /// </summary>
-    public Claudes Claudes(DateTimeOffset started, ClaudeFiles claude)
+    public Claudes Claudes(ClaudeFiles claude)
     {
-        DateTimeOffset? live = started;
+        DateTimeOffset? live = null;
         string session;
         lock (gate)
         {
             session = runsAs;
-            if (run is null || exited || stopped)
+            if (run is not null && !exited && !stopped)
             {
-                live = null;
+                live = run.Started;
             }
         }
 
@@ -146,14 +146,14 @@ internal sealed class SessionClaude : IDisposable
     }
 
     /// <summary>
-    /// Ends the process <paramref name="pid"/> claude started, with everything below it. Null when claude runs no more, so
-    /// no process of it does; false when that process runs no more; refused for a process claude did not start.
+    /// Ends the process <paramref name="pid"/> claude started, with everything below it. False when it runs no more, as
+    /// every process without a claude; refused for a process claude did not start.
     /// </summary>
-    public bool? End(int pid)
+    public bool End(int pid)
     {
-        if (run is null || !State().Alive)
+        if (run is null)
         {
-            return null;
+            return false;
         }
 
         return run.End(pid);
@@ -214,19 +214,14 @@ internal sealed class SessionClaude : IDisposable
             // The pipe broke as the process went.
         }
 
-        var missing = "";
-        if (!wrote())
-        {
-            missing = ", and claude wrote no transcript";
-        }
-
+        var transcript = wrote();
         lock (gate)
         {
             exited = true;
             working = false;
             if (!stopped)
             {
-                problem = ExitProblem(missing);
+                problem = ExitProblem(run, transcript);
             }
         }
     }
@@ -234,18 +229,23 @@ internal sealed class SessionClaude : IDisposable
     public void Dispose() => run?.Dispose();
 
     /// <summary>
-    /// Why the session stopped by itself, under the gate: its exit status, what is <paramref name="missing"/>, and
-    /// claude's last errors.
+    /// Why the session stopped by itself, under the gate: the exit status of <paramref name="ended"/>, whether claude
+    /// <paramref name="wrote"/> its transcript, and claude's last errors.
     /// </summary>
-    private string ExitProblem(string missing)
+    // navarone: 0000235
+    private string ExitProblem(ClaudeRun ended, bool wrote)
     {
         var code = "unknown";
-        if (run!.Process.HasExited)
+        if (ended.Process.HasExited)
         {
-            code = run.Process.ExitCode.ToString(CultureInfo.InvariantCulture);
+            code = ended.Process.ExitCode.ToString(CultureInfo.InvariantCulture);
         }
 
-        var why = $"the session stopped, exit {code}{missing}";
+        var why = $"the session stopped, exit {code}";
+        if (!wrote)
+        {
+            why += ", and claude wrote no transcript";
+        }
 
         if (errors.Count > 0)
         {
