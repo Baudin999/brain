@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text.Json;
 using Brain.Children;
 using Brain.Windows;
 using static Brain.Children.ClaudeStream;
@@ -11,16 +9,16 @@ namespace Brain.Code;
 /// claude, which reads the user's words as stream-json. It starts through <see cref="ClaudeRuns"/>, the one door, so it
 /// and everything it starts stop with <see cref="Stop"/> and with brain code's server. Claude Code keeps the session as
 /// it would in a terminal, so its id is a Claude Code session id: a new session is given one, and a session moved in
-/// from a terminal continues by its own. What the window draws is read from the session's transcript; its output only
-/// says whether it is answering, which session id it runs as, that it wrote, and the text its agent is writing now,
-/// which the window shows until the transcript holds it. An interrupt ends the agent's turn and leaves the session
-/// alive. Its transcript and its agents' are watched through the system's file events, and every change goes to
-/// <c>changed</c>. A tool call that would ask the user's permission waits in its <see cref="PermissionAsks"/> until he
-/// answers in the window; once the session ends or its turn is interrupted, each is denied. Its claude runs with <see
-/// cref="AskVariable"/> set to its id and <see cref="ProjectVariable"/> to its folder, so a <c>brain ask</c> it runs
-/// finds its project's window and its session there; what it asks stays in its <see cref="SessionQuestions"/>, and once
-/// the session ends, each open ask ends with it and goes to <c>unanswered</c>. A session that had ended when brain code
-/// reloaded on a new build comes back as it was shown: ended, with no claude, and its conversation read from its
+/// from a terminal continues by its own. What the window draws is read from the session's transcript, which its
+/// <see cref="TranscriptWatch"/> finds and watches; its <see cref="SessionClaude"/> says whether it is answering, which
+/// session id it runs as, and the text its agent is writing now, which the window shows until the transcript holds it.
+/// Every change goes to <c>changed</c>, and the agent's text to <c>streamed</c>. An interrupt ends the agent's turn and
+/// leaves the session alive. A tool call that would ask the user's permission waits in its <see cref="PermissionAsks"/>
+/// until he answers in the window; once the session ends or its turn is interrupted, each is denied. Its claude runs
+/// with <see cref="AskVariable"/> set to its id and <see cref="ProjectVariable"/> to its folder, so a <c>brain ask</c> it
+/// runs finds its project's window and its session there; what it asks stays in its <see cref="SessionQuestions"/>, and
+/// once the session ends, each open ask ends with it and goes to <c>unanswered</c>. A session that had ended when brain
+/// code reloaded on a new build comes back as it was shown: ended, with no claude, and its conversation read from its
 /// transcript.
 /// </summary>
 internal sealed class CodeSession : IDisposable
@@ -33,52 +31,35 @@ internal sealed class CodeSession : IDisposable
     /// </summary>
     public const string ProjectVariable = "BRAIN_CODE_PROJECT";
 
-    private const int ErrorLines = 20;
-
     /// <summary>The most of the user's first words the window is sent: the whole of a long one would ride every list.</summary>
     private const int PromptLength = 2000;
 
-    /// <summary>The id of each interrupt request opens with this, so its control response is known.</summary>
-    private const string InterruptPrefix = "interrupt-";
-
     /// <summary>What a permission request and a <c>brain ask</c> the interrupted turn left open are told.</summary>
     private const string InterruptedWhy = "The user interrupted the turn in brain code's window.";
-    private static readonly TimeSpan Exit = TimeSpan.FromSeconds(5);
 
-    private readonly Lock gate = new();
     private readonly ClaudeFiles claude;
-    private readonly ClaudeRun? run;
+    private readonly SessionClaude running;
+    private readonly TranscriptWatch watch;
     private readonly DateTimeOffset started;
     private readonly Action<string> changed;
     private readonly Action<string> streamed;
     private readonly Action<string, CodeQuestions> unanswered;
-    private readonly Queue<string> errors = new();
     private readonly SentAgents sent = new();
-    private readonly List<FileSystemWatcher> watchers = [];
     private readonly PermissionAsks asks = new();
     private readonly SessionQuestions questions = new();
-    private readonly LiveText live = new();
-    private Transcript? transcript;
-    private string runsAs;
-    private bool working;
-    private bool exited;
-    private bool stopped;
-    private bool interrupting;
-    private int interrupts;
-    private string? problem;
 
-    private CodeSession(string id, string agent, string cwd, ClaudeFiles claude, ClaudeRun? run, DateTimeOffset started, Action<string> changed, Action<string> streamed, Action<string, CodeQuestions> unanswered)
+    private CodeSession(string id, string agent, string cwd, ClaudeFiles claude, SessionClaude running, DateTimeOffset started, Action<string> changed, Action<string> streamed, Action<string, CodeQuestions> unanswered)
     {
         Id = id;
         Agent = agent;
         Cwd = cwd;
         this.claude = claude;
-        this.run = run;
+        this.running = running;
         this.started = started;
         this.changed = changed;
         this.streamed = streamed;
         this.unanswered = unanswered;
-        runsAs = id;
+        watch = new TranscriptWatch(claude, () => changed(Id), running.Lost);
     }
 
     /// <summary>The id the window knows the session by: the Claude Code session id it started as.</summary>
@@ -119,20 +100,17 @@ internal sealed class CodeSession : IDisposable
         info.Environment[AskVariable] = id;
         info.Environment[ProjectVariable] = cwd;
         var run = ClaudeRuns.Start(info, agent, place);
-        var started = new CodeSession(id, agent, cwd, claude, run, run.Started, changed, streamed, unanswered);
-        run.Process.ErrorDataReceived += (_, line) => started.Error(line.Data);
-        run.Process.BeginErrorReadLine();
+        var started = new CodeSession(id, agent, cwd, claude, SessionClaude.Of(id, run), run.Started, changed, streamed, unanswered);
         started.Follow();
-        new Thread(() => started.Listen(run)) { IsBackground = true, Name = "code " + id }.Start();
+        new Thread(started.Listen) { IsBackground = true, Name = "code " + id }.Start();
         return started;
     }
 
     /// <summary>A session that had ended when brain code reloaded, as it was shown: ended, with why, and no claude.</summary>
     public static CodeSession Ended(CodeCarried carried, ClaudeFiles claude, Action<string> changed, Action<string> streamed, Action<string, CodeQuestions> unanswered)
     {
-        var session = new CodeSession(carried.Id, carried.Agent, carried.Cwd, claude, null, carried.Started, changed, streamed, unanswered);
-        session.exited = true;
-        session.problem = carried.Problem;
+        var ended = SessionClaude.Ended(carried.Id, carried.Problem);
+        var session = new CodeSession(carried.Id, carried.Agent, carried.Cwd, claude, ended, carried.Started, changed, streamed, unanswered);
         session.Follow();
         return session;
     }
@@ -140,29 +118,18 @@ internal sealed class CodeSession : IDisposable
     /// <summary>The session as a reload carries it: by the Claude Code session id it runs as now.</summary>
     public CodeCarried Carried()
     {
-        lock (gate)
-        {
-            return new CodeCarried(runsAs, Agent, Cwd, !exited && !stopped, problem, started);
-        }
+        var now = running.State();
+        return new CodeCarried(now.RunsAs, Agent, Cwd, now.Alive, now.Problem, started);
     }
 
     /// <summary>The session as the window lists it.</summary>
     public CodeSessionView View()
     {
-        bool alive;
-        bool answering;
-        string? why;
-        lock (gate)
+        var now = running.State();
+        IReadOnlyList<RunningJob> jobs = [];
+        if (now.Alive)
         {
-            alive = !exited && !stopped;
-            answering = working;
-            why = problem;
-        }
-
-        IReadOnlyList<RunningJob> running = [];
-        if (alive && run is not null)
-        {
-            running = run.Running();
+            jobs = running.Running();
         }
 
         var agents = 0;
@@ -181,30 +148,11 @@ internal sealed class CodeSession : IDisposable
             title = Transcript.FirstWords(prompt);
         }
 
-        return new CodeSessionView(Id, Agent, Cwd, alive, answering, why, started, running, asks.All(), questions.All(), agents, name, title, prompt);
+        return new CodeSessionView(Id, Agent, Cwd, now.Alive, now.Working, now.Problem, started, jobs, asks.All(), questions.All(), agents, name, title, prompt);
     }
 
-    /// <summary>
-    /// The claudes that can run the agents the session sent: the window's own, from when it started, null when it does
-    /// not run, and any other claude of the session, as the terminal's copy of a session moved in, until the user closes
-    /// it. An agent runs inside the claude that sent it.
-    /// </summary>
-    private Claudes RunningClaudes()
-    {
-        DateTimeOffset? live = started;
-        string session;
-        lock (gate)
-        {
-            session = runsAs;
-            if (run is null || exited || stopped)
-            {
-                live = null;
-            }
-        }
-
-        int? own = run?.Process.Id;
-        return new Claudes(live, () => claude.RunsElsewhere(session, own));
-    }
+    /// <summary>The claudes that can run the agents the session sent.</summary>
+    private Claudes RunningClaudes() => running.Claudes(started, claude);
 
     /// <summary>The name the user gave the session with <c>/rename</c>, or null when it has none.</summary>
     public string? Name() => Follow()?.Name();
@@ -348,7 +296,7 @@ internal sealed class CodeSession : IDisposable
             return new CodeConversation(0, [], Found: false);
         }
 
-        return read.From(from, seen, live.Now());
+        return read.From(from, seen, running.Live());
     }
 
     /// <summary>
@@ -375,13 +323,7 @@ internal sealed class CodeSession : IDisposable
     /// <summary>The user's words and the images he attached to them, sent to claude; refused once it stopped.</summary>
     public void Say(string words, IReadOnlyList<ImageBlock> images)
     {
-        lock (gate)
-        {
-            Send(UserMessage(words, images));
-            working = true;
-            problem = null;
-        }
-
+        running.Say(words, images);
         changed(Id);
     }
 
@@ -395,18 +337,9 @@ internal sealed class CodeSession : IDisposable
     /// </summary>
     public bool Interrupt()
     {
-        lock (gate)
+        if (!running.Interrupt())
         {
-            BrainException.ThrowIf(Gone());
-            if (!working)
-            {
-                return false;
-            }
-
-            interrupts++;
-            Send(InterruptRequest(InterruptPrefix + interrupts.ToString(CultureInfo.InvariantCulture)));
-            interrupting = true;
-            problem = null;
+            return false;
         }
 
         asks.Deny(InterruptedWhy);
@@ -422,305 +355,64 @@ internal sealed class CodeSession : IDisposable
     /// </summary>
     public bool End(int pid)
     {
-        if (run is null)
+        if (running.End(pid) is not { } ended)
         {
             return false;
         }
 
-        lock (gate)
-        {
-            if (exited || stopped)
-            {
-                return false;
-            }
-        }
-
-        var ended = run.End(pid);
         changed(Id);
         return ended;
-    }
-
-    /// <summary>Writes one line to claude's input, under the gate; refused once the session stopped.</summary>
-    private void Send(string line)
-    {
-        BrainException.ThrowIf(Gone());
-        if (run is null)
-        {
-            throw new BrainException("this session had ended before brain code reloaded; start it again with brain code --resume " + runsAs);
-        }
-
-        try
-        {
-            run.Process.StandardInput.WriteLine(line);
-            run.Process.StandardInput.Flush();
-        }
-        catch (IOException error)
-        {
-            throw new BrainException($"the session stopped: {error.Message}");
-        }
-    }
-
-    /// <summary>Why nothing can be sent to claude any more, under the gate, or null while it runs.</summary>
-    private string? Gone()
-    {
-        if (exited || stopped)
-        {
-            return "this session stopped; start it again with brain code --resume " + runsAs;
-        }
-
-        return null;
     }
 
     /// <summary>Stops claude and everything it started. The transcript stays, so the session can be continued.</summary>
     public void Stop()
     {
-        lock (gate)
+        if (!running.Stopping())
         {
-            if (stopped)
-            {
-                return;
-            }
-
-            stopped = true;
-            working = false;
+            return;
         }
 
+        watch.Stop();
         asks.End("The session was closed in brain code's window before the user answered.");
         EndQuestions("The session was closed in brain code's window before the user answered.");
-        run?.Stop();
+        running.Kill();
         changed(Id);
     }
 
     public void Dispose()
     {
         Stop();
-        lock (gate)
-        {
-            foreach (var watcher in watchers)
-            {
-                watcher.Dispose();
-            }
-
-            watchers.Clear();
-        }
-
-        run?.Dispose();
+        watch.Dispose();
+        running.Dispose();
     }
+
+    /// <summary>The session's transcript once claude wrote it, watched from then on; null before.</summary>
+    private Transcript? Follow() => watch.Follow(running.RunsAs);
 
     /// <summary>
-    /// The session's transcript once claude wrote it, watched from then on, and the folder of the agents it sent once
-    /// that is there: a write of an agent's transcript or of its meta, as it finishes, says the session changed. Null
-    /// before claude wrote the transcript.
+    /// Reads claude's events until it ends. Any event may follow a write to the transcript, so each looks for one not
+    /// found yet; the agent's text is streamed, any other event a change. Once claude ended, every ask that waits ends.
     /// </summary>
-    private Transcript? Follow()
+    private void Listen()
     {
-        var read = Found();
-        if (read is not null && Directory.Exists(read.Subagents))
-        {
-            Watch(read.Subagents, "*");
-        }
-
-        return read;
-    }
-
-    /// <summary>The transcript of the session id claude runs as, found anew when that id changed; null before claude wrote it.</summary>
-    private Transcript? Found()
-    {
-        string id;
-        lock (gate)
-        {
-            if (transcript is not null && transcript.Location.EndsWith(runsAs + ".jsonl", StringComparison.Ordinal))
-            {
-                return transcript;
-            }
-
-            id = runsAs;
-        }
-
-        if (claude.Session(id) is not { } path)
-        {
-            return null;
-        }
-
-        var found = new Transcript(path);
-        lock (gate)
-        {
-            transcript = found;
-        }
-
-        Watch(Path.GetDirectoryName(path)!, Path.GetFileName(path));
-        return found;
-    }
-
-    /// <summary>Watches <paramref name="filter"/> in <paramref name="folder"/>: each write says the session changed.</summary>
-    private void Watch(string folder, string filter)
-    {
-        lock (gate)
-        {
-            if (watchers.Any(watcher => watcher.Path == folder && watcher.Filter == filter))
-            {
-                return;
-            }
-
-            var watcher = new FileSystemWatcher(folder, filter) { NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName };
-            watcher.Changed += (_, _) => changed(Id);
-            watcher.Created += (_, _) => changed(Id);
-            watcher.Error += (_, _) => Rearm(watcher);
-            watcher.EnableRaisingEvents = true;
-            watchers.Add(watcher);
-        }
-    }
-
-    /// <summary>
-    /// A watch that failed, as when inotify overflows, stops sending events, so the window would keep stale state. The
-    /// watch is dropped and made again, and the session is said to have changed, so the next read finds what the lost
-    /// events wrote. When the folder is gone and the watch cannot be made again, the session says so as its problem. A
-    /// session that stopped is not watched again.
-    /// </summary>
-    private void Rearm(FileSystemWatcher failed)
-    {
-        lock (gate)
-        {
-            if (!watchers.Remove(failed))
-            {
-                return;
-            }
-
-            failed.Dispose();
-            if (stopped)
-            {
-                return;
-            }
-
-            try
-            {
-                Watch(failed.Path, failed.Filter);
-            }
-            catch (Exception error) when (error is ArgumentException or IOException or InvalidOperationException or PlatformNotSupportedException)
-            {
-                problem = $"the window cannot watch {failed.Path} any more, so it may show stale state: {error.Message}";
-            }
-        }
-
-        changed(Id);
-    }
-
-    /// <summary>Reads claude's events, one JSON object a line, until it ends.</summary>
-    private void Listen(ClaudeRun listened)
-    {
-        try
-        {
-            while (listened.Process.StandardOutput.ReadLine() is { } line)
-            {
-                Event(line);
-            }
-
-            listened.Process.WaitForExit(Exit);
-        }
-        catch (Exception error) when (error is IOException or InvalidOperationException or ObjectDisposedException)
-        {
-            // The pipe broke as the process went.
-        }
-
-        var wrote = Found() is not null;
-        lock (gate)
-        {
-            exited = true;
-            working = false;
-            if (!stopped)
-            {
-                var code = "unknown";
-                if (listened.Process.HasExited)
-                {
-                    code = listened.Process.ExitCode.ToString(CultureInfo.InvariantCulture);
-                }
-
-                problem = $"the session stopped, exit {code}";
-                if (!wrote)
-                {
-                    problem += ", and claude wrote no transcript";
-                }
-
-                if (errors.Count > 0)
-                {
-                    problem += ": " + string.Join('\n', errors);
-                }
-            }
-        }
-
+        running.Listen(Streamed, Heard, () => watch.Found(running.RunsAs) is not null);
         asks.End("The session ended before the user answered.");
         EndQuestions("The session ended before the user answered.");
-
         changed(Id);
     }
 
-    /// <summary>
-    /// One of claude's events: init names the session id it runs as, a partial event of its own agent is text it writes
-    /// now, and a result ends its turn; the result of a turn the user interrupted is no failure. Any event may follow a
-    /// write to the transcript, so it looks for one not found yet.
-    /// </summary>
-    private void Event(string line)
+    /// <summary>The agent's text grew.</summary>
+    private void Streamed()
     {
-        JsonDocument document;
-        try
-        {
-            document = JsonDocument.Parse(line);
-        }
-        catch (JsonException)
-        {
-            return;
-        }
-
-        bool text;
-        using (document)
-        {
-            text = Heard(document.RootElement);
-        }
-
         Follow();
-        if (text)
-        {
-            streamed(Id);
-            return;
-        }
-
-        changed(Id);
+        streamed(Id);
     }
 
-    /// <summary>
-    /// What one event does: a partial event of the agent's own text grows the live text, and init begins a turn, a control
-    /// response answers an interrupt and a result ends it. True when it was text.
-    /// </summary>
-    private bool Heard(JsonElement root)
+    /// <summary>Claude said something other than text: the session changed.</summary>
+    private void Heard()
     {
-        var type = Text(root, "type");
-        var subtype = Text(root, "subtype");
-        var top = !root.TryGetProperty("parent_tool_use_id", out var parent) || parent.ValueKind == JsonValueKind.Null;
-        var text = type == "stream_event" && top;
-        if (text)
-        {
-            live.Streamed(root);
-        }
-
-        lock (gate)
-        {
-            if (type == "system" && subtype == "init")
-            {
-                Began(root);
-            }
-
-            if (type == "control_response")
-            {
-                Answered(root);
-            }
-
-            if (type == "result" && top)
-            {
-                Ended(root);
-            }
-        }
-
-        return text;
+        Follow();
+        changed(Id);
     }
 
     /// <summary>Ends every open ask, and every later one, with <paramref name="why"/>: the session ended.</summary>
@@ -732,85 +424,6 @@ internal sealed class CodeSession : IDisposable
         foreach (var asked in ended)
         {
             unanswered(Id, asked);
-        }
-    }
-
-    /// <summary>
-    /// A turn begins, under the gate: claude says init at the start of each, a turn of words it queued while the last
-    /// ran among them, with the session id it runs as.
-    /// </summary>
-    private void Began(JsonElement init)
-    {
-        working = true;
-        var id = Text(init, "session_id");
-        if (ClaudeFiles.IsSessionId(id))
-        {
-            runsAs = id;
-        }
-    }
-
-    /// <summary>
-    /// claude's answer to a control request, under the gate: an interrupt it refused leaves the turn running, says why,
-    /// and the user can stop it again.
-    /// </summary>
-    private void Answered(JsonElement answer)
-    {
-        if (!answer.TryGetProperty("response", out var response))
-        {
-            return;
-        }
-
-        if (!Text(response, "request_id").StartsWith(InterruptPrefix, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        if (Text(response, "subtype") != "error")
-        {
-            return;
-        }
-
-        interrupting = false;
-        problem = "the interrupt was refused: " + Text(response, "error");
-    }
-
-    /// <summary>
-    /// A result ends the turn, under the gate, and the text it was writing with it. One that is an error says why the
-    /// turn failed, unless it is the abort of the turn the user interrupted.
-    /// </summary>
-    private void Ended(JsonElement result)
-    {
-        working = false;
-        live.End();
-        var interrupted = interrupting;
-        interrupting = false;
-        if (!result.TryGetProperty("is_error", out var failed) || failed.ValueKind != JsonValueKind.True)
-        {
-            return;
-        }
-
-        if (interrupted && Text(result, "terminal_reason").StartsWith("aborted", StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        problem = "the turn failed: " + Text(result, "result");
-    }
-
-    private void Error(string? line)
-    {
-        if (line is null)
-        {
-            return;
-        }
-
-        lock (gate)
-        {
-            errors.Enqueue(line);
-            while (errors.Count > ErrorLines)
-            {
-                errors.Dequeue();
-            }
         }
     }
 }

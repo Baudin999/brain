@@ -1,5 +1,5 @@
 {
-  "granted": 232,
+  "granted": 234,
   "problems": [
     {
       "id": "0000001",
@@ -1782,14 +1782,6 @@
       "resolution": null
     },
     {
-      "id": "0000223",
-      "check": "cyclomatic",
-      "symbol": "brain::Brain.Code.CodeSession.Event(string)",
-      "fingerprint": "f4b28c31afd3b066a057b93d52072f37aaea0bbf6969a4b2633137c5e29be513",
-      "value": 11,
-      "resolution": null
-    },
-    {
       "id": "0000225",
       "check": "split-complexity",
       "symbol": "brain::Brain.Code.CodeServer.CodeServer(string, string, string, string, ClaudeFiles, TextWriter, Func\u003Cstring, bool\u003E, Func\u003Cstring, bool\u003E, TimeProvider, OmarchyTheme, CodeBuild, Action, Func\u003Cstring, string\u003E)",
@@ -1847,6 +1839,30 @@
         "reason": "Listing makes one agent\u0027s row from facts the list and the view share. A check\u0027s builder is Agent.WorkOf\u0027s one answer, the same as a validator\u0027s. CheckedBy matches a readiness check to the agent it checked by its rules in order; SentWithBrief finds the agent sent with the same brief; OfWork finds the validator of the work the check\u0027s brief names, or its builder; IsWork is the one test of a builder or validator; OutlineOf shortens the work\u0027s steps for the list. Each answers one question about one agent; inlined, Listing would match checks and outline steps at once.",
         "fingerprint": "a98d5afbc5e571892f26ff2e4924c7a0ea44297235c205ff4417e747457a7af0",
         "value": 15
+      }
+    },
+    {
+      "id": "0000233",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Code.SessionClaude.Listen(Action, Action, Func\u003Cbool\u003E)",
+      "fingerprint": "46d37abc45bcb0248b30acf7481f4f1f7cc0243beca5d4bf398869818ef46915",
+      "value": 29,
+      "resolution": {
+        "reason": "Listen reads one claude\u0027s stream-json output until it ends, moved whole out of CodeSession with no decision added: Event parses one line and says it to text or heard, Heard dispatches on its type, Began starts a turn on init, Answered reads claude\u0027s answer to an interrupt, Ended ends a turn on its result, ExitProblem says why the process stopped. Each is one kind of event of the protocol, the same split 0000165 accepted for CodeSession.Start. Inlined, they would be one method doing six things.",
+        "fingerprint": "46d37abc45bcb0248b30acf7481f4f1f7cc0243beca5d4bf398869818ef46915",
+        "value": 29
+      }
+    },
+    {
+      "id": "0000234",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Code.TranscriptWatch.Watch(string, string)",
+      "fingerprint": "1aa448ee926a420a92f32a49a979d309af78fdc3fd0a668020df525d076a8085",
+      "value": 11,
+      "resolution": {
+        "reason": "Rearm is the Error handler a FileSystemWatcher calls, not a step of Watch: it runs only when a watch fails, on the watcher\u0027s own thread, drops the failed watcher and makes it again. It moved whole out of CodeSession; Watch itself has cyclomatic 3. Inlining a failure handler into the method that arms the watch would mix the arming and the recovery.",
+        "fingerprint": "1aa448ee926a420a92f32a49a979d309af78fdc3fd0a668020df525d076a8085",
+        "value": 11
       }
     }
   ]
