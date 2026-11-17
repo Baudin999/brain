@@ -1151,12 +1151,6 @@ async function close(session) {
   });
 }
 
-function askingOf(id) {
-  const session = state.sessions.find((one) => one.id === id);
-  if (!session) return 0;
-  return session.asks.length + session.questions.length;
-}
-
 // The server said a session changed: the list reads again, and what is in view of it, its conversation and agents or
 // the open agent, reads what is new. What is new is drawn at once, and a pane that was at its end follows it.
 async function changed(id) {
