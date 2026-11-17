@@ -105,8 +105,9 @@ internal sealed class Landings(string repo, Records records)
     }
 
     /// <summary>
-    /// Each move of the default branch up to <paramref name="until"/>, as its reflog holds it, the newest first; none when
-    /// git cannot tell. The reflog last read serves while it was read after <paramref name="until"/>; with no time, never.
+    /// Every move of the default branch the reflog held when last read, the newest first, with none when git cannot tell;
+    /// the caller keeps those up to <paramref name="until"/>. The reflog last read serves while it was read after
+    /// <paramref name="until"/>; with no time, it is read anew.
     /// </summary>
     private IReadOnlyList<Move> Moves(DateTimeOffset? until)
     {

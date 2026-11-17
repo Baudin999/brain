@@ -332,6 +332,7 @@ async function readShown() {
 // content grows or its own height shrinks, and one he scrolled away from never moves.
 const PANES = '#conversation, .code-agents, #agent-view';
 const stuck = new WeakMap();
+const tops = new WeakMap();
 const paneOf = new WeakMap();
 const growth = new ResizeObserver((entries) => {
   for (const entry of entries) {
@@ -340,9 +341,10 @@ const growth = new ResizeObserver((entries) => {
   }
 });
 
-// Whether a pane is stuck to its end; one never scrolled is stuck when it is at its end.
+// Whether a pane is stuck to its end. A pane the user never scrolled is stuck: the conversation and the agents run
+// downward in time and open at their end. An agent's view opens at its start, so it is stuck only while it fits.
 function stuckTo(pane) {
-  if (!stuck.has(pane)) stuck.set(pane, atEndOf(pane));
+  if (!stuck.has(pane)) stuck.set(pane, !pane.matches('#agent-view') || atEndOf(pane));
   return stuck.get(pane);
 }
 
@@ -377,7 +379,12 @@ function scrolled(event) {
   readQuote();
   const pane = event.target;
   if (!pane.matches?.(PANES)) return;
-  stuck.set(pane, atEndOf(pane));
+  // Content growing never lowers scrollTop, and a scroll event may come a frame after the scroll that made it: only a
+  // pane moved up comes unstuck, and one that reached its end sticks.
+  const before = tops.get(pane) ?? 0;
+  tops.set(pane, pane.scrollTop);
+  if (atEndOf(pane)) stuck.set(pane, true);
+  else if (pane.scrollTop < before) stuck.set(pane, false);
   if (awayNow() !== state.away) draw();
 }
 
