@@ -113,7 +113,7 @@ internal sealed class SessionQuestions
         return EndMatching(why, (asked) => asked.Wait);
     }
 
-    private IReadOnlyList<CodeQuestions> EndMatching(string why, Func<CodeQuestions, bool> ends)
+    private List<CodeQuestions> EndMatching(string why, Func<CodeQuestions, bool> ends)
     {
         var waiting = new List<TaskCompletionSource<string>>();
         var unanswered = new List<CodeQuestions>();

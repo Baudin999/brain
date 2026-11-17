@@ -1629,12 +1629,12 @@
       "id": "0000195",
       "check": "split-complexity",
       "symbol": "brain::Brain.Code.WorkSignals.Of(string, long)",
-      "fingerprint": "65fd2d378c7accde63c5cc1f1a627ffaa92b46cd85f7565669e6e3846f4c8513",
-      "value": 21,
+      "fingerprint": "d47e7bddf4bfe6159fe2fe03a98ee78e9fc534f40c90769fa141af387787a32c",
+      "value": 20,
       "resolution": {
-        "reason": "Of is a cache read: guard, read both commands, store. The helpers are the log\u0027s event state machine: Ended adds 3 (one problem per story, clash or not), Accepted adds 1, Named adds 2, Take adds 8 (one case per Navarone event type), and WaitsForJudge adds 1 (a read holding a clash is read again after two seconds). Each is a step of reading the log that Of only calls; inlining them would put the event table inside a cache lookup.",
-        "fingerprint": "65fd2d378c7accde63c5cc1f1a627ffaa92b46cd85f7565669e6e3846f4c8513",
-        "value": 21
+        "reason": "Of is a cache read: guard on the mark and the answers\u0027 write time, read both commands, store. The helpers are the log\u0027s event state machine, which Of only calls: Ended adds 3 (one signal per story, clash or not), Accepted adds 1, Named adds 2, Take adds 8 (one case per Navarone event type). Inlining them would put the event table inside a cache lookup.",
+        "fingerprint": "d47e7bddf4bfe6159fe2fe03a98ee78e9fc534f40c90769fa141af387787a32c",
+        "value": 20
       }
     },
     {

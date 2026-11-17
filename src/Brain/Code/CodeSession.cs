@@ -544,12 +544,11 @@ internal sealed class CodeSession : IDisposable
     /// <summary>
     /// A watch that failed, as when inotify overflows, stops sending events, so the window would keep stale state. The
     /// watch is dropped and made again, and the session is said to have changed, so the next read finds what the lost
-    /// events wrote.
+    /// events wrote. When the folder is gone and the watch cannot be made again, the session says so as its problem. A
+    /// session that stopped is not watched again.
     /// </summary>
     private void Rearm(FileSystemWatcher failed)
     {
-        var folder = failed.Path;
-        var filter = failed.Filter;
         lock (gate)
         {
             if (!watchers.Remove(failed))
@@ -558,9 +557,21 @@ internal sealed class CodeSession : IDisposable
             }
 
             failed.Dispose();
+            if (stopped)
+            {
+                return;
+            }
+
+            try
+            {
+                Watch(failed.Path, failed.Filter);
+            }
+            catch (Exception error) when (error is ArgumentException or IOException or InvalidOperationException or PlatformNotSupportedException)
+            {
+                problem = $"the window cannot watch {failed.Path} any more, so it may show stale state: {error.Message}";
+            }
         }
 
-        Watch(folder, filter);
         changed(Id);
     }
 

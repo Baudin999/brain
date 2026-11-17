@@ -168,10 +168,15 @@ async function timed(name, args, budget, work, said = sayProblem) {
   const started = performance.now();
   let outcome = 'ok';
   try {
-    return await work();
+    const result = await work();
+    if (state.problemOf === name) {
+      state.problem = null;
+      state.problemOf = null;
+    }
+    return result;
   } catch (error) {
     outcome = 'failed';
-    said(error.message);
+    said(error.message, name);
     return null;
   } finally {
     draw();
@@ -179,13 +184,15 @@ async function timed(name, args, budget, work, said = sayProblem) {
   }
 }
 
-function sayProblem(message) {
+// The window's problem, naming the work it is about: the same work succeeding answers it.
+function sayProblem(message, name) {
   state.problem = message;
-  state.problemOf = null;
+  state.problemOf = name;
 }
 
 function dismissProblem() {
   state.problem = null;
+  state.problemOf = null;
   draw();
 }
 
@@ -199,19 +206,10 @@ function explore(name, args, budget, work) {
   return timed(name, args, budget, work, sayExplorerProblem);
 }
 
-// A user's action, timed. Its failure shows as the problem and names the action; the problem stays until the user clicks
-// it away with Dismiss or the same action succeeds. Any other click leaves it, so an error is not wiped before it is read.
+// A user's action, timed. A problem stays until the user clicks it away with Dismiss or the same work succeeds, so an
+// error is not wiped by another click before it is read.
 function act(name, args, budget, work) {
-  const said = (message) => {
-    state.problem = message;
-    state.problemOf = name;
-  };
-  const answered = async () => {
-    const result = await work();
-    if (state.problemOf === name) state.problem = null;
-    return result;
-  };
-  return timed(name, args, budget, answered, said);
+  return timed(name, args, budget, work);
 }
 
 // ---- The server ----
@@ -785,7 +783,8 @@ async function attachFiles(files, how) {
   if (images.length === 0) return;
   await act(`images.${how}`, String(images.length), null, async () => {
     const read = await Promise.all(images.map(imageOfFile));
-    state.problem = attach(read);
+    const refused = attach(read);
+    if (refused) throw new Error(refused);
   });
 }
 

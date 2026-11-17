@@ -1,3 +1,4 @@
+using Brain.Questions;
 using Brain.Stats;
 using Brain.Windows;
 
@@ -8,9 +9,9 @@ namespace Brain.Code;
 /// the worktree its builder built in, each with how it ended, from the event log; and whether it is a clash that waits
 /// for a judge, from Navarone's disputes, never worked out again here. brain reads them and never writes them. A read
 /// runs both commands, so the signals of a worktree are read again only once the mark the caller gives changed: the
-/// count of the work's calls that ran Navarone, the one way the log changes for a builder. The user's judgement of a
-/// clash, which he gives in brain's window, changes the log with no run, so signals that hold a clash are read again
-/// once <see cref="ClashRecheckMs"/> passed.
+/// count of the work's calls that ran Navarone, the one way the log changes for a builder, and the write time of the
+/// directory holding the user's answers to Navarone's questions: his judgement of a clash, which he gives in brain's
+/// window, is an answer file there, and changes what the disputes say with no run.
 /// </summary>
 internal sealed class WorkSignals(string home, Records records)
 {
@@ -38,19 +39,17 @@ internal sealed class WorkSignals(string home, Records records)
     /// <summary>The real fix is a large change, bigger than the task, which goes to the user.</summary>
     public const string Large = "large";
 
-    /// <summary>How long a read that holds a clash waits for the judge, in milliseconds, before the next poll reads it again.</summary>
-    private const long ClashRecheckMs = 2000;
-
     private readonly Lock gate = new();
-    private readonly Dictionary<string, (long Mark, long At, CodeSignals Signals)> read = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (long Mark, long Answered, CodeSignals Signals)> read = new(StringComparer.Ordinal);
 
-    /// <summary>The signals of <paramref name="worktree"/>, read again when <paramref name="mark"/> changed since the last read.</summary>
+    /// <summary>The signals of <paramref name="worktree"/>, read again when <paramref name="mark"/> or the user's answers to Navarone's questions changed since the last read.</summary>
     // navarone: 0000195
     public CodeSignals Of(string worktree, long mark)
     {
+        var answered = Directory.GetLastWriteTimeUtc(Path.Combine(new AnswerStore(home).Root, NavaroneLog.SourceName)).Ticks;
         lock (gate)
         {
-            if (read.TryGetValue(worktree, out var known) && known.Mark == mark && !WaitsForJudge(known))
+            if (read.TryGetValue(worktree, out var known) && known.Mark == mark && known.Answered == answered)
             {
                 return known.Signals;
             }
@@ -66,20 +65,10 @@ internal sealed class WorkSignals(string home, Records records)
 
         lock (gate)
         {
-            read[worktree] = (mark, Environment.TickCount64, signals);
+            read[worktree] = (mark, answered, signals);
         }
 
         return signals;
-    }
-
-    private static bool WaitsForJudge((long Mark, long At, CodeSignals Signals) known)
-    {
-        if (Environment.TickCount64 - known.At < ClashRecheckMs)
-        {
-            return false;
-        }
-
-        return known.Signals.All.Any(signal => signal.Ended == Clash);
     }
 
     /// <summary>
