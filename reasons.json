@@ -1,5 +1,5 @@
 {
-  "granted": 223,
+  "granted": 226,
   "problems": [
     {
       "id": "0000001",
@@ -1340,13 +1340,13 @@
     {
       "id": "0000165",
       "check": "split-complexity",
-      "symbol": "brain::Brain.Code.CodeSession.Start(string, string, string, string, ClaudeFiles, Action\u003Cstring\u003E, Action\u003Cstring, CodeQuestions\u003E)",
-      "fingerprint": "995a1f83be1418cf769ade83660f7dc1b99c33cc48ec5edf024fb01aaeec12c5",
-      "value": 31,
+      "symbol": "brain::Brain.Code.CodeSession.Start(string, string, string, string, ClaudeFiles, Action\u003Cstring\u003E, Action\u003Cstring\u003E, Action\u003Cstring, CodeQuestions\u003E)",
+      "fingerprint": "a8a04c35b63f8285e26b3e47bed2d3f8e2b8845d15dab173cc101843d2206793",
+      "value": 32,
       "resolution": {
-        "reason": "Start wires one claude process: Listen reads its output until it ends and says why a session that failed ended, Event reads one stream-json event of it, and of those Began starts a turn on init, Answered reads claude\u0027s answer to an interrupt, and Ended ends a turn on its result without reading an interrupted turn as failed. Error keeps the last lines of its errors. Each helper is one event or one stream of the process; inlined they would be one method that reads two streams and parses each event. This change only gives claude its project, the session\u0027s folder, in its environment and in the permission hook\u0027s command, and adds no decision.",
-        "fingerprint": "995a1f83be1418cf769ade83660f7dc1b99c33cc48ec5edf024fb01aaeec12c5",
-        "value": 31
+        "reason": "Start wires one claude process as before: Listen reads its output until it ends, Event parses one stream-json line, Heard acts on it, Began starts a turn on init, Answered reads claude\u0027s answer to an interrupt, Ended ends a turn on its result, Error keeps the last lines of its errors. Each is one event or one stream of the process. This change only hands the session one more callback, streamed, for the live text growing, and adds no decision.",
+        "fingerprint": "a8a04c35b63f8285e26b3e47bed2d3f8e2b8845d15dab173cc101843d2206793",
+        "value": 32
       }
     },
     {
@@ -1797,12 +1797,12 @@
       "id": "0000220",
       "check": "split-complexity",
       "symbol": "brain::Brain.Code.Landings.Told(IReadOnlyList\u003CCodeStep\u003E, string, DateTimeOffset?)",
-      "fingerprint": "6f28ca47b64fd0cb17fc2a903707d992c90daa75e73bae4af5bce93cf0a84632",
-      "value": 32,
+      "fingerprint": "ccb6ba2c05fee27177af63cee2bb4f821af332b20d52c26f10c53140e8aa18f1",
+      "value": 34,
       "resolution": {
-        "reason": "Told asks git whether a work landed and puts the landing on the last validator report. LastVerdict finds that report; LandingOf picks the first fast-forward of the branch between the builder\u0027s start and that report; Moves reads the reflog once per instance; ReadMoves turns git\u0027s reflog lines into ranges; DefaultBranch asks git which branch the primary is on; When reads a reflog selector\u0027s time; Commits lists a range\u0027s commits once per process. Each is one question to git or one parse of its answer; inlined they would be one method doing seven jobs.",
-        "fingerprint": "6f28ca47b64fd0cb17fc2a903707d992c90daa75e73bae4af5bce93cf0a84632",
-        "value": 32
+        "reason": "Told asks git whether a work landed. LastVerdict finds the report, LandingOf picks the first fast-forward of the branch in the builder\u0027s window, Moves serves the reflog last read while it was read after the report and reads it again otherwise, ReadMoves parses git\u0027s reflog, DefaultBranch asks git for the primary\u0027s branch, When reads a selector\u0027s time, Commits lists a range once per process. Each is one question to git or one parse of its answer. This change makes Moves cache across instances, so the window\u0027s every change of a session no longer runs git.",
+        "fingerprint": "ccb6ba2c05fee27177af63cee2bb4f821af332b20d52c26f10c53140e8aa18f1",
+        "value": 34
       }
     },
     {
@@ -1819,6 +1819,22 @@
       "symbol": "brain::Brain.Code.Worktrees.Words(string)",
       "fingerprint": "7bbd4c843a964fcdb04c518887e7ad632c9757134abf1077e1ddeaf844c400f8",
       "value": 19,
+      "resolution": null
+    },
+    {
+      "id": "0000223",
+      "check": "cyclomatic",
+      "symbol": "brain::Brain.Code.CodeSession.Event(string)",
+      "fingerprint": "f4b28c31afd3b066a057b93d52072f37aaea0bbf6969a4b2633137c5e29be513",
+      "value": 11,
+      "resolution": null
+    },
+    {
+      "id": "0000225",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Code.CodeServer.CodeServer(string, string, string, string, ClaudeFiles, TextWriter, Func\u003Cstring, bool\u003E, Func\u003Cstring, bool\u003E, TimeProvider, OmarchyTheme, CodeBuild, Action, Func\u003Cstring, string\u003E)",
+      "fingerprint": "77c2fbebda08832bc9ab92ca053181c5f727c3e2c99700106a3b3d46e5dca817",
+      "value": 12,
       "resolution": null
     }
   ]

@@ -52,8 +52,12 @@ a block whose code does not fit.
 An agent the session sent, a builder or a validator, opens read only, live while it runs, from its own transcript in
 `projects/<folder>/<session-id>/subagents/agent-<id>.jsonl`, found by the `toolUseId` in the `.meta.json` beside it. Its
 row says it runs until that meta says `finished`, since the call of an agent sent in the background gives back at once.
-The transcripts are watched through the system's file events, never polled. A conversation the window shows scrolls to
-its newest event as it grows, while it is at its end; nothing an agent does picks a session or opens a page.
+The transcripts are watched through the system's file events, never polled. Each pane scrolls on its
+own: the conversation, the agents panel beside it and an agent's what-happened view. A pane at its end follows it as
+its content grows, as a diagram is drawn or an image loads, and as its own height shrinks; a pane the user scrolled
+away from stays where it is, and one pane's position never moves another's. The text an agent is writing reads only
+the conversation again, never the session list or the agents it sent. Nothing an agent does picks a session or opens a
+page.
 
 ## Two flows
 

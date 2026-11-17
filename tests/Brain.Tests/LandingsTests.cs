@@ -93,6 +93,21 @@ public sealed class LandingsTests : IDisposable
         Assert.All(told, (step) => Assert.Null(step.Landed));
     }
 
+    [Fact]
+    public void AReportNewerThanTheLastReadOfTheReflogReadsItAgain()
+    {
+        var since = DateTimeOffset.UtcNow.AddMinutes(-2);
+        TempBrain.Git(repo, "worktree", "add", "-q", tree, "-b", "lens", "main");
+        Commit(tree, "Draw the lens");
+        var early = new Landings(repo, records).Told(Steps(DateTimeOffset.UtcNow.AddMinutes(1)), "lens", since);
+        TempBrain.Git(repo, "merge", "-q", "--ff-only", "lens");
+
+        var told = new Landings(repo, records).Told(Steps(DateTimeOffset.UtcNow.AddMinutes(2)), "lens", since);
+
+        Assert.Null(early[1].Landed);
+        Assert.NotNull(told[1].Landed);
+    }
+
     /// <summary>A work's steps: the builder's report and a validator's report, written at <paramref name="reported"/>.</summary>
     private static List<CodeStep> Steps(DateTimeOffset? reported = null) =>
     [

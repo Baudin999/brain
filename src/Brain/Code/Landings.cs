@@ -9,8 +9,10 @@ namespace Brain.Code;
 /// validator's <c>git merge --ff-only &lt;branch&gt;</c> writes it, after the builder started and by the time the last
 /// validator reported, as a validator lands before it reports. The reflog keeps it once the worktree is removed and the
 /// branch deleted, and its range holds the commits as they landed, rebased or not. Each git call is a record. The
-/// reflog is read once for the life of this instance, and the commits of a range, which never change, once for the
-/// life of the process.
+/// reflog read stands for every landing up to a moment a little before it was read, as a landing is in the reflog
+/// before the validator reports it: it is read again only for a report newer than that, and the commits of a range,
+/// which never change, are read once for the life of the process. The window asks for the agents of a session at every
+/// change of it, so a work that is told over and over costs git once.
 /// </summary>
 internal sealed class Landings(string repo, Records records)
 {
@@ -20,7 +22,10 @@ internal sealed class Landings(string repo, Records records)
 
     private static readonly ConcurrentDictionary<(string Repo, string Range), IReadOnlyList<CodeCommit>> Known = new();
 
-    private IReadOnlyList<Move>? moves;
+    /// <summary>How long before a read a report must be for the read to hold its landing: the clocks of git and the transcript agree to the second.</summary>
+    private static readonly TimeSpan Slack = TimeSpan.FromSeconds(2);
+
+    private static readonly ConcurrentDictionary<string, Reflog> Reflogs = new();
 
     /// <summary>
     /// The steps of a work on <paramref name="branch"/> whose builder started at <paramref name="since"/>; when the work
@@ -76,7 +81,7 @@ internal sealed class Landings(string repo, Records records)
         var from = since?.ToUnixTimeSeconds() ?? long.MinValue;
         var to = until?.ToUnixTimeSeconds() ?? long.MaxValue;
         string? landed = null;
-        foreach (var move in Moves())
+        foreach (var move in Moves(until))
         {
             if (move.Said != said)
             {
@@ -99,10 +104,20 @@ internal sealed class Landings(string repo, Records records)
         return landed;
     }
 
-    /// <summary>Each move of the default branch, as its reflog holds it, the newest first; none when git cannot tell.</summary>
-    private IReadOnlyList<Move> Moves()
+    /// <summary>
+    /// Each move of the default branch up to <paramref name="until"/>, as its reflog holds it, the newest first; none when
+    /// git cannot tell. The reflog last read serves while it was read after <paramref name="until"/>; with no time, never.
+    /// </summary>
+    private IReadOnlyList<Move> Moves(DateTimeOffset? until)
     {
-        moves ??= ReadMoves();
+        if (until is { } at && Reflogs.TryGetValue(repo, out var known) && known.Read - Slack >= at)
+        {
+            return known.Moves;
+        }
+
+        var read = DateTimeOffset.UtcNow;
+        var moves = ReadMoves();
+        Reflogs[repo] = new Reflog(read, moves);
         return moves;
     }
 
@@ -217,6 +232,9 @@ internal sealed class Landings(string repo, Records records)
         Known[(repo, range)] = commits;
         return commits;
     }
+
+    /// <summary>The moves of the default branch as read at <paramref name="Read"/>.</summary>
+    private sealed record Reflog(DateTimeOffset Read, IReadOnlyList<Move> Moves);
 
     /// <summary>One move of the default branch: the range it moved by, when, in unix seconds, and what git said of it.</summary>
     private sealed record Move(string Range, long At, string Said);

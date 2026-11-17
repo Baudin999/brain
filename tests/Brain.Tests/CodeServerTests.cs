@@ -476,7 +476,7 @@ public sealed partial class CodeServerTests : IDisposable
         var path = Path.Combine(brain.Root, "failing");
         await File.WriteAllTextAsync(path, "#!/bin/sh\necho 'no such agent' >&2\nexit 3\n");
         OmarchyThemeTests.Chmod(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        using var sessions = new CodeSessions(path, new ClaudeFiles(config), (_) => { }, (_, _) => { });
+        using var sessions = new CodeSessions(path, new ClaudeFiles(config), (_) => { }, (_) => { }, (_, _) => { });
 
         var session = sessions.Start("brain", project, null);
         CodeSessionView view;

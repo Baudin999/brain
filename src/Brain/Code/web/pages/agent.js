@@ -91,17 +91,20 @@ function detailsView(view) {
   `;
 }
 
-function happenedView(view, asks) {
+function happenedView(view, asks, away, onToEnd) {
   if (!view) return html`<section class="code-scroll"><p class="code-none">Reading the agent.</p>${asks}</section>`;
   return html`
-    <section id="agent-view" class="code-scroll" aria-label="What the agent did">
-      <div class="code-agent-body">
-        ${kindView(view)}
-        ${briefView(view)}
-        ${detailsView(view)}
-      </div>
-      ${asks}
-    </section>
+    <div class="code-frame">
+      <section id="agent-view" class="code-scroll" aria-label="What the agent did">
+        <div class="code-agent-body">
+          ${kindView(view)}
+          ${briefView(view)}
+          ${detailsView(view)}
+        </div>
+        ${asks}
+      </section>
+      ${toEndView(away, onToEnd)}
+    </div>
   `;
 }
 
@@ -127,7 +130,7 @@ function titleOf(agent, view) {
 // came, its conversation and the session's agents; shows is 'happened' or 'conversation'.
 export function agentPage(session, agent, view, conversation, agents, { onBack, onAgent, onCall, selected, kinds, onShow, onAnswer, answering, away, onToEnd }) {
   const asks = asksView(session, session.asks.filter((ask) => ask.call === agent.id), { onAnswer, answering });
-  let body = happenedView(view, asks);
+  let body = happenedView(view, asks, away, onToEnd);
   if (agent.shows === 'conversation') body = conversationSection(conversation, agents, asks, { onAgent, onCall, selected, kinds, away, onToEnd });
   let lead = nothing;
   if (view) lead = html`<p class="code-agent-lead">${leadOf(view)}</p>`;

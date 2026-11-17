@@ -54,7 +54,7 @@ internal sealed class CodeServer : IDisposable
     private const int HeadlineLength = 80;
 
     /// <summary>Changes of one session within this long reach the window as one.</summary>
-    private static readonly TimeSpan Gather = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan Wait = TimeSpan.FromMilliseconds(50);
 
     /// <summary>The largest permission request read: a Write of a large file, whose input carries all of it.</summary>
     private const int AskBody = 4 * 1024 * 1024;
@@ -97,6 +97,7 @@ internal sealed class CodeServer : IDisposable
 
     private readonly Lock gate = new();
     private readonly HashSet<string> pending = new(StringComparer.Ordinal);
+    private readonly HashSet<string> streaming = new(StringComparer.Ordinal);
     private readonly string userHome;
     private readonly string project;
     private readonly string title;
@@ -127,6 +128,7 @@ internal sealed class CodeServer : IDisposable
     /// <param name="raise">Brings the window titled as it says forward through the compositor; false when it could not.</param>
     /// <param name="successor">Starts the server's successor on the build now published, once a reload stopped it.</param>
     /// <param name="startWorkspace">Starts the server of a folder's workspace, and gives the log it writes.</param>
+    // navarone: 0000225
     public CodeServer(string home, string userHome, string project, string program, ClaudeFiles claude, TextWriter err, Func<string, bool> openWindow, Func<string, bool> raise, TimeProvider time, OmarchyTheme theme, CodeBuild build, Action successor, Func<string, string> startWorkspace)
     {
         this.raise = raise;
@@ -141,7 +143,7 @@ internal sealed class CodeServer : IDisposable
         files = CodeProjectFiles.Of(home, project);
         log = new WindowLog(home, Folder, WorkspaceServer.Name(project) + "-" + WorkspaceServer.Id(project), time);
         records = new Records(log, time);
-        sessions = new CodeSessions(program, claude, Changed, Unanswered);
+        sessions = new CodeSessions(program, claude, Changed, Streamed, Unanswered);
         signals = new WorkSignals(home, records);
         settings = new CodeSettings(home);
         explorer = new ImageFolders(userHome, new ServeFiles(home, Folder));
@@ -195,7 +197,15 @@ internal sealed class CodeServer : IDisposable
     }
 
     /// <summary>A session changed: the window hears of it once the changes of the next 50 ms are gathered.</summary>
-    private void Changed(string id)
+    private void Changed(string id) => Gather(pending, id);
+
+    /// <summary>
+    /// The text a session's agent is writing grew: the window hears it as the text only, which reads the conversation and
+    /// nothing else, unless something else changed within the same 50 ms.
+    /// </summary>
+    private void Streamed(string id) => Gather(streaming, id);
+
+    private void Gather(HashSet<string> told, string id)
     {
         // A reload stops every session as it hands them on: the window, about to move, hears none of it.
         if (Volatile.Read(ref reloading))
@@ -205,9 +215,11 @@ internal sealed class CodeServer : IDisposable
 
         lock (gate)
         {
-            if (pending.Add(id) && pending.Count == 1)
+            var first = pending.Count == 0 && streaming.Count == 0;
+            told.Add(id);
+            if (first)
             {
-                gathering.Change(Gather, Timeout.InfiniteTimeSpan);
+                gathering.Change(Wait, Timeout.InfiniteTimeSpan);
             }
         }
     }
@@ -215,15 +227,23 @@ internal sealed class CodeServer : IDisposable
     private void Tell()
     {
         List<string> changed;
+        List<string> grown;
         lock (gate)
         {
             changed = [.. pending];
+            grown = [.. streaming.Except(pending)];
             pending.Clear();
+            streaming.Clear();
         }
 
         foreach (var id in changed)
         {
             window.Publish("event: session\ndata: " + id + "\n\n");
+        }
+
+        foreach (var id in grown)
+        {
+            window.Publish("event: text\ndata: " + id + "\n\n");
         }
     }
 

@@ -50,6 +50,7 @@ internal sealed class CodeSession : IDisposable
     private readonly ClaudeRun? run;
     private readonly DateTimeOffset started;
     private readonly Action<string> changed;
+    private readonly Action<string> streamed;
     private readonly Action<string, CodeQuestions> unanswered;
     private readonly Queue<string> errors = new();
     private readonly SentAgents sent = new();
@@ -66,7 +67,7 @@ internal sealed class CodeSession : IDisposable
     private int interrupts;
     private string? problem;
 
-    private CodeSession(string id, string agent, string cwd, ClaudeFiles claude, ClaudeRun? run, DateTimeOffset started, Action<string> changed, Action<string, CodeQuestions> unanswered)
+    private CodeSession(string id, string agent, string cwd, ClaudeFiles claude, ClaudeRun? run, DateTimeOffset started, Action<string> changed, Action<string> streamed, Action<string, CodeQuestions> unanswered)
     {
         Id = id;
         Agent = agent;
@@ -75,6 +76,7 @@ internal sealed class CodeSession : IDisposable
         this.run = run;
         this.started = started;
         this.changed = changed;
+        this.streamed = streamed;
         this.unanswered = unanswered;
         runsAs = id;
     }
@@ -100,7 +102,7 @@ internal sealed class CodeSession : IDisposable
     /// <paramref name="resume"/> continued. <paramref name="program"/> is <c>claude</c>; a test names a stand-in.
     /// </summary>
     // navarone: 0000165
-    public static CodeSession Start(string program, string agent, string cwd, string? resume, ClaudeFiles claude, Action<string> changed, Action<string, CodeQuestions> unanswered)
+    public static CodeSession Start(string program, string agent, string cwd, string? resume, ClaudeFiles claude, Action<string> changed, Action<string> streamed, Action<string, CodeQuestions> unanswered)
     {
         var id = Guid.NewGuid().ToString("D");
         var session = "--session-id";
@@ -117,7 +119,7 @@ internal sealed class CodeSession : IDisposable
         info.Environment[AskVariable] = id;
         info.Environment[ProjectVariable] = cwd;
         var run = ClaudeRuns.Start(info, agent, place);
-        var started = new CodeSession(id, agent, cwd, claude, run, run.Started, changed, unanswered);
+        var started = new CodeSession(id, agent, cwd, claude, run, run.Started, changed, streamed, unanswered);
         run.Process.ErrorDataReceived += (_, line) => started.Error(line.Data);
         run.Process.BeginErrorReadLine();
         started.Follow();
@@ -126,9 +128,9 @@ internal sealed class CodeSession : IDisposable
     }
 
     /// <summary>A session that had ended when brain code reloaded, as it was shown: ended, with why, and no claude.</summary>
-    public static CodeSession Ended(CodeCarried carried, ClaudeFiles claude, Action<string> changed, Action<string, CodeQuestions> unanswered)
+    public static CodeSession Ended(CodeCarried carried, ClaudeFiles claude, Action<string> changed, Action<string> streamed, Action<string, CodeQuestions> unanswered)
     {
-        var session = new CodeSession(carried.Id, carried.Agent, carried.Cwd, claude, null, carried.Started, changed, unanswered);
+        var session = new CodeSession(carried.Id, carried.Agent, carried.Cwd, claude, null, carried.Started, changed, streamed, unanswered);
         session.exited = true;
         session.problem = carried.Problem;
         session.Follow();
@@ -641,38 +643,56 @@ internal sealed class CodeSession : IDisposable
             return;
         }
 
+        bool text;
         using (document)
         {
-            var root = document.RootElement;
-            var type = Text(root, "type");
-            var subtype = Text(root, "subtype");
-            var top = !root.TryGetProperty("parent_tool_use_id", out var parent) || parent.ValueKind == JsonValueKind.Null;
-            if (type == "stream_event" && top)
-            {
-                live.Streamed(root);
-            }
-
-            lock (gate)
-            {
-                if (type == "system" && subtype == "init")
-                {
-                    Began(root);
-                }
-
-                if (type == "control_response")
-                {
-                    Answered(root);
-                }
-
-                if (type == "result" && top)
-                {
-                    Ended(root);
-                }
-            }
+            text = Heard(document.RootElement);
         }
 
         Follow();
+        if (text)
+        {
+            streamed(Id);
+            return;
+        }
+
         changed(Id);
+    }
+
+    /// <summary>
+    /// What one event does: a partial event of the agent's own text grows the live text, and init begins a turn, a control
+    /// response answers an interrupt and a result ends it. True when it was text.
+    /// </summary>
+    private bool Heard(JsonElement root)
+    {
+        var type = Text(root, "type");
+        var subtype = Text(root, "subtype");
+        var top = !root.TryGetProperty("parent_tool_use_id", out var parent) || parent.ValueKind == JsonValueKind.Null;
+        var text = type == "stream_event" && top;
+        if (text)
+        {
+            live.Streamed(root);
+        }
+
+        lock (gate)
+        {
+            if (type == "system" && subtype == "init")
+            {
+                Began(root);
+            }
+
+            if (type == "control_response")
+            {
+                Answered(root);
+            }
+
+            if (type == "result" && top)
+            {
+                Ended(root);
+            }
+        }
+
+        return text;
     }
 
     /// <summary>Ends every open ask, and every later one, with <paramref name="why"/>: the session ended.</summary>

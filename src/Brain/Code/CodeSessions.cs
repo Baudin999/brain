@@ -7,10 +7,10 @@ namespace Brain.Code;
 /// from the window's own new session or from <c>brain code</c>, and stops when the window closes it or the server ends.
 /// The registry reaches the disk only when the user reloads onto a new build: it is handed on, written as the handover
 /// the successor resumes every session from, and from then on no session starts here. Each change of a session goes to
-/// <c>changed</c> with its id, and each question a session asked that ended unanswered goes to <c>unanswered</c> with
+/// <c>changed</c> with its id, except that the live text growing goes to <c>streamed</c>, and each question a session asked that ended unanswered goes to <c>unanswered</c> with
 /// the session's id.
 /// </summary>
-internal sealed partial class CodeSessions(string program, ClaudeFiles claude, Action<string> changed, Action<string, CodeQuestions> unanswered) : IDisposable
+internal sealed partial class CodeSessions(string program, ClaudeFiles claude, Action<string> changed, Action<string> streamed, Action<string, CodeQuestions> unanswered) : IDisposable
 {
     /// <summary>The agent a session runs when it names none: the open agent, as a terminal's <c>claude --agent brain</c>.</summary>
     public const string OpenAgent = "brain";
@@ -51,7 +51,7 @@ internal sealed partial class CodeSessions(string program, ClaudeFiles claude, A
             throw new BrainException($"{folder} is no folder");
         }
 
-        var session = CodeSession.Start(program, agent, folder, resume, claude, changed, unanswered);
+        var session = CodeSession.Start(program, agent, folder, resume, claude, changed, streamed, unanswered);
         Add(session);
         return session;
     }
@@ -89,7 +89,7 @@ internal sealed partial class CodeSessions(string program, ClaudeFiles claude, A
         {
             if (!carried.Alive)
             {
-                Add(CodeSession.Ended(carried, claude, changed, unanswered));
+                Add(CodeSession.Ended(carried, claude, changed, streamed, unanswered));
                 continue;
             }
 
@@ -99,7 +99,7 @@ internal sealed partial class CodeSessions(string program, ClaudeFiles claude, A
             }
             catch (BrainException refusal) when (!refusal.IsFailure)
             {
-                Add(CodeSession.Ended(carried with { Problem = "it did not continue on the new build: " + refusal.Message }, claude, changed, unanswered));
+                Add(CodeSession.Ended(carried with { Problem = "it did not continue on the new build: " + refusal.Message }, claude, changed, streamed, unanswered));
             }
         }
     }

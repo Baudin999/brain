@@ -94,10 +94,8 @@ const state = {
   views: new Map(),
   // Whether the conversation in view is away from its end, which shows its button to the end.
   away: false,
-  // How many follows to the end wait for their frame: a conversation about to be followed to its end is not away from it.
-  following: 0,
-  // The session whose agents panel scrolls to its end in the next draw, once its new agents are in it; or null.
-  agentsFollow: null,
+  // The panes, by selector, that scroll to their end in the next draw, and keep to it from then on.
+  pins: new Set(),
   // Each conversation's events read so far, by its key: a session's id, or the id of the call that sent an agent.
   conversations: new Map(),
   // The session whose name the user is writing in its row, { id, problem, focus }, or null; focus asks the next draw to
@@ -153,7 +151,8 @@ const state = {
 const THUMB_READS = 4;
 let thumbReads = 0;
 
-// The reads under way, by key, and whether another was asked for while one ran.
+// The reads under way, by key: { again, done }, where again says another was asked for while one ran, and done settles
+// when the last read of the key ended.
 const reading = new Map();
 const unsent = [];
 
@@ -252,20 +251,27 @@ function conversationOf(key) {
   return state.conversations.get(key);
 }
 
-// Runs the read work under key, unless one runs: then it runs once more after that one ended.
-async function once(key, work) {
-  if (reading.has(key)) {
-    reading.set(key, true);
-    return;
+// Runs the read work under key, unless one runs: then it runs once more after that one ended. Both callers wait for the
+// last read, so the draw each makes after its call holds what was read.
+function once(key, work) {
+  const running = reading.get(key);
+  if (running) {
+    running.again = true;
+    return running.done;
   }
-  reading.set(key, false);
-  try {
-    await work();
-  } finally {
-    const again = reading.get(key);
-    reading.delete(key);
-    if (again) once(key, work);
-  }
+  const run = { again: false, done: null };
+  reading.set(key, run);
+  run.done = (async () => {
+    try {
+      do {
+        run.again = false;
+        await work();
+      } while (run.again);
+    } finally {
+      reading.delete(key);
+    }
+  })();
+  return run.done;
 }
 
 // Reads a conversation's events past those it has, in the reading the server gave it. When the server's reading is a new
@@ -276,15 +282,11 @@ function readConversation(key, path) {
     const conversation = conversationOf(key);
     const generation = encodeURIComponent(conversation.generation || '');
     const read = await ask(`${path}&from=${conversation.events.length}&generation=${generation}`);
-    const wasAtEnd = atEnd();
-    const live = read.live || null;
-    const grew = read.events.length > 0 || live !== conversation.live;
     conversation.found = read.found;
-    conversation.live = live;
+    conversation.live = read.live || null;
     if (read.from === 0) conversation.events = [];
     conversation.generation = read.generation;
     if (read.from === conversation.events.length) conversation.events.push(...read.events);
-    if (grew && wasAtEnd) scrollWhenDrawn(key);
   });
 }
 
@@ -292,9 +294,7 @@ function readConversation(key, path) {
 function readSent(session) {
   return once(`sent:${session}`, async () => {
     const read = await ask(`/api/sent?session=${session}`);
-    const wasAtEnd = atEndOf(agentsPanel());
     state.sent.set(session, read.agents);
-    if (wasAtEnd) state.agentsFollow = session;
   });
 }
 
@@ -306,13 +306,17 @@ function readView(session, tool) {
   });
 }
 
+function conversationPath(session) {
+  return `/api/conversation?session=${session}`;
+}
+
 // Reads what is in view: the session's conversation, or the open agent's view and, on its other side, its
 // conversation; and the agents the session sent, which both draw.
 async function readShown() {
   if (!state.selected) return;
   const session = state.selected;
   const reads = [readSent(session)];
-  if (!state.agent) reads.push(readConversation(session, `/api/conversation?session=${session}`));
+  if (!state.agent) reads.push(readConversation(session, conversationPath(session)));
   if (state.agent) reads.push(readView(session, state.agent.id));
   if (state.agent?.shows === 'conversation') {
     const tool = encodeURIComponent(state.agent.id);
@@ -323,8 +327,23 @@ async function readShown() {
 
 // ---- The viewport ----
 
-function scroller() {
-  return document.getElementById('conversation');
+// The panes that scroll on their own: the conversation, the agents beside it and an agent's view of what happened. Each
+// is stuck to its end or it is not, as the user left it by his last scroll; a stuck pane follows its end whenever its
+// content grows or its own height shrinks, and one he scrolled away from never moves.
+const PANES = '#conversation, .code-agents, #agent-view';
+const stuck = new WeakMap();
+const paneOf = new WeakMap();
+const growth = new ResizeObserver((entries) => {
+  for (const entry of entries) {
+    const pane = paneOf.get(entry.target);
+    if (stuckTo(pane)) pane.scrollTop = pane.scrollHeight;
+  }
+});
+
+// Whether a pane is stuck to its end; one never scrolled is stuck when it is at its end.
+function stuckTo(pane) {
+  if (!stuck.has(pane)) stuck.set(pane, atEndOf(pane));
+  return stuck.get(pane);
 }
 
 // Whether a scroller is within reach of its end; one not drawn is.
@@ -333,45 +352,54 @@ function atEndOf(shown) {
   return shown.scrollHeight - shown.scrollTop - shown.clientHeight < AT_END_PX;
 }
 
-function atEnd() {
-  return atEndOf(scroller());
+// The scroller the user reads the conversation or the agent's view in; null when none is drawn.
+function scroller() {
+  return document.querySelector('#conversation, #agent-view');
 }
 
-// Whether the conversation in view is away from its end; a view with no conversation is not.
+// Whether the scroller in view is away from its end; a view with none is not.
 function awayNow() {
-  if (state.following > 0) return false;
   const shown = scroller();
   if (!shown) return false;
-  return !atEnd();
-}
-
-// The agents panel beside the conversation, which runs downward in time and scrolls on its own; null when none is drawn.
-function agentsPanel() {
-  return document.querySelector('.code-agents');
+  return !stuckTo(shown);
 }
 
 // The user pressed the button to the end: the one place the viewport moves on purpose.
 function toEnd() {
   const shown = scroller();
-  if (shown) shown.scrollTop = shown.scrollHeight;
+  if (!shown) return;
+  stuck.set(shown, true);
+  shown.scrollTop = shown.scrollHeight;
 }
 
-// The user scrolled the conversation: the button to its end shows or hides, and nothing else moves.
+// The user scrolled a pane: it is stuck to its end or not, and the button to the end of the one in view shows or hides.
 function scrolled(event) {
   readQuote();
-  if (event.target.id !== 'conversation') return;
+  const pane = event.target;
+  if (!pane.matches?.(PANES)) return;
+  stuck.set(pane, atEndOf(pane));
   if (awayNow() !== state.away) draw();
 }
 
-// Scrolls the conversation of key to its newest event once it is drawn, when it is still the one in view.
-function scrollWhenDrawn(key) {
-  state.following++;
-  requestAnimationFrame(() => {
-    state.following--;
-    if (shownKey() !== key) return;
-    const shown = scroller();
-    if (shown) shown.scrollTop = shown.scrollHeight;
-  });
+// Pins the panes asked for to their end, now that the draw holds their new content.
+function pinPanes() {
+  for (const selector of state.pins) {
+    const pane = document.querySelector(selector);
+    if (!pane) continue;
+    stuck.set(pane, true);
+    pane.scrollTop = pane.scrollHeight;
+  }
+  state.pins.clear();
+}
+
+// Watches each drawn pane and what it holds, so what grows in it, or a shrinking of the pane, scrolls a stuck one on.
+function watchPanes() {
+  for (const pane of document.querySelectorAll(PANES)) {
+    for (const part of [pane, ...pane.children]) {
+      paneOf.set(part, pane);
+      growth.observe(part);
+    }
+  }
 }
 
 // The key of the conversation in view, or null when the open agent shows the view of its kind.
@@ -391,8 +419,7 @@ async function pick(id) {
     state.panel = null;
     state.page = 'session';
     await readShown();
-    scrollWhenDrawn(id);
-    state.agentsFollow = id;
+    state.pins.add('#conversation').add('.code-agents');
     if (viewsShown()?.code) await openWorkspace();
   });
 }
@@ -688,7 +715,7 @@ async function show(shows) {
   await act('agent.show', shows, READ_BUDGET_MS, async () => {
     state.agent = { ...state.agent, shows };
     await readShown();
-    if (shows === 'conversation') scrollWhenDrawn(state.agent.id);
+    if (shows === 'conversation') state.pins.add('#conversation');
   });
 }
 
@@ -1124,17 +1151,20 @@ function askingOf(id) {
 }
 
 // The server said a session changed: the list reads again, and what is in view of it, its conversation and agents or
-// the open agent, reads what is new. A permission request or a question that came to it scrolls it to its end, when it
-// was there.
+// the open agent, reads what is new. What is new is drawn at once, and a pane that was at its end follows it.
 async function changed(id) {
   await timed('session.changed', id, READ_BUDGET_MS, async () => {
-    const wasAtEnd = atEnd();
-    const asked = askingOf(id);
     await readSessions();
     if (id !== state.selected) return;
     await readShown();
-    if (askingOf(id) > asked && wasAtEnd) scrollWhenDrawn(shownKey());
   });
+}
+
+// The text the session's agent is writing grew: only its conversation reads again, and only while it is in view. The
+// sessions and the agents it sent have not changed by it.
+async function streamed(id) {
+  if (id !== state.selected || state.agent) return;
+  await timed('session.streamed', id, READ_BUDGET_MS, () => readConversation(id, conversationPath(id)));
 }
 
 // ---- Drawing ----
@@ -1142,7 +1172,8 @@ async function changed(id) {
 function draw() {
   const host = document.getElementById('app');
   render(page(), host);
-  followAgents();
+  pinPanes();
+  watchPanes();
   composerPaint(host);
   if (state.renaming?.focus) {
     state.renaming.focus = false;
@@ -1159,16 +1190,6 @@ function draw() {
   focusCloseConfirm();
   quotePlace(host, state.quote);
   readThumbs();
-}
-
-// The agents panel of a session that asked to follow scrolls to its newest agent, now that the draw holds it.
-function followAgents() {
-  const session = state.agentsFollow;
-  if (session === null || state.selected !== session) return;
-  const panel = agentsPanel();
-  if (!panel) return;
-  state.agentsFollow = null;
-  panel.scrollTop = panel.scrollHeight;
 }
 
 // A frame for each folder whose workspace opened, and that of the session in view shows while its code does.
@@ -1282,6 +1303,7 @@ function page() {
 
 function heard(event, data) {
   if (event === 'session') changed(data);
+  if (event === 'text') streamed(data);
   if (event === 'started') readSessions().then(() => pick(data));
   if (event === 'build') timed('build.published', '', READ_BUDGET_MS, readSessions);
   if (event === 'theme') windowSwapTheme(draw);
