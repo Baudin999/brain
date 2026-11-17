@@ -81,6 +81,7 @@ internal sealed class ClaudeFiles(string config)
     /// copy in a terminal does until the user closes it: its <c>sessions/&lt;pid&gt;.json</c> names the session, and its
     /// process is alive and, when the file says when it started, the same process.
     /// </summary>
+    // navarone: 0000233
     public bool RunsElsewhere(string id, int? except)
     {
         var sessions = Path.Combine(config, "sessions");

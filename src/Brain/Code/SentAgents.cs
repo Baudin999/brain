@@ -216,25 +216,41 @@ internal sealed class SentAgents
             }
 
             var sentAfter = agents.Skip(agents.IndexOf(check) + 1).Where(IsWork).ToList();
-            if (check.Brief is not { } brief)
-            {
-                return sentAfter.FirstOrDefault()?.Meta.ToolUseId;
-            }
-
-            var same = sentAfter.Find(one => one.Brief == brief) ?? agents.Where(IsWork).FirstOrDefault(one => one.Brief == brief);
+            var same = SentWithBrief(check, sentAfter);
             if (same is not null)
             {
                 return same.Meta.ToolUseId;
             }
 
-            if (check.Sent.Work is not { } work)
+            if (check.Sent.Work is { } work)
             {
-                return sentAfter.FirstOrDefault()?.Meta.ToolUseId;
+                return OfWork(work, sentAfter)?.Meta.ToolUseId;
             }
 
+            return sentAfter.FirstOrDefault()?.Meta.ToolUseId;
+        }
+
+        /// <summary>The builder or validator sent with exactly the check's brief, the next one sent first; null for a check with no brief or none that matches.</summary>
+        private Agent? SentWithBrief(Agent check, List<Agent> sentAfter)
+        {
+            if (check.Brief is not { } brief)
+            {
+                return null;
+            }
+
+            return sentAfter.Find(one => one.Brief == brief) ?? agents.Where(IsWork).FirstOrDefault(one => one.Brief == brief);
+        }
+
+        /// <summary>The first validator of the builder <paramref name="work"/> among <paramref name="sentAfter"/>, or while none is, the builder.</summary>
+        private Agent? OfWork(string work, List<Agent> sentAfter)
+        {
             var validator = sentAfter.Find(one => one.Sent.Kind == CodeSent.Validator && one.Sent.Work == work);
-            var builder = agents.Find(one => one.Sent.Kind == CodeSent.Builder && one.Meta.Agent == work);
-            return (validator ?? builder)?.Meta.ToolUseId;
+            if (validator is not null)
+            {
+                return validator;
+            }
+
+            return agents.Find(one => one.Sent.Kind == CodeSent.Builder && one.Meta.Agent == work);
         }
 
         /// <summary>
@@ -330,9 +346,62 @@ internal sealed class SentAgents
 
     /// <summary>
     /// What the session says of an agent it sent: the calls whose result was an error, when it called the agent, when the
-    /// window's claude of the session started, null when none runs, and whether another claude of the session runs.
+    /// window's claude of the session started, null when none runs, and whether another claude of the session runs; and
+    /// so whether the agent runs, finished, was stopped or failed.
     /// </summary>
-    private sealed record Sender(IReadOnlySet<string> Failed, DateTimeOffset? Called, DateTimeOffset? Live, Lazy<bool> Elsewhere);
+    private sealed record Sender(IReadOnlySet<string> Failed, DateTimeOffset? Called, DateTimeOffset? Live, Lazy<bool> Elsewhere)
+    {
+        /// <summary>
+        /// Running until its meta says it finished, or that the user stopped it; failed when the call that sent it gave
+        /// back an error. One sent at <paramref name="sent"/> runs only while a claude that can have sent it runs: the
+        /// window's, once it was started by then, or another claude of the session; with neither it was stopped.
+        /// </summary>
+        public string StateOf(SentMeta meta, DateTimeOffset? sent)
+        {
+            if (Failed.Contains(meta.ToolUseId))
+            {
+                return CodeSent.Failed;
+            }
+
+            if (meta.Stopped && !meta.Finished)
+            {
+                return CodeSent.Stopped;
+            }
+
+            if (meta.Finished)
+            {
+                return CodeSent.Finished;
+            }
+
+            if (SentByLive(sent))
+            {
+                return CodeSent.Running;
+            }
+
+            if (Elsewhere.Value)
+            {
+                return CodeSent.Running;
+            }
+
+            return CodeSent.Stopped;
+        }
+
+        /// <summary>True when the window's claude runs and had started by <paramref name="sent"/>; a call with no time is its.</summary>
+        private bool SentByLive(DateTimeOffset? sent)
+        {
+            if (Live is not { } live)
+            {
+                return false;
+            }
+
+            if (sent is not { } at)
+            {
+                return true;
+            }
+
+            return at >= live;
+        }
+    }
 
     /// <summary>
     /// An agent the session sent: its meta and its events so far, and what they say of it. <c>sender</c> is what the
@@ -357,7 +426,7 @@ internal sealed class SentAgents
             Meta = meta;
             Events = events;
             var started = events.FirstOrDefault(one => one.At is not null)?.At;
-            var state = StateOf(meta, sender, sender.Called ?? started);
+            var state = sender.StateOf(meta, sender.Called ?? started);
             HasEnded = state != CodeSent.Running;
             DateTimeOffset? ended = null;
             if (HasEnded)
@@ -491,57 +560,6 @@ internal sealed class SentAgents
             ReadyType => CodeSent.Ready,
             _ => CodeSent.Other,
         };
-
-        /// <summary>
-        /// Running until its meta says it finished, or that the user stopped it; failed when the call that sent it gave
-        /// back an error. One sent at <paramref name="sent"/> runs only while a claude that can have sent it runs: the
-        /// window's, once it was started by then, or another claude of the session; with neither it was stopped.
-        /// </summary>
-        private static string StateOf(SentMeta meta, Sender sender, DateTimeOffset? sent)
-        {
-            if (sender.Failed.Contains(meta.ToolUseId))
-            {
-                return CodeSent.Failed;
-            }
-
-            if (meta.Stopped && !meta.Finished)
-            {
-                return CodeSent.Stopped;
-            }
-
-            if (meta.Finished)
-            {
-                return CodeSent.Finished;
-            }
-
-            if (SentByLive(sender, sent))
-            {
-                return CodeSent.Running;
-            }
-
-            if (sender.Elsewhere.Value)
-            {
-                return CodeSent.Running;
-            }
-
-            return CodeSent.Stopped;
-        }
-
-        /// <summary>True when the window's claude runs and had started by <paramref name="sent"/>; a call with no time is its.</summary>
-        private static bool SentByLive(Sender sender, DateTimeOffset? sent)
-        {
-            if (sender.Live is not { } live)
-            {
-                return false;
-            }
-
-            if (sent is not { } at)
-            {
-                return true;
-            }
-
-            return at >= live;
-        }
 
         /// <summary>
         /// The builder whose work the agent is part of: a builder's own, the one a validator's or a readiness check's brief
