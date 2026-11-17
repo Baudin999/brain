@@ -660,9 +660,21 @@ async function showQuestions() {
   });
 }
 
-// Brings an open ask of the session in view into view in its conversation, where the user asked to see it.
+// Brings an open ask into view in the conversation it was asked in, where the user asked to see it: an ask of an agent
+// the session sent opens that agent's conversation first.
 async function showQuestion(asked) {
   await act('question.show', asked.id, null, async () => {
+    if (asked.call && (state.agent?.id !== asked.call || state.agent.shows !== 'conversation')) {
+      const sent = (state.sent.get(state.selected) || []).find((one) => one.tool === asked.call);
+      state.agent = { id: asked.call, name: sent?.type, shows: 'conversation' };
+      await readShown();
+      draw();
+    }
+    if (!asked.call && state.agent) {
+      state.agent = null;
+      await readShown();
+      draw();
+    }
     const shown = scroller();
     if (!shown) return;
     const question = shown.querySelector(`[data-question="${asked.id}"]`);

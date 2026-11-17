@@ -52,6 +52,32 @@ public sealed partial class CodeServerTests
     }
 
     [Fact]
+    public async Task AQuestionASentAgentAsksStaysWithThatAgentAndOneTheSessionsOwnAgentAsksDoesNot()
+    {
+        var id = Guid.NewGuid().ToString("D");
+        var command = "brain ask <<EOF {\\\"wait\\\":false} EOF";
+        WriteTranscript(
+            "q", id,
+            $$$"""{"type":"user","cwd":"{{{project}}}","message":{"role":"user","content":"build it"}}""",
+            """{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_7","name":"Agent","input":{"subagent_type":"builder","description":"Build the lens","prompt":"..."}}]}}""");
+        var agents = Path.Combine(config, "projects", "q", id, "subagents");
+        Directory.CreateDirectory(agents);
+        await Agent(agents, "a1", """{"agentType":"builder","toolUseId":"toolu_7"}""", Brief(0, "Build the lens."), Bash(10, "ask1", command));
+        var token = await Trade(Code(windows[0]));
+        await Send(HttpMethod.Post, "/api/start", Json(new { agent = "brain", cwd = project, resume = id }), token: token, origin: server.Origin);
+
+        await Send(HttpMethod.Post, "/api/key/ask", Json(new { session = id, ask = Asking(false) }), key: Key());
+        await Agent(agents, "a1", """{"agentType":"builder","toolUseId":"toolu_7"}""", Brief(0, "Build the lens."), Bash(10, "ask1", command), BashResult(20, "ask1", "waits"));
+        await Send(HttpMethod.Post, "/api/key/ask", Json(new { session = id, ask = Asking(false) }), key: Key());
+        var listed = await Json(await Send(HttpMethod.Get, "/api/sessions", token: token));
+
+        var questions = listed.RootElement.GetProperty("sessions")[0].GetProperty("questions");
+        Assert.Equal("toolu_7", questions[0].GetProperty("call").GetString());
+        Assert.Equal(2, questions[0].GetProperty("at").GetInt32());
+        Assert.False(questions[1].TryGetProperty("call", out _));
+    }
+
+    [Fact]
     public async Task AnAnswerOfOnlyWordsToAQuestionWithOptionsIsAcceptedAndReachesTheAgent()
     {
         var token = await Trade(Code(windows[0]));

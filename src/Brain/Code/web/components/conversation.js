@@ -16,7 +16,7 @@
 // Component state: the drawn markdown of each event, kept so a redraw never draws it, or its diagrams, again, and the
 // live text last drawn with its element.
 import { html, nothing } from '/lit-html.js';
-import { markdownView } from '/components/markdown.js';
+import { liveMarkdownView, markdownView } from '/components/markdown.js';
 import { withWrapToggles } from '/components/code-wrap.js';
 import { agentMessageView } from '/components/agent-message.js';
 import { agentRowView } from '/components/agent-row.js';
@@ -29,7 +29,7 @@ import { imageThumbView } from '/components/image-thumb.js';
 const MESSAGE_TOOLS = new Set(['SendMessage', 'SubagentHandback']);
 
 const drawn = new WeakMap();
-const live = { text: null, element: null };
+const live = { text: null, element: null, view: null };
 
 function prose(event) {
   if (!drawn.has(event)) drawn.set(event, withWrapToggles(markdownView(event.text)));
@@ -42,16 +42,26 @@ function said(event) {
     drawn.set(event, live.element);
     live.text = null;
     live.element = null;
+    live.view = null;
   }
   return prose(event);
 }
 
-// The text the agent is writing now, drawn again only when it grew.
+// The text the agent is writing now. One element grows with it, and only the parts that changed are written again.
 function liveView(text) {
-  if (!text) return nothing;
+  if (!text) {
+    live.text = null;
+    live.element = null;
+    live.view = null;
+    return nothing;
+  }
+  if (!live.view) {
+    live.view = liveMarkdownView(withWrapToggles);
+    live.element = live.view.element;
+  }
   if (live.text !== text) {
     live.text = text;
-    live.element = withWrapToggles(markdownView(text));
+    live.view.update(text);
   }
   return html`<div class="code-said">${live.element}</div>`;
 }

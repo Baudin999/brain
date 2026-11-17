@@ -106,7 +106,9 @@ and `Alt+V` work from it too. Nothing an agent does switches a tab or opens a fi
 
 The session's own agent writes into the window as it goes, as in a terminal. Each session runs with
 `--include-partial-messages`, and the text of each `text_delta` comes with the conversation, through the same markdown
-component, until the transcript holds that message, known by the id `message_start` names. Then it is the message's
+component, until the transcript holds that message, known by the id `message_start` names. The text is one element that grows:
+each delta writes only the part of it that changed, so the text above is not drawn again, and a mermaid diagram is
+drawn once its fence is closed, never on each delta. Then it is the message's
 event, drawn in the same element, so it neither jumps nor shows twice. The live text ends with the turn, so a text an
 interrupt abandoned does not stay. Claude Code streams no subagent's text, so an agent's view grows from its transcript.
 
@@ -231,7 +233,11 @@ The window draws each ask as a question, in the conversation where it was asked:
 recommended one marked and its reason under them, a field for your own words, always, and Answer and Close. The
 session's row says it asks, its open questions are listed over the composer, where they never scroll away, and the Open
 questions row on the side opens a page of every open question across the sessions, each naming its session. A question
-still open when its session ends is ended, and a waiting `brain ask` fails with why. Each question and its answer is a
+an agent the session sent asks, a builder or a validator, stands in that agent's view, in its conversation where it
+asked and at the end of what happened, and is listed over the composer with the agent's kind and what it was sent to
+do; a click on it opens that agent's conversation. The server finds the agent, since the ask names none, by the
+`brain ask` Bash call that waits in its transcript; an ask it cannot place stays with the session's own agent. Asking
+never takes the view. A question still open when its session ends is ended, and a waiting `brain ask` fails with why. Each question and its answer is a
 record in `perf/code/`.
 
 ## The agents a session sent

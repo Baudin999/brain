@@ -10,7 +10,19 @@ namespace Brain.Code;
 /// not know is refused, so a misspelt one never passes as one left out.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-internal sealed record AskDocument(bool? Wait, IReadOnlyList<AskQuestion>? Questions);
+internal sealed record AskDocument(bool? Wait, IReadOnlyList<AskQuestion>? Questions)
+{
+    /// <summary>The first line of the first question's text, trimmed; empty when there is none.</summary>
+    public string FirstLine()
+    {
+        if (Questions is not { Count: > 0 })
+        {
+            return string.Empty;
+        }
+
+        return (Questions[0].Text ?? string.Empty).Split('\n')[0].Trim();
+    }
+}
 
 /// <summary>
 /// One question: its markdown text, the options to choose from, if any, the agent's recommendation and why, whether
@@ -36,7 +48,9 @@ internal sealed record AskReply(IReadOnlyList<string>? Chosen, string? Words);
 /// <summary>
 /// The questions of one <c>brain ask</c>, as the window draws them: their id in the session, whether the agent waits,
 /// how many of the session's events were written when they were asked, so the window draws them after those, when they
-/// were asked, the questions, whether they are open, answered or ended, and, once answered, the user's answers.
+/// were asked, the questions, whether they are open, answered or ended, and, once answered, the user's answers. Call is
+/// the id of the Agent call that sent the agent that asked, when the asker is an agent the session sent: its events are
+/// the ones <c>At</c> counts. It is null for a question of the session's own agent.
 /// </summary>
 internal sealed record CodeQuestions(
     string Id,
@@ -45,7 +59,8 @@ internal sealed record CodeQuestions(
     DateTimeOffset Asked,
     IReadOnlyList<AskQuestion> Questions,
     string State,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<AskReply>? Replies = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<AskReply>? Replies = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Call = null)
 {
     public const string Open = "open";
     public const string Answered = "answered";

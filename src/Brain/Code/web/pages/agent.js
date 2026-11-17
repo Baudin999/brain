@@ -4,10 +4,12 @@
 // findings and its landing report; any other agent its report. The trail carries the Navarone signals the work
 // touched. The brief an agent was sent sits behind its own fold, and ids, hashes and the worktree behind the one
 // details fold. The agent's whole conversation is the other side of the switch in the head. The permission requests
-// the agent asked wait at the end of either side, to be answered there. Back returns to the session.
+// the agent asked wait at the end of either side, to be answered there; the questions it asked through brain ask stand
+// where it asked them in its conversation, and at the end of what happened. Back returns to the session.
 import { html, nothing } from '/lit-html.js';
 import { conversationView, toEndView } from '/components/conversation.js';
 import { asksView } from '/components/asks.js';
+import { sessionQuestionView } from '/components/session-question.js';
 import { kindLabel, ranFor } from '/components/agent-row.js';
 import { verdictView } from '/components/verdict.js';
 import { proseOf, trailView, trailLead, trailDetails } from '/components/trail.js';
@@ -108,11 +110,11 @@ function happenedView(view, asks, away, onToEnd) {
   `;
 }
 
-function conversationSection(conversation, agents, asks, { onAgent, onCall, selected, kinds, away, onToEnd }) {
+function conversationSection(conversation, agents, asks, { onAgent, onCall, selected, kinds, questions, questionView, away, onToEnd }) {
   return html`
     <div class="code-frame">
       <section id="conversation" class="code-scroll" aria-label="The agent's conversation">
-        ${conversationView(conversation, agents, { onAgent, onCall, selected, kinds })}
+        ${conversationView(conversation, agents, { onAgent, onCall, selected, kinds, questions, questionView })}
         ${conversation.found ? nothing : html`<p class="code-none">The agent has written nothing yet.</p>`}
         ${asks}
       </section>
@@ -128,10 +130,15 @@ function titleOf(agent, view) {
 
 // The page of the agent open, { id, name, shows }, in its session, with its view from the server, or null before it
 // came, its conversation and the session's agents; shows is 'happened' or 'conversation'.
-export function agentPage(session, agent, view, conversation, agents, { onBack, onAgent, onCall, selected, kinds, onShow, onAnswer, answering, away, onToEnd }) {
-  const asks = asksView(session, session.asks.filter((ask) => ask.call === agent.id), { onAnswer, answering });
+export function agentPage(session, agent, view, conversation, agents, actions) {
+  const { onBack, onAgent, onCall, selected, kinds, onShow, onAnswer, answering, away, onToEnd } = actions;
+  const permissions = asksView(session, session.asks.filter((ask) => ask.call === agent.id), { onAnswer, answering });
+  const questions = session.questions.filter((asked) => asked.call === agent.id);
+  const questionView = (asked) => sessionQuestionView(session, asked, actions);
+  // The agent's questions stand where they were asked in its conversation, and at the end of what happened.
+  const asks = html`${permissions}${questions.map(questionView)}`;
   let body = happenedView(view, asks, away, onToEnd);
-  if (agent.shows === 'conversation') body = conversationSection(conversation, agents, asks, { onAgent, onCall, selected, kinds, away, onToEnd });
+  if (agent.shows === 'conversation') body = conversationSection(conversation, agents, permissions, { onAgent, onCall, selected, kinds, questions, questionView, away, onToEnd });
   let lead = nothing;
   if (view) lead = html`<p class="code-agent-lead">${leadOf(view)}</p>`;
   return html`

@@ -1,5 +1,5 @@
 {
-  "granted": 226,
+  "granted": 229,
   "problems": [
     {
       "id": "0000001",
@@ -1834,6 +1834,22 @@
       "check": "split-complexity",
       "symbol": "brain::Brain.Code.CodeServer.CodeServer(string, string, string, string, ClaudeFiles, TextWriter, Func\u003Cstring, bool\u003E, Func\u003Cstring, bool\u003E, TimeProvider, OmarchyTheme, CodeBuild, Action, Func\u003Cstring, string\u003E)",
       "fingerprint": "77c2fbebda08832bc9ab92ca053181c5f727c3e2c99700106a3b3d46e5dca817",
+      "value": 12,
+      "resolution": null
+    },
+    {
+      "id": "0000228",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Code.AskedBy.Find(Transcript, SentAgents, AskDocument, IReadOnlySet\u003Cstring\u003E)",
+      "fingerprint": "ff7d1aa652303b17d198e6bfdb19e535632c4d90395e4420cfbe72c6e649dd62",
+      "value": 11,
+      "resolution": null
+    },
+    {
+      "id": "0000229",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Code.PendingAsk.In(IReadOnlyList\u003CCodeEvent\u003E, string, IReadOnlySet\u003Cstring\u003E)",
+      "fingerprint": "bf1dd1085016d064b864c182dcdb9c2f3e75325c6de2672fcddefc55acfbf83c",
       "value": 12,
       "resolution": null
     }

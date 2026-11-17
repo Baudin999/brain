@@ -6,7 +6,8 @@
 // from the list or from its row in the conversation. Every permission request of the session, its own agent's and its
 // subagents', waits under the conversation, where the session stands now. The questions the session asked the user
 // stand in its conversation where they were asked, and the open ones are listed over the composer, which never scrolls
-// away; a click on one shows it in the conversation.
+// away; a click on one shows it in the conversation. A question an agent the session sent asked stands in that agent's
+// view, and is listed over the composer with the agent's name.
 import { html, nothing } from '/lit-html.js';
 import { conversationView, toEndView } from '/components/conversation.js';
 import { composerView } from '/components/composer.js';
@@ -53,14 +54,14 @@ export function sessionPage(session, conversation, agents, actions) {
       <div class="code-talk">
         <div class="code-frame">
           <section id="conversation" class="code-scroll" aria-label="Conversation">
-            ${conversationView(conversation, agents, { onAgent, onCall, selected, kinds, questions: session.questions, questionView })}
+            ${conversationView(conversation, agents, { onAgent, onCall, selected, kinds, questions: session.questions.filter((asked) => !asked.call), questionView })}
             ${conversation.found || session.problem ? nothing : html`<p class="code-none">Nothing said yet.</p>`}
             ${asksView(session, session.asks, { onAnswer, answering })}
             ${problemView(session)}
           </section>
           ${toEndView(away, onToEnd)}
         </div>
-        ${openQuestionsView(session, { onShow: onShowQuestion })}
+        ${openQuestionsView(session, agents, { onShow: onShowQuestion })}
         ${composerView(session, { onSend, onInterrupt, stopping, confirm, onConfirm, onKeep, onExplore, onChange })}
       </div>
       ${agentListView(agents, null, { shows, root: session.agent, onOpen: onAgent })}

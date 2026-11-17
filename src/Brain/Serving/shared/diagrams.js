@@ -200,6 +200,12 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redrawDiag
 // counts the lines of the whole text: each part between the fences shifts it by the lines before the part.
 // A backtick in a pattern is written \x60, so the gates that read this file do not take it for a template.
 export function markdownWithDiagrams(text, links = null, mark = null) {
+  return markdownParts(text, links, mark).join('');
+}
+
+// The same markdown as the html of each part: the prose between the fences, and each mermaid fence as its figure. A
+// fence not closed yet is no figure, it is part of the prose before it.
+export function markdownParts(text, links = null, mark = null) {
   const parts = text.replace(/\r\n?/g, '\n').split(/^\x60{3}mermaid[ \t]*\n([\s\S]*?)^\x60{3}[ \t]*$/m);
   const html = [];
   let line = 0;
@@ -220,5 +226,5 @@ export function markdownWithDiagrams(text, links = null, mark = null) {
     const attrs = blockAttrs(mark, to, at, to, 'diagram');
     html.push(`<figure${attrs}><pre><code>${escapeHtml(part.replace(/\n$/, ''))}</code></pre></figure>`);
   });
-  return html.join('');
+  return html;
 }

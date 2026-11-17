@@ -218,12 +218,18 @@ internal sealed class CodeSession : IDisposable
 
     /// <summary>
     /// Asks the user the questions of <paramref name="document"/>, after the events the session's transcript holds now,
-    /// where the window draws them. They stay open until he answers or the session ends.
+    /// where the window draws them, or after the events of the agent the session sent that asks, in that agent's view.
+    /// They stay open until he answers or the session ends.
     /// </summary>
     public QuestionsWait AskQuestions(AskDocument document, DateTimeOffset asked)
     {
-        var at = Follow()?.Count() ?? 0;
-        var wait = questions.Add(document, at, asked);
+        var by = new AskedBy(null, 0, null);
+        if (Follow() is { } read)
+        {
+            by = AskedBy.Find(read, sent, document, questions.Claimed());
+        }
+
+        var wait = questions.Add(document, by, asked);
         changed(Id);
         return wait;
     }

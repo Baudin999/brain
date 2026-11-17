@@ -16,18 +16,33 @@ internal sealed class SessionQuestions
 {
     private readonly Lock gate = new();
     private readonly List<(CodeQuestions Asked, TaskCompletionSource<string> Answers)> asks = [];
+    private readonly HashSet<string> claimed = new(StringComparer.Ordinal);
     private int numbered;
     private string? ended;
 
-    /// <summary>Adds the questions of <paramref name="document"/>, asked at <paramref name="asked"/> after the session's first <paramref name="at"/> events.</summary>
-    public QuestionsWait Add(AskDocument document, int at, DateTimeOffset asked)
+    /// <summary>The Bash calls whose asks were added, which no later ask comes from.</summary>
+    public IReadOnlySet<string> Claimed()
+    {
+        lock (gate)
+        {
+            return new HashSet<string>(claimed, StringComparer.Ordinal);
+        }
+    }
+
+    /// <summary>Adds the questions of <paramref name="document"/>, asked at <paramref name="asked"/> by <paramref name="by"/>, after the first events of the asker's transcript that <paramref name="by"/> counts.</summary>
+    public QuestionsWait Add(AskDocument document, AskedBy by, DateTimeOffset asked)
     {
         var answers = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (gate)
         {
             numbered++;
             var id = "question-" + numbered.ToString(CultureInfo.InvariantCulture);
-            var questions = new CodeQuestions(id, document.Wait == true, at, asked, document.Questions ?? [], CodeQuestions.Open);
+            if (by.Bash is { } bash)
+            {
+                claimed.Add(bash);
+            }
+
+            var questions = new CodeQuestions(id, document.Wait == true, by.At, asked, document.Questions ?? [], CodeQuestions.Open, Call: by.Call);
             if (ended is not null)
             {
                 questions = questions with { State = CodeQuestions.Ended };
