@@ -37,8 +37,30 @@ internal sealed class ProcessTree
 
     internal ProcessTree(IReadOnlyDictionary<int, Entry> processes) => this.processes = processes;
 
+    /// <summary>True where the table is read from <c>/proc</c>, as on Linux, and a start is its clock ticks since boot.</summary>
+    public static bool ReadsProc => Directory.Exists(Proc);
+
     // navarone: 0000074
     public static ProcessTree Read() => Directory.Exists(Proc) ? FromProc() : FromPs();
+
+    /// <summary>
+    /// When the live process <paramref name="pid"/> started, or null when no live process has that pid: on Linux from its
+    /// own <c>/proc</c> entry alone, elsewhere from the whole table.
+    /// </summary>
+    public static string? StartOf(int pid)
+    {
+        if (!ReadsProc)
+        {
+            return FromPs().Start(pid);
+        }
+
+        if (Stat(pid) is not { } stat || stat.Zombie)
+        {
+            return null;
+        }
+
+        return stat.Start;
+    }
 
     /// <summary>The live children of <paramref name="pid"/>, the oldest first.</summary>
     public IReadOnlyList<int> Children(int pid) =>

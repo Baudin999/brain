@@ -102,11 +102,13 @@ internal sealed class Landings(string repo, Records records)
         return moves;
     }
 
-    /// <summary>The repo's common git dir, asked of git once; null for a folder with no <c>.git</c> or one git says is in no repo.</summary>
+    /// <summary>
+    /// The common git dir of the repo the folder is in, at its top or below it, asked of git once; null for a folder that
+    /// is gone or that git says is in no repo.
+    /// </summary>
     private string? CommonDir()
     {
-        var dotGit = Path.Combine(repo, ".git");
-        if (!Directory.Exists(dotGit) && !File.Exists(dotGit))
+        if (!Directory.Exists(repo))
         {
             return null;
         }

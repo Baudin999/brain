@@ -8,8 +8,8 @@ namespace Brain.Tests;
 /// Whether a piece of work landed, asked of a real repo's git and never of what an agent printed: a branch the
 /// validator rebased, fast-forwarded the default branch with, then removed with its worktree, landed with the rebased
 /// commits; a branch that never reached the default branch did not land; a landing of the same branch name before the
-/// builder started, or after its work ended, is another work's. A landing shows the moment the reflog holds it, and the
-/// reflog is read again only when git moved a ref.
+/// builder started, or after its work ended, is another work's. A landing shows the moment the reflog holds it, also
+/// to a folder below the repo's top, and the reflog is read again only when git moved a ref.
 /// </summary>
 public sealed class LandingsTests : IDisposable
 {
@@ -111,6 +111,20 @@ public sealed class LandingsTests : IDisposable
         Assert.Equal(reads, unmoved);
         Assert.NotNull(landing);
         Assert.Equal(reads + 1, ReflogReads());
+    }
+
+    /// <summary>A session that runs in a folder below the repo's top sees the repo's landings all the same.</summary>
+    [Fact]
+    public void AFolderBelowTheRepositorysTopSeesItsLanding()
+    {
+        var since = DateTimeOffset.UtcNow.AddMinutes(-1);
+        var below = Path.Combine(repo, "src");
+        Directory.CreateDirectory(below);
+        TempBrain.Git(repo, "worktree", "add", "-q", tree, "-b", "lens", "main");
+        Commit(tree, "Draw the lens");
+        TempBrain.Git(repo, "merge", "-q", "--ff-only", "lens");
+
+        Assert.NotNull(new Landings(below, records).Of("lens", since, until: null));
     }
 
     /// <summary>How many times the server read a reflog, by its records.</summary>

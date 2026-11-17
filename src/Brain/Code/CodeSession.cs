@@ -170,7 +170,7 @@ internal sealed class CodeSession : IDisposable
         string? prompt = null;
         if (Follow() is { } read)
         {
-            agents = sent.Running(read, Live());
+            agents = sent.Running(read, RunningClaudes());
             name = read.Name();
             prompt = Prompted(read);
         }
@@ -185,20 +185,25 @@ internal sealed class CodeSession : IDisposable
     }
 
     /// <summary>
-    /// When the session's claude that runs now started, or null when none runs: the agents it sent run inside it, so one
-    /// sent before it started, or while none runs, has stopped.
+    /// The claudes that can run the agents the session sent: the window's own, from when it started, null when it does
+    /// not run, and any other claude of the session, as the terminal's copy of a session moved in, until the user closes
+    /// it. An agent runs inside the claude that sent it.
     /// </summary>
-    private DateTimeOffset? Live()
+    private Claudes RunningClaudes()
     {
+        DateTimeOffset? live = started;
+        string session;
         lock (gate)
         {
+            session = runsAs;
             if (run is null || exited || stopped)
             {
-                return null;
+                live = null;
             }
         }
 
-        return started;
+        int? own = run?.Process.Id;
+        return new Claudes(live, () => claude.RunsElsewhere(session, own));
     }
 
     /// <summary>The name the user gave the session with <c>/rename</c>, or null when it has none.</summary>
@@ -274,7 +279,7 @@ internal sealed class CodeSession : IDisposable
             return new CodeSentList([]);
         }
 
-        return new CodeSentList(sent.All(read, Live(), signals, new Landings(Cwd, records)));
+        return new CodeSentList(sent.All(read, RunningClaudes(), signals, new Landings(Cwd, records)));
     }
 
     /// <summary>
@@ -323,7 +328,7 @@ internal sealed class CodeSession : IDisposable
             throw new BrainException(none);
         }
 
-        if (sent.View(read, Live(), toolUseId, signals, new Landings(Cwd, records)) is not { } view)
+        if (sent.View(read, RunningClaudes(), toolUseId, signals, new Landings(Cwd, records)) is not { } view)
         {
             throw new BrainException(none);
         }

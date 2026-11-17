@@ -246,6 +246,39 @@ public sealed partial class CodeServerTests : IDisposable
         Assert.Equal(0, sessions.RootElement.GetProperty("sessions")[0].GetProperty("agents").GetInt32());
     }
 
+    /// <summary>
+    /// A session moved in from a terminal whose copy there still runs: the agent that copy sent still runs in it, though
+    /// it was sent before the window's claude started, as Claude Code's <c>sessions</c> file of a live claude of the
+    /// session says. Its own <c>procStart</c> must be that process's start.
+    /// </summary>
+    [Fact]
+    public async Task AnAgentSentBeforeTheSessionMovedInRunsWhileTheTerminalsCopyStillRuns()
+    {
+        var id = Guid.NewGuid().ToString("D");
+        const string Called = """{"type":"assistant","timestamp":"2020-01-01T10:00:00Z","message":{"content":[{"type":"tool_use","id":"toolu_7","name":"Agent","input":{"subagent_type":"builder","description":"Build","run_in_background":true}}]}}""";
+        WriteTranscript("q", id, $$$"""{"type":"user","cwd":"{{{project}}}","message":{"role":"user","content":"build it"}}""", Called);
+        var agents = Path.Combine(config, "projects", "q", id, "subagents");
+        Directory.CreateDirectory(agents);
+        await Agent(agents, "t1", """{"agentType":"builder","toolUseId":"toolu_7","description":"Build"}""", """{"type":"user","timestamp":"2020-01-01T10:00:01Z","message":{"role":"user","content":"Build it."}}""");
+        var sessions = Path.Combine(config, "sessions");
+        Directory.CreateDirectory(sessions);
+        var terminal = Environment.ProcessId;
+        var start = Brain.Children.ProcessTree.StartOf(terminal);
+        var file = Path.Combine(sessions, $"{terminal}.json");
+        await File.WriteAllTextAsync(file, JsonSerializer.Serialize(new { pid = terminal, sessionId = id, procStart = start, kind = "interactive" }));
+        var token = await Trade(Code(windows[0]));
+        await Send(HttpMethod.Post, "/api/start", Json(new { agent = "brain", cwd = project, resume = id }), token: token, origin: server.Origin);
+
+        var running = await Json(await Send(HttpMethod.Get, $"/api/sent?session={id}", token: token));
+        var listed = await Json(await Send(HttpMethod.Get, "/api/sessions", token: token));
+        await File.WriteAllTextAsync(file, JsonSerializer.Serialize(new { pid = terminal, sessionId = id, procStart = "1", kind = "interactive" }));
+        var closed = await Json(await Send(HttpMethod.Get, $"/api/sent?session={id}", token: token));
+
+        Assert.Equal("running", running.RootElement.GetProperty("agents")[0].GetProperty("state").GetString());
+        Assert.Equal(1, listed.RootElement.GetProperty("sessions")[0].GetProperty("agents").GetInt32());
+        Assert.Equal("stopped", closed.RootElement.GetProperty("agents")[0].GetProperty("state").GetString());
+    }
+
     [Fact]
     public async Task ASessionMovedInRunsInItsProjectWhereItRanAndShowsItsHistoryAtOnce()
     {

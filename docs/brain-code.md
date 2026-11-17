@@ -52,9 +52,11 @@ a block whose code does not fit.
 An agent the session sent, a builder or a validator, opens read only, live while it runs, from its own transcript in
 `projects/<folder>/<session-id>/subagents/agent-<id>.jsonl`, found by the `toolUseId` in the `.meta.json` beside it. Its
 row says it runs until that meta says `finished`, since the call of an agent sent in the background gives back at once.
-An agent runs inside the claude that sent it, so one sent before the session's claude that runs now started, as one sent
-before the session moved in or before a crash, or any agent of a session whose claude ended, has stopped, whatever its
-meta says. Claude Code writes no failure of a background agent: its meta says only `finished`, and the notice it sends
+An agent runs inside the claude that sent it. One the window's claude sent runs while that claude does. One sent
+before it started, as one sent before the session moved in or before a crash, runs while another claude of the session
+runs, as the terminal's copy does until you close it: Claude Code writes each claude that runs to
+`sessions/<pid>.json` with its session id and the start of its process, and the window asks whether that process is
+alive. With neither, the agent has stopped, whatever its meta says. Claude Code writes no failure of a background agent: its meta says only `finished`, and the notice it sends
 the session says `completed`, so such an agent shows failed only when its Agent call itself gave back an error.
 The transcripts are watched through the system's file events, never polled. Each pane scrolls on its
 own: the conversation, the agents panel beside it and an agent's what-happened view. A pane at its end follows it as

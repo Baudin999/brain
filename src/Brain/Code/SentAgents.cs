@@ -5,9 +5,10 @@ namespace Brain.Code;
 /// session sent it, with its kind of view, its state and how long it ran, and for one agent its brief, what it does
 /// now, its report and the trail of the work it is part of, and the worktree it builds in. A validator is part of the
 /// work of the builder its brief names by agent id. An agent runs inside the claude that sent it, so it runs only while
-/// that claude does: one the session's live claude did not send, as one sent before the session moved in or before a
-/// crash, was stopped with the claude that sent it, whatever its meta says. Each agent's transcript is kept once found,
-/// so a read costs what was written since.
+/// that claude does: one the window's claude did not send, as one sent before the session moved in or before a crash,
+/// runs while another claude of the session runs, as the terminal's copy does until the user closes it, and else was
+/// stopped with the claude that sent it, whatever its meta says. Each agent's transcript is kept once found, so a read
+/// costs what was written since.
 /// </summary>
 internal sealed class SentAgents
 {
@@ -29,11 +30,11 @@ internal sealed class SentAgents
     /// <summary>
     /// Every agent the session sent, in the order it sent them. Whether a work landed, and the commits the landing put on
     /// the default branch, come from <paramref name="landings"/>, and the work's Navarone signals from <paramref name="signals"/>.
-    /// <paramref name="live"/> is when the session's claude that runs now started, or null when none runs.
+    /// <paramref name="claudes"/> say which claudes of the session run.
     /// </summary>
-    public IReadOnlyList<CodeSent> All(Transcript session, DateTimeOffset? live, WorkSignals signals, Landings landings)
+    public IReadOnlyList<CodeSent> All(Transcript session, Claudes claudes, WorkSignals signals, Landings landings)
     {
-        var agents = Read(session, live);
+        var agents = Read(session, claudes);
         var work = new Work(agents, session.Cwd(), signals, landings);
         var listed = new List<CodeSent>();
         foreach (var agent in agents)
@@ -45,18 +46,18 @@ internal sealed class SentAgents
     }
 
     /// <summary>How many of the agents the session sent still run, by the same state the list shows.</summary>
-    public int Running(Transcript session, DateTimeOffset? live) => Read(session, live).Count(agent => agent.Sent.State == CodeSent.Running);
+    public int Running(Transcript session, Claudes claudes) => Read(session, claudes).Count(agent => agent.Sent.State == CodeSent.Running);
 
     /// <summary>
     /// The agent the session's call <paramref name="toolUseId"/> sent, as its view draws it, or null when the session
     /// sent none by that call. Whether its work landed, and the commits the landing put on the default branch, come from
-    /// <paramref name="landings"/>, and the work's Navarone signals from <paramref name="signals"/>. <paramref name="live"/>
-    /// is when the session's claude that runs now started, or null when none runs.
+    /// <paramref name="landings"/>, and the work's Navarone signals from <paramref name="signals"/>.
+    /// <paramref name="claudes"/> say which claudes of the session run.
     /// </summary>
     // navarone: 0000190
-    public CodeAgentView? View(Transcript session, DateTimeOffset? live, string toolUseId, WorkSignals signals, Landings landings)
+    public CodeAgentView? View(Transcript session, Claudes claudes, string toolUseId, WorkSignals signals, Landings landings)
     {
-        var agents = Read(session, live);
+        var agents = Read(session, claudes);
         var agent = agents.Find(one => one.Meta.ToolUseId == toolUseId);
         if (agent is null)
         {
@@ -70,12 +71,13 @@ internal sealed class SentAgents
     }
 
     /// <summary>
-    /// Each agent the session sent, with its events, the earliest sent first: by when its transcript starts. One the
-    /// claude that started at <paramref name="live"/> did not send runs no more.
+    /// Each agent the session sent, with its events, the earliest sent first: by when its transcript starts. One no claude
+    /// of <paramref name="claudes"/> that runs sent runs no more.
     /// </summary>
     // navarone: 0000191
-    private List<Agent> Read(Transcript session, DateTimeOffset? live)
+    private List<Agent> Read(Transcript session, Claudes claudes)
     {
+        var elsewhere = new Lazy<bool>(claudes.Elsewhere);
         var calls = session.All();
         var failed = CodeEvent.FailedCalls(calls);
         var called = CalledAt(calls);
@@ -85,7 +87,7 @@ internal sealed class SentAgents
         foreach (var meta in metas)
         {
             var events = Opened(meta)?.All() ?? [];
-            var sender = new Sender(failed, called.GetValueOrDefault(meta.ToolUseId), live);
+            var sender = new Sender(failed, called.GetValueOrDefault(meta.ToolUseId), claudes.Live, elsewhere);
             agents.Add(new Agent(meta, events, sender, builders));
         }
 
@@ -160,7 +162,8 @@ internal sealed class SentAgents
     /// <summary>
     /// The pieces of work of a session's agents: a builder and the validators sent for it, with its steps, its worktree
     /// and its signals, and the agent each readiness check checked. A check belongs to the builder or validator sent with
-    /// exactly its brief; one whose brief matches none belongs to the next builder or validator sent after it; one with
+    /// exactly its brief; one whose brief names a builder, as a validator's does, to the first validator of that builder
+    /// sent after it, or to the builder while none is; any other to the next builder or validator sent after it; one with
     /// none after it belongs to none. <c>cwd</c> is the folder the session ran in, which a relative worktree path is in.
     /// </summary>
     private sealed class Work(List<Agent> agents, string? cwd, WorkSignals signals, Landings landings)
@@ -224,33 +227,14 @@ internal sealed class SentAgents
                 return same.Meta.ToolUseId;
             }
 
-            var named = BuilderNamedIn(brief);
-            if (named is null)
+            if (check.Sent.Work is not { } work)
             {
                 return sentAfter.FirstOrDefault()?.Meta.ToolUseId;
             }
 
-            var validator = sentAfter.Find(one => one.Sent.Kind == CodeSent.Validator && one.Sent.Work == named.Meta.Agent);
-            return (validator ?? named).Meta.ToolUseId;
-        }
-
-        /// <summary>The builder whose agent id <paramref name="brief"/> names, as a validator's brief does; null when it names none.</summary>
-        private Agent? BuilderNamedIn(string brief)
-        {
-            foreach (var one in agents)
-            {
-                if (one.Sent.Kind != CodeSent.Builder || one.Meta.Agent.Length == 0)
-                {
-                    continue;
-                }
-
-                if (brief.Contains(one.Meta.Agent, StringComparison.Ordinal))
-                {
-                    return one;
-                }
-            }
-
-            return null;
+            var validator = sentAfter.Find(one => one.Sent.Kind == CodeSent.Validator && one.Sent.Work == work);
+            var builder = agents.Find(one => one.Sent.Kind == CodeSent.Builder && one.Meta.Agent == work);
+            return (validator ?? builder)?.Meta.ToolUseId;
         }
 
         /// <summary>
@@ -345,10 +329,10 @@ internal sealed class SentAgents
     }
 
     /// <summary>
-    /// What the session says of an agent it sent: the calls whose result was an error, when it called the agent, and when
-    /// the session's claude that runs now started, null when none runs.
+    /// What the session says of an agent it sent: the calls whose result was an error, when it called the agent, when the
+    /// window's claude of the session started, null when none runs, and whether another claude of the session runs.
     /// </summary>
-    private sealed record Sender(IReadOnlySet<string> Failed, DateTimeOffset? Called, DateTimeOffset? Live);
+    private sealed record Sender(IReadOnlySet<string> Failed, DateTimeOffset? Called, DateTimeOffset? Live, Lazy<bool> Elsewhere);
 
     /// <summary>
     /// An agent the session sent: its meta and its events so far, and what they say of it. <c>sender</c> is what the
@@ -374,9 +358,9 @@ internal sealed class SentAgents
             Events = events;
             var started = events.FirstOrDefault(one => one.At is not null)?.At;
             var state = StateOf(meta, sender, sender.Called ?? started);
-            Ended = state != CodeSent.Running;
+            HasEnded = state != CodeSent.Running;
             DateTimeOffset? ended = null;
-            if (Ended)
+            if (HasEnded)
             {
                 ended = events.LastOrDefault(one => one.At is not null)?.At;
             }
@@ -397,13 +381,13 @@ internal sealed class SentAgents
         public CodeSent Sent { get; }
 
         /// <summary>The agent no longer runs: it finished, was stopped or failed.</summary>
-        public bool Ended { get; }
+        public bool HasEnded { get; }
 
         /// <summary>The kind of view the agent opens in, from its type.</summary>
         public string Kind => KindOf(Meta.Type);
 
         /// <summary>The agent as a part of a piece of work.</summary>
-        public Worker Worker => new(Meta.Agent, Events, Ended);
+        public Worker Worker => new(Meta.Agent, Events, HasEnded);
 
         /// <summary>What the agent was sent to do: the first words it was given.</summary>
         public string? Brief => Events.FirstOrDefault(one => one.Kind == CodeEvent.User)?.Text;
@@ -419,7 +403,7 @@ internal sealed class SentAgents
                     return handed.Text;
                 }
 
-                if (!Ended)
+                if (!HasEnded)
                 {
                     return null;
                 }
@@ -510,8 +494,8 @@ internal sealed class SentAgents
 
         /// <summary>
         /// Running until its meta says it finished, or that the user stopped it; failed when the call that sent it gave
-        /// back an error. One sent at <paramref name="sent"/> runs only while the session's claude that sent it runs: it
-        /// was stopped when no claude runs, or when the one that runs started after it was sent.
+        /// back an error. One sent at <paramref name="sent"/> runs only while a claude that can have sent it runs: the
+        /// window's, once it was started by then, or another claude of the session; with neither it was stopped.
         /// </summary>
         private static string StateOf(SentMeta meta, Sender sender, DateTimeOffset? sent)
         {
@@ -530,20 +514,39 @@ internal sealed class SentAgents
                 return CodeSent.Finished;
             }
 
-            if (sender.Live is not { } live)
+            if (SentByLive(sender, sent))
             {
-                return CodeSent.Stopped;
+                return CodeSent.Running;
             }
 
-            if (sent < live)
+            if (sender.Elsewhere.Value)
             {
-                return CodeSent.Stopped;
+                return CodeSent.Running;
             }
 
-            return CodeSent.Running;
+            return CodeSent.Stopped;
         }
 
-        /// <summary>The builder whose work the agent is part of: a builder's own, the one a validator's brief names by its id, or none.</summary>
+        /// <summary>True when the window's claude runs and had started by <paramref name="sent"/>; a call with no time is its.</summary>
+        private static bool SentByLive(Sender sender, DateTimeOffset? sent)
+        {
+            if (sender.Live is not { } live)
+            {
+                return false;
+            }
+
+            if (sent is not { } at)
+            {
+                return true;
+            }
+
+            return at >= live;
+        }
+
+        /// <summary>
+        /// The builder whose work the agent is part of: a builder's own, the one a validator's or a readiness check's brief
+        /// names by its id, or none.
+        /// </summary>
         private string? WorkOf(IReadOnlyList<string> builders)
         {
             if (Kind == CodeSent.Builder)
@@ -551,7 +554,7 @@ internal sealed class SentAgents
                 return Meta.Agent;
             }
 
-            if (Kind != CodeSent.Validator || Brief is not { } brief)
+            if (Kind is not (CodeSent.Validator or CodeSent.Ready) || Brief is not { } brief)
             {
                 return null;
             }
@@ -582,3 +585,10 @@ internal sealed class SentAgents
         }
     }
 }
+
+/// <summary>
+/// The claudes that can run a session's agents: when the window's own claude of the session started, null when none
+/// runs, and whether another claude of the session runs, as the terminal's copy of a session moved in does until the
+/// user closes it, which is asked only when an agent needs the answer.
+/// </summary>
+internal sealed record Claudes(DateTimeOffset? Live, Func<bool> Elsewhere);
