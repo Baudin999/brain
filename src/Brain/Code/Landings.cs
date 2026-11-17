@@ -32,7 +32,7 @@ internal sealed class Landings(string repo, Records records)
     /// fast-forward of the default branch with it from then until <paramref name="until"/>, with no end while
     /// <paramref name="until"/> is null; null when there is none.
     /// </summary>
-    // navarone: 0000230
+    // navarone: 0000231
     public Landing? Of(string? branch, DateTimeOffset? since, DateTimeOffset? until)
     {
         if (branch is null)

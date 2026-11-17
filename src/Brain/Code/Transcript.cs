@@ -728,4 +728,8 @@ internal sealed partial class Transcript(string path)
 /// description, the worktree Claude Code gave it and that worktree's branch, or null, whether it finished or the user
 /// stopped it, and its transcript.
 /// </summary>
-internal sealed record SentMeta(string Agent, string ToolUseId, string Type, string Description, string? Worktree, string? WorktreeBranch, bool Finished, bool Stopped, string Transcript);
+internal sealed record SentMeta(string Agent, string ToolUseId, string Type, string Description, string? Worktree, string? WorktreeBranch, bool Finished, bool Stopped, string Transcript)
+{
+    /// <summary>The meta says the agent ended: it finished, or the user stopped it.</summary>
+    public bool Ended => Finished || Stopped;
+}

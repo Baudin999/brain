@@ -172,7 +172,7 @@ internal sealed class SentAgents
         /// One agent as the list shows it: with the agent it checked and whether it asks questions, for a check; its
         /// worktree; and for a builder the outline of its work and the work's signals.
         /// </summary>
-        // navarone: 0000229
+        // navarone: 0000232
         public CodeSent Listing(Agent agent)
         {
             var attached = CheckedBy(agent);

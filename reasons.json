@@ -1,5 +1,5 @@
 {
-  "granted": 229,
+  "granted": 232,
   "problems": [
     {
       "id": "0000001",
@@ -1574,27 +1574,15 @@
       "resolution": null
     },
     {
-      "id": "0000190",
-      "check": "split-complexity",
-      "symbol": "brain::Brain.Code.SentAgents.View(Transcript, string, WorkSignals, Landings)",
-      "fingerprint": "9af23bed48c5eb9b1a487c476f45b75e8ff540c18542897a6f8ae593bf7d33a0",
-      "value": 18,
-      "resolution": {
-        "reason": "View finds one agent and hands its facts to the view. NavaroneRuns.get counts the Bash results that ran Navarone, RunsNavarone(CodeEvent) is the one test of a call for it, Questions.get cuts a readiness check\u0027s report after its verdict, and TrailOf(Agent, List\u003CAgent\u003E, WorkSignals, Landings) builds the trail of the agent\u0027s work. Listing(Agent, List\u003CAgent\u003E) makes the agent\u0027s own listing. Each answers one question and none is a branch of View cut in pieces.",
-        "fingerprint": "9af23bed48c5eb9b1a487c476f45b75e8ff540c18542897a6f8ae593bf7d33a0",
-        "value": 18
-      }
-    },
-    {
       "id": "0000191",
       "check": "split-complexity",
-      "symbol": "brain::Brain.Code.SentAgents.Read(Transcript)",
-      "fingerprint": "4ed3350dbe466dcb01c4b0157d729d132612c743fab91a3f9bf375c218b95c47",
-      "value": 34,
+      "symbol": "brain::Brain.Code.SentAgents.Read(Transcript, Claudes)",
+      "fingerprint": "01e278666a86c58889e9e0d710f3bc245a73f8fde932afd83f843386e7f9e9f0",
+      "value": 45,
       "resolution": {
-        "reason": "Read stays a short walk: calls, metas, agents, order. This change only gives WithUnwritten\u0027s meta the new null branch. The .ctor reads one agent\u0027s state, start, end and now; KindOf maps a type to a kind; NowOf reads the last tool call or words; StateOf picks one of four states; Verdict reads the two words a check opens with; WorkOf finds the builder a brief names; WithUnwritten adds the agents whose meta Claude Code has not written yet. Each answers one question about one agent; inlined they would be one method doing seven jobs.",
-        "fingerprint": "4ed3350dbe466dcb01c4b0157d729d132612c743fab91a3f9bf375c218b95c47",
-        "value": 34
+        "reason": "Read stays a short walk: calls, metas, agents, order. The .ctor reads one agent\u0027s start, end and now; KindOf maps a type to a kind; NowOf reads the last tool call or words; Verdict reads the two words a check opens with; WorkOf finds the builder a validator\u0027s or a check\u0027s brief names; CalledAt maps each Agent call to its time; WithUnwritten adds the agents whose meta Claude Code has not written yet. StateOf and SentByLive are Sender\u0027s, what the session says of an agent: running, finished, stopped or failed, and whether the window\u0027s claude sent it. Each answers one question about one agent or one call; inlined they would be one method doing eight jobs.",
+        "fingerprint": "01e278666a86c58889e9e0d710f3bc245a73f8fde932afd83f843386e7f9e9f0",
+        "value": 45
       }
     },
     {
@@ -1643,22 +1631,6 @@
       "symbol": "brain::Brain.Code.SentAgents.Agent.KindOf(string)",
       "fingerprint": "e471943ff4a6b80bfb84479750b3390d2af0d47e1b4bc6e07ea6a99079be3fcf",
       "value": 1,
-      "resolution": null
-    },
-    {
-      "id": "0000197",
-      "check": "cyclomatic",
-      "symbol": "brain::Brain.Code.SentAgents.Read(Transcript)",
-      "fingerprint": "a5c19b8ced091c871e37184da5e1bc6afe2d79ca9ee08fc5f78bd940a177b992",
-      "value": 11,
-      "resolution": null
-    },
-    {
-      "id": "0000198",
-      "check": "split-complexity",
-      "symbol": "brain::Brain.Code.SentAgents.Agent.Agent(SentMeta, IReadOnlyList\u003CCodeEvent\u003E, IReadOnlySet\u003Cstring\u003E, IReadOnlyList\u003Cstring\u003E)",
-      "fingerprint": "31454ccba62ef162977200f4d09d381950137e35babb388e6357bba8ad13ac4e",
-      "value": 19,
       "resolution": null
     },
     {
@@ -1794,18 +1766,6 @@
       }
     },
     {
-      "id": "0000220",
-      "check": "split-complexity",
-      "symbol": "brain::Brain.Code.Landings.Told(IReadOnlyList\u003CCodeStep\u003E, string, DateTimeOffset?)",
-      "fingerprint": "ccb6ba2c05fee27177af63cee2bb4f821af332b20d52c26f10c53140e8aa18f1",
-      "value": 34,
-      "resolution": {
-        "reason": "Told asks git whether a work landed. LastVerdict finds the report, LandingOf picks the first fast-forward of the branch in the builder\u0027s window, Moves serves the reflog last read while it was read after the report and reads it again otherwise, ReadMoves parses git\u0027s reflog, DefaultBranch asks git for the primary\u0027s branch, When reads a selector\u0027s time, Commits lists a range once per process. Each is one question to git or one parse of its answer. This change makes Moves cache across instances, so the window\u0027s every change of a session no longer runs git.",
-        "fingerprint": "ccb6ba2c05fee27177af63cee2bb4f821af332b20d52c26f10c53140e8aa18f1",
-        "value": 34
-      }
-    },
-    {
       "id": "0000221",
       "check": "cyclomatic",
       "symbol": "brain::Brain.Code.Worktrees.Words(string)",
@@ -1852,6 +1812,42 @@
       "fingerprint": "bf1dd1085016d064b864c182dcdb9c2f3e75325c6de2672fcddefc55acfbf83c",
       "value": 12,
       "resolution": null
+    },
+    {
+      "id": "0000230",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Code.ClaudeFiles.RunsElsewhere(string, int?)",
+      "fingerprint": "b282c5bb98be12868b4c90a4f72c925c4b4b4920fe83ce63f0b5bdf131e70e87",
+      "value": 19,
+      "resolution": {
+        "reason": "RunsElsewhere asks whether another claude of the session runs. Running parses one sessions file, guarding each field Claude Code may leave out or mistype, which is where its decisions are; IsAlive asks whether the file\u0027s process still runs and is the same process. One parses a file, the other asks the system; inlined, the walk over the files would also parse JSON and read /proc.",
+        "fingerprint": "b282c5bb98be12868b4c90a4f72c925c4b4b4920fe83ce63f0b5bdf131e70e87",
+        "value": 19
+      }
+    },
+    {
+      "id": "0000231",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Code.Landings.Of(string, DateTimeOffset?, DateTimeOffset?)",
+      "fingerprint": "85bfd6d3b129091f40360aaa32253d5b65ee475e96f4390f7e5766d4229d3182",
+      "value": 35,
+      "resolution": {
+        "reason": "Of asks git whether a work landed and when. FirstFastForward picks the first fast-forward of the branch in the work\u0027s window; Moves serves the reflog last read while git\u0027s ref files are unchanged and reads it again otherwise; CommonDir and AskCommonDir find the repo\u0027s common git dir once, from any folder of the repo; Stamp and FileStamp read the size and time of the files git writes with each move; DefaultBranch asks git for the primary\u0027s branch; ReadMoves parses git\u0027s reflog; When reads a selector\u0027s time; Commits lists a range once per process. Each is one question to git, to the disk, or one parse of an answer; inlined they would be one method doing ten jobs.",
+        "fingerprint": "85bfd6d3b129091f40360aaa32253d5b65ee475e96f4390f7e5766d4229d3182",
+        "value": 35
+      }
+    },
+    {
+      "id": "0000232",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Code.SentAgents.Work.Listing(Agent)",
+      "fingerprint": "a98d5afbc5e571892f26ff2e4924c7a0ea44297235c205ff4417e747457a7af0",
+      "value": 15,
+      "resolution": {
+        "reason": "Listing makes one agent\u0027s row from facts the list and the view share. A check\u0027s builder is Agent.WorkOf\u0027s one answer, the same as a validator\u0027s. CheckedBy matches a readiness check to the agent it checked by its rules in order; SentWithBrief finds the agent sent with the same brief; OfWork finds the validator of the work the check\u0027s brief names, or its builder; IsWork is the one test of a builder or validator; OutlineOf shortens the work\u0027s steps for the list. Each answers one question about one agent; inlined, Listing would match checks and outline steps at once.",
+        "fingerprint": "a98d5afbc5e571892f26ff2e4924c7a0ea44297235c205ff4417e747457a7af0",
+        "value": 15
+      }
     }
   ]
 }
