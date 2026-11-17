@@ -106,7 +106,7 @@ internal sealed class SentAgents
     }
 
     /// <summary>The transcript of an agent by its meta, kept once found; null before the agent wrote one.</summary>
-    private Transcript? Opened(SentMeta meta)
+    public Transcript? Opened(SentMeta meta)
     {
         lock (gate)
         {

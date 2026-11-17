@@ -665,14 +665,11 @@ async function showQuestions() {
 async function showQuestion(asked) {
   await act('question.show', asked.id, null, async () => {
     if (asked.call && (state.agent?.id !== asked.call || state.agent.shows !== 'conversation')) {
-      const sent = (state.sent.get(state.selected) || []).find((one) => one.tool === asked.call);
-      state.agent = { id: asked.call, name: sent?.type, shows: 'conversation' };
-      await readShown();
+      await enterAgent(asked.call, 'conversation');
       draw();
     }
     if (!asked.call && state.agent) {
-      state.agent = null;
-      await readShown();
+      await leaveAgent();
       draw();
     }
     const shown = scroller();
@@ -710,13 +707,27 @@ function dismiss(session, asked) {
   return settle(session, asked, 'question.dismiss', '/api/dismiss', {});
 }
 
+// Puts the agent the selected session's call tool sent in view, as shows says, 'happened' or 'conversation', and reads it.
+async function enterAgent(tool, shows) {
+  const sent = (state.sent.get(state.selected) || []).find((one) => one.tool === tool);
+  state.agent = { id: tool, name: sent?.type, shows };
+  await readShown();
+}
+
+// Takes the open agent out of view, back to the session, and forgets what was read of it.
+async function leaveAgent() {
+  const left = state.agent.id;
+  state.agent = null;
+  state.conversations.delete(left);
+  state.views.delete(left);
+  await readShown();
+}
+
 // Opens the agent the selected session's call tool sent, in the view of its kind.
 // A step the click names is scrolled to in the view, once it is drawn.
 async function openAgent(tool, step) {
   await act('agent.open', tool, READ_BUDGET_MS, async () => {
-    const sent = (state.sent.get(state.selected) || []).find((one) => one.tool === tool);
-    state.agent = { id: tool, name: sent?.type, shows: 'happened' };
-    await readShown();
+    await enterAgent(tool, 'happened');
     if (step) scrollToStep(step);
   });
 }
@@ -739,13 +750,7 @@ async function show(shows) {
 }
 
 async function back() {
-  await act('agent.back', '', READ_BUDGET_MS, async () => {
-    const left = state.agent.id;
-    state.agent = null;
-    state.conversations.delete(left);
-    state.views.delete(left);
-    await readShown();
-  });
+  await act('agent.back', '', READ_BUDGET_MS, leaveAgent);
 }
 
 async function start(agent) {
@@ -1237,7 +1242,7 @@ function mainView() {
     onInterrupt: askInterrupt, stopping: isStopping, confirm: confirmOf, onConfirm: confirmInterrupt, onKeep: keepRunning,
     folded, onFold: fold, onEndProcess: endProcess, ending: isEnding,
   };
-  if (state.page === 'questions') return questionsPage(state.sessions, actions);
+  if (state.page === 'questions') return questionsPage(state.sessions, state.sent, actions);
   if (state.page === 'settings') return settingsPage(state.settings, { onChange: setKind, onShows: setShows });
   const session = state.sessions.find((one) => one.id === state.selected);
   if (!session) {

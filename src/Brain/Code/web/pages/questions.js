@@ -4,6 +4,7 @@
 import { html, nothing } from '/lit-html.js';
 import { openQuestions } from '/session-state.js';
 import { sessionQuestionView } from '/components/session-question.js';
+import { askerOf } from '/components/open-questions.js';
 
 function folderName(cwd) {
   const parts = cwd.split('/').filter((part) => part.length > 0);
@@ -17,20 +18,22 @@ function headOf(session) {
   return `${session.agent} in ${folderName(session.cwd)}`;
 }
 
-function askedView(session, asked, actions) {
+function askedView(session, agents, asked, actions) {
   return html`
     <div class="code-asked">
       <button class="link code-asked-session" title=${session.cwd} @click=${() => actions.onPick(session.id)}>${headOf(session)}</button>
+      ${askerOf(asked, agents)}
       ${sessionQuestionView(session, asked, actions)}
     </div>
   `;
 }
 
-export function questionsPage(sessions, actions) {
+// sent holds the agents each session sent, by the session's id, to name the agent that asked.
+export function questionsPage(sessions, sent, actions) {
   const waiting = [];
   for (const session of sessions) {
     for (const asked of openQuestions(session)) {
-      waiting.push(askedView(session, asked, actions));
+      waiting.push(askedView(session, sent.get(session.id) || [], asked, actions));
     }
   }
   let none = nothing;

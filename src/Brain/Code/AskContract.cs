@@ -12,7 +12,7 @@ namespace Brain.Code;
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record AskDocument(bool? Wait, IReadOnlyList<AskQuestion>? Questions)
 {
-    /// <summary>The first line of the first question's text, trimmed; empty when there is none.</summary>
+    /// <summary>The first line of the first question's text that is not blank, trimmed; empty when there is none.</summary>
     public string FirstLine()
     {
         if (Questions is not { Count: > 0 })
@@ -20,7 +20,13 @@ internal sealed record AskDocument(bool? Wait, IReadOnlyList<AskQuestion>? Quest
             return string.Empty;
         }
 
-        return (Questions[0].Text ?? string.Empty).Split('\n')[0].Trim();
+        var lines = (Questions[0].Text ?? string.Empty).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (lines.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        return lines[0];
     }
 }
 

@@ -29,7 +29,7 @@ function waitOf(asked) {
 }
 
 // The agent that asked, as its kind and what it was sent to do, or nothing for the session's own agent.
-function askerOf(asked, agents) {
+export function askerOf(asked, agents) {
   if (!asked.call) return nothing;
   const sent = agents.find((one) => one.tool === asked.call);
   if (!sent) return html`<span class="code-open-question-meta">an agent</span>`;

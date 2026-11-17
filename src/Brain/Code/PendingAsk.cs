@@ -12,6 +12,21 @@ internal sealed record PendingAsk(string? Call, int At, string Bash, string Comm
 {
     private static readonly Regex AskCommand = new(@"(^|[\s;&|(])brain\s+ask(\s|$)", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
+    /// <summary>
+    /// Whether the command holds <paramref name="lead"/>, as the ask's JSON writes it: a quote or a backslash in the
+    /// text shows escaped. A command that writes its JSON some other way, as \u escapes, holds nothing and stays unplaced.
+    /// </summary>
+    public bool Holds(string lead)
+    {
+        if (lead.Length == 0)
+        {
+            return false;
+        }
+
+        var escaped = lead.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
+        return Command.Contains(lead, StringComparison.Ordinal) || Command.Contains(escaped, StringComparison.Ordinal);
+    }
+
     /// <summary>The asks waiting in <paramref name="events"/>, an agent's transcript, leaving out the calls in <paramref name="claimed"/>.</summary>
     public static List<PendingAsk> In(IReadOnlyList<CodeEvent> events, string? call, IReadOnlySet<string> claimed)
     {

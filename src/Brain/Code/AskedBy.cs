@@ -12,8 +12,9 @@ internal sealed record AskedBy(string? Call, int At, string? Bash)
     /// <summary>
     /// Finds who asks <paramref name="document"/> among the calls waiting in <paramref name="session"/>'s transcript and
     /// in those of the agents it sent that still run, leaving out the calls in <paramref name="claimed"/>, which earlier
-    /// asks took. With several waiting calls, the one whose command holds the first question's first line is the ask;
-    /// when that settles nothing, the ask stays with the session's own agent, as an ask that is not placed.
+    /// asks took. A waiting call is the ask only when its command holds the first question's first line, whatever the
+    /// number of waiting calls: a call not yet written to its transcript must not hand its ask to another agent. When
+    /// exactly one call holds it, that is the ask; otherwise the ask stays with the session's own agent, not placed.
     /// </summary>
     public static AskedBy Find(Transcript session, SentAgents sent, AskDocument document, IReadOnlySet<string> claimed)
     {
@@ -21,7 +22,7 @@ internal sealed record AskedBy(string? Call, int At, string? Bash)
         var found = PendingAsk.In(own, null, claimed);
         foreach (var meta in session.Sent())
         {
-            if (meta.Ended || sent.Of(session, meta.ToolUseId) is not { } agent)
+            if (meta.Ended || sent.Opened(meta) is not { } agent)
             {
                 continue;
             }
@@ -30,18 +31,10 @@ internal sealed record AskedBy(string? Call, int At, string? Bash)
         }
 
         var lead = document.FirstLine();
-        if (found.Count > 1 && lead.Length > 0)
+        var matching = found.Where(one => one.Holds(lead)).ToList();
+        if (matching.Count == 1)
         {
-            var matching = found.Where(one => one.Command.Contains(lead, StringComparison.Ordinal)).ToList();
-            if (matching.Count > 0)
-            {
-                found = matching;
-            }
-        }
-
-        if (found.Count == 1)
-        {
-            return new AskedBy(found[0].Call, found[0].At, found[0].Bash);
+            return new AskedBy(matching[0].Call, matching[0].At, matching[0].Bash);
         }
 
         return new AskedBy(null, own.Count, null);

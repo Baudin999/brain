@@ -12,12 +12,14 @@ namespace Brain.Tests;
 /// </summary>
 public sealed partial class CodeServerTests
 {
-    private static object Asking(bool wait) => new
+    private static object Asking(bool wait) => Asking(wait, "Which **store**?");
+
+    private static object Asking(bool wait, string text) => new
     {
         wait,
         questions = new[]
         {
-            new { text = "Which **store**?", options = new[] { new { label = "SQLite" }, new { label = "Files" } }, recommend = "SQLite", why = "One file." },
+            new { text, options = new[] { new { label = "SQLite" }, new { label = "Files" } }, recommend = "SQLite", why = "One file." },
         },
     };
 
@@ -55,7 +57,7 @@ public sealed partial class CodeServerTests
     public async Task AQuestionASentAgentAsksStaysWithThatAgentAndOneTheSessionsOwnAgentAsksDoesNot()
     {
         var id = Guid.NewGuid().ToString("D");
-        var command = "brain ask <<EOF {\\\"wait\\\":false} EOF";
+        var command = "brain ask <<EOF {\\\"wait\\\":false,\\\"text\\\":\\\"Which **store**?\\\"} EOF";
         WriteTranscript(
             "q", id,
             $$$"""{"type":"user","cwd":"{{{project}}}","message":{"role":"user","content":"build it"}}""",
@@ -75,6 +77,46 @@ public sealed partial class CodeServerTests
         Assert.Equal("toolu_7", questions[0].GetProperty("call").GetString());
         Assert.Equal(2, questions[0].GetProperty("at").GetInt32());
         Assert.False(questions[1].TryGetProperty("call", out _));
+    }
+
+    [Fact]
+    public async Task AnAskWhoseCallIsNotWrittenYetStaysWithTheSessionWhateverElseWaits()
+    {
+        var (id, token, agents) = await SessionWithBuilder();
+        await Agent(agents, "a1", """{"agentType":"builder","toolUseId":"toolu_7"}""", Brief(0, "Build the lens."), Bash(10, "ask1", "brain ask <<EOF {\\\"text\\\":\\\"Which **store**?\\\"} EOF"));
+
+        await Send(HttpMethod.Post, "/api/key/ask", Json(new { session = id, ask = Asking(false, "Where does the validator look?") }), key: Key());
+        var listed = await Json(await Send(HttpMethod.Get, "/api/sessions", token: token));
+
+        Assert.False(listed.RootElement.GetProperty("sessions")[0].GetProperty("questions")[0].TryGetProperty("call", out _));
+    }
+
+    [Fact]
+    public async Task AnAskWhoseTextHoldsAQuoteIsPlacedByItsEscapedForm()
+    {
+        var (id, token, agents) = await SessionWithBuilder();
+        await Agent(agents, "a1", """{"agentType":"builder","toolUseId":"toolu_7"}""", Brief(0, "Build the lens."), Bash(10, "ask1", "brain ask <<EOF {\\\"text\\\":\\\"Keep \\\\\\\"lens\\\\\\\" or not?\\\"} EOF"));
+
+        await Send(HttpMethod.Post, "/api/key/ask", Json(new { session = id, ask = Asking(false, "\nKeep \"lens\" or not?") }), key: Key());
+        var listed = await Json(await Send(HttpMethod.Get, "/api/sessions", token: token));
+
+        Assert.Equal("toolu_7", listed.RootElement.GetProperty("sessions")[0].GetProperty("questions")[0].GetProperty("call").GetString());
+    }
+
+    /// <summary>A started session that sent one builder, whose agent folder is given: the session's id, the window's token and the folder.</summary>
+    private async Task<(string Id, string Token, string Agents)> SessionWithBuilder()
+    {
+        var id = Guid.NewGuid().ToString("D");
+        WriteTranscript(
+            "q", id,
+            $$$"""{"type":"user","cwd":"{{{project}}}","message":{"role":"user","content":"build it"}}""",
+            """{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_7","name":"Agent","input":{"subagent_type":"builder","description":"Build the lens","prompt":"..."}}]}}""");
+        var agents = Path.Combine(config, "projects", "q", id, "subagents");
+        Directory.CreateDirectory(agents);
+        await Agent(agents, "a1", """{"agentType":"builder","toolUseId":"toolu_7"}""", Brief(0, "Build the lens.")).ConfigureAwait(true);
+        var token = await Trade(Code(windows[0])).ConfigureAwait(true);
+        await Send(HttpMethod.Post, "/api/start", Json(new { agent = "brain", cwd = project, resume = id }), token: token, origin: server.Origin).ConfigureAwait(true);
+        return (id, token, agents);
     }
 
     [Fact]
