@@ -45,9 +45,11 @@ internal sealed class Connectors
     }
 
     /// <summary>
-    /// Registers <paramref name="connector"/> and says whether it is new. It refuses a scheme that is not
-    /// lowercase-hyphenated, one that is a scope, a ref kind or a project in projects.tsv, since its refs would then read
-    /// as something else, a scheme registered for another server and a server name with a tab or a line break in it.
+    /// Registers <paramref name="connector"/> and says whether it is new. It refuses:
+    /// a scheme that is not lowercase-hyphenated;
+    /// a scheme that is a scope, a ref kind or a project in projects.tsv, since its refs would read as something else;
+    /// a scheme registered for another server;
+    /// a server name that is empty or holds a tab or a line break.
     /// </summary>
     public static bool Add(string home, Connector connector)
     {

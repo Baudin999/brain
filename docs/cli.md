@@ -300,8 +300,8 @@ brain node <ref>
 | `<ref>` | none | A slug, looked for in project, global and personal order, or `scope:slug`. |
 
 It prints the ref and the title; the fields as `name: value` joined by ` | `; the body; `why: ` and the why on one line;
-then each edge as its weight, its relation and its target, strongest first. An edge to a
-[connector](#brain-connector)'s document ends in `via <server>`, the MCP server that reads it.
+then each edge as its weight, its relation and its target, strongest first. An edge to a [connector](#brain-connector)'s
+document ends in `via <server>`, the MCP server that reads it.
 
 Opening a node travels each of its edges whose other end this Claude Code session opened already, once per edge per
 session. A travel adds to the edge's weight in the data repo's `cache/traversals`. From your own terminal, with no
@@ -336,8 +336,8 @@ It follows edges both ways, the node's own and every edge another node writes in
 and never visits a node twice. A node of another registered project is shown but not walked on. The first line is the
 start node; every other line is indented by its hop and holds the weight, the edge as `from rel -> to` and the title at
 the other end, `via <server>` for a [connector](#brain-connector)'s document, or `(missing)` when the target node is
-gone. The output stays within 4000 characters; once a line does
-not fit, it and every later line are left out, and a last line says `... N more left out`.
+gone. The output stays within 4000 characters; once a line does not fit, it and every later line are left out, and a
+last line says `... N more left out`.
 
 It travels no edge: showing an edge is not travelling it. Exit 0; 1 on a bad ref, a missing node or a bad `--hops`.
 
@@ -642,7 +642,8 @@ brain link <from-ref> <rel> <to-ref>
 A same-scope target is stored as a bare slug. It prints `linked <from> <rel> <to>`, or `edge exists: <from> <rel> <to>`
 when the edge is there already, and then changes nothing. It refuses a bad relation, a target node that does not exist,
 a malformed or `commit:` typed ref, a connector ref with no id, a personal or global node that targets `project:`, and a
-prefix that is neither a ref kind, a scheme in `connectors.tsv` nor a project in `projects.tsv`. Linking travels nothing.
+prefix that is neither a ref kind, a scheme in `connectors.tsv` nor a project in `projects.tsv`. Linking travels
+nothing.
 
 Writes at once; no yes. Exit 0; 1 on a refusal.
 
@@ -1077,8 +1078,9 @@ brain check
 ```
 
 It takes no arguments. Each problem goes to stderr, one per line. A registered project an edge names that is not cloned
-here is a `warning: ` line, never an error. An edge whose connector scheme is no longer in `connectors.tsv` is an error. A node in the old format or the old model is an error; information without a
-why is a migration line on stderr, never an error. The last line, on stdout, is the summary.
+here is a `warning: ` line, never an error. An edge whose connector scheme is no longer in `connectors.tsv` is an
+error. A node in the old format or the old model is an error; information without a why is a migration line on stderr,
+never an error. The last line, on stdout, is the summary.
 
 Exit 0 when there is no error; 1 on any error.
 
@@ -1146,8 +1148,9 @@ It prints `created <repo>/docs/brain`, or `exists <repo>/docs/brain`, then `regi
 commits nothing.
 
 It refuses outside a git repo, in the data repo itself, a name that is a scope or a ref kind (`personal`, `global`,
-`project`, `commit`, `session`, `file`, `url`), a connector's scheme in `connectors.tsv`, a name that is not lowercase-hyphenated, a name registered for another
-repo, and a repo registered under another name. Exit 0; 1 on a refusal.
+`project`, `commit`, `session`, `file`, `url`), a connector's scheme in `connectors.tsv`, a name that is not
+lowercase-hyphenated, a name registered for another repo, and a repo registered under another name. Exit 0; 1 on a
+refusal.
 
 ```
 $ cd ~/Projects/lens && brain init

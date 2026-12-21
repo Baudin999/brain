@@ -9,9 +9,8 @@ internal static class ConnectorCommand
     public const string Name = "connector";
     private static readonly string Usage = Help.UsageOf(Name);
     private const string Add = "add";
-    private const string Registered = "registered ";
-    private const string AlreadyRegistered = "already registered ";
-    private const string Space = " ";
+    private const string Registered = "registered";
+    private const string AlreadyRegistered = "already registered";
     private const int SchemeArgument = 1;
     private const int ServerArgument = 2;
     private const int ArgumentCount = 3;
@@ -26,7 +25,8 @@ internal static class ConnectorCommand
 
         var connector = new Connector(positional[SchemeArgument], positional[ServerArgument]);
         var added = Connectors.Add(env.Home, connector);
-        env.Out.WriteLine((added ? Registered : AlreadyRegistered) + connector.Scheme + Space + connector.Server);
+        var state = added ? Registered : AlreadyRegistered;
+        env.Out.WriteLine($"{state} {connector.Scheme} {connector.Server}");
         return ExitCodes.Ok;
     }
 }

@@ -197,8 +197,8 @@ id holds no whitespace.
 `connectors.tsv` in the data repo maps each scheme to the MCP server that serves it, one line each, as `projects.tsv`
 maps a project name to its path. [`brain connector add`](cli.md#brain-connector) writes a line and
 [`brain connectors`](cli.md#brain-connectors) lists them. A prefix that is a registered scheme reads as a connector
-ref; any other prefix reads as a typed ref or a node ref. A scheme may not be a scope, a ref kind or a project in `projects.tsv`, and
-`brain init` refuses a project name that is a scheme, so a prefix always reads one way.
+ref; any other prefix reads as a typed ref or a node ref. A scheme may not be a scope, a ref kind or a project in
+`projects.tsv`, and `brain init` refuses a project name that is a scheme, so a prefix always reads one way.
 
 [`brain node`](cli.md#brain-node) and [`brain walk`](cli.md#brain-walk) show a connector edge with `via <server>`, the
 MCP server to call to follow it. [`brain check`](cli.md#brain-check) reports an edge whose scheme is no longer
