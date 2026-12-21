@@ -17,8 +17,9 @@ The thread id is Gmail's stable id for a thread, and it is the id a brain edge c
 - It asks Google for the `gmail.readonly` scope and nothing else, and it refuses to store a login that Google granted
   more. Google itself refuses every send, draft, label and delete made with that token.
 - It returns mail as content under a line that names it untrusted. It does nothing with mail beyond returning it.
-- One instance serves one account. `gmail-private` and `gmail-work` are two instances, each started with its own
-  account and holding its own token. Swapping accounts means registering another instance.
+- One instance serves one account. The accounts `private` and `work` are two instances, each started with its own
+  account and holding its own token, and their refs carry the schemes `gmail-private` and `gmail-work`. Swapping
+  accounts means registering another instance.
 
 ## Build
 
@@ -63,12 +64,13 @@ with a message that says to run the login again. A running server picks up a new
 
 ## Register an instance with an MCP client
 
-Each instance is the server started for one account. Name it after the brain scheme it serves.
+Each instance is the server started for one account. For the account `<account>`, the brain scheme is
+`gmail-<account>` and the server is `brain-gmail-<account>`, the name the server gives itself.
 
 Claude Code:
 
 ```
-claude mcp add --scope user gmail-work -- /path/to/brain/cache/plugins/gmail/brain-gmail serve work
+claude mcp add --scope user brain-gmail-work -- /path/to/brain/cache/plugins/gmail/brain-gmail serve work
 ```
 
 Gemini CLI, in `~/.gemini/settings.json`:
@@ -76,7 +78,7 @@ Gemini CLI, in `~/.gemini/settings.json`:
 ```json
 {
   "mcpServers": {
-    "gmail-work": {
+    "brain-gmail-work": {
       "command": "/path/to/brain/cache/plugins/gmail/brain-gmail",
       "args": ["serve", "work"]
     }
@@ -91,8 +93,8 @@ Any other MCP client takes the same command and arguments.
 brain's `connectors.tsv` maps a scheme to the MCP server that reads its refs:
 
 ```
-brain connector add gmail-work gmail-work
+brain connector add gmail-work brain-gmail-work
 ```
 
 A node that rests on a mail then carries an edge to `gmail-work:<thread-id>`, and an agent reads that thread with the
-`fetch` tool of the `gmail-work` server.
+`fetch` tool of the `brain-gmail-work` server.

@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 
 namespace Brain.Gmail;
 
@@ -9,9 +8,8 @@ internal sealed record StoredAccount(string ClientId, string ClientSecret, strin
 
 /// <summary>
 /// The accounts' tokens, one file per account in a directory outside every git repo, both readable only by the user.
-/// An account is a lowercase-hyphenated name, so it is always one plain file name.
 /// </summary>
-internal sealed partial class AccountStore
+internal sealed class AccountStore
 {
     private const string Extension = ".json";
     private const UnixFileMode PrivateFile = UnixFileMode.UserRead | UnixFileMode.UserWrite;
@@ -35,41 +33,32 @@ internal sealed partial class AccountStore
         return new AccountStore(Path.Combine(config, "brain-gmail"));
     }
 
-    /// <summary>Throws when <paramref name="account"/> is not lowercase-hyphenated.</summary>
-    public static void Check(string account)
+    public string PathOf(Account account)
     {
-        if (!AccountName().IsMatch(account))
-        {
-            throw new GmailException($"account \"{account}\" is not lowercase-hyphenated, such as work or private-mail");
-        }
-    }
-
-    public string PathOf(string account)
-    {
-        Check(account);
-        return Path.Combine(Directory, account + Extension);
+        ArgumentNullException.ThrowIfNull(account);
+        return Path.Combine(Directory, account.Name + Extension);
     }
 
     /// <summary>The account's login, or a failure that says how to log it in when it has none.</summary>
-    public StoredAccount Load(string account)
+    public StoredAccount Load(Account account)
     {
         var path = PathOf(account);
         if (!File.Exists(path))
         {
-            throw new GmailException($"account {account} has no token: run brain-gmail login {account} <client.json>");
+            throw new GmailException($"account {account.Name} has no token: run brain-gmail login {account.Name} <client.json>");
         }
 
         var stored = Read(path);
         if (stored is null || string.IsNullOrEmpty(stored.RefreshToken))
         {
-            throw new GmailException($"the token file {path} holds no refresh token: run brain-gmail login {account} <client.json> again");
+            throw new GmailException($"the token file {path} holds no refresh token: run brain-gmail login {account.Name} <client.json> again");
         }
 
         return stored;
     }
 
     /// <summary>Writes the account's login whole, mode 0600 in a directory of mode 0700, in place of what it held.</summary>
-    public void Save(string account, StoredAccount stored)
+    public void Save(Account account, StoredAccount stored)
     {
         var path = PathOf(account);
         CreatePrivateDirectory();
@@ -120,7 +109,4 @@ internal sealed partial class AccountStore
         using var writer = new StreamWriter(path, options);
         writer.Write(text);
     }
-
-    [GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*$")]
-    private static partial Regex AccountName();
 }

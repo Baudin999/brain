@@ -12,11 +12,11 @@ public sealed class ServerTests
     public async Task AClientSeesTwoReadOnlyToolsAndReadsAThread()
     {
         using var temp = new TempAccounts();
-        var message = $$$"""{"mimeType":"text/plain","headers":{{{Mail.Headers("Anna", "Hi", "today")}}},"body":{"data":"{{{Mail.Base64Url("Hello")}}}"}}""";
+        var message = $$$"""{"mimeType":"text/plain","headers":{{{Mail.Headers("Anna", "Hi", "today")}}},"body":{"data":"{{{Mail.Body("Hello")}}}"}}""";
         using var google = new FakeGoogle();
         google.Refreshes().Answer(FakeGoogle.Gmail + "threads/t1?format=full", $$"""{"id":"t1","messages":[{"payload":{{message}}}]}""");
 
-        await Talk("work", temp.With("work"), google, async client =>
+        await Talk(TempAccounts.Work, temp.With(TempAccounts.Work), google, async client =>
         {
             var tools = await client.ListToolsAsync().ConfigureAwait(false);
             var read = await client.CallToolAsync("fetch", new Dictionary<string, object?> { ["threadId"] = "t1" }).ConfigureAwait(false);
@@ -36,7 +36,7 @@ public sealed class ServerTests
         using var temp = new TempAccounts();
         using var google = new FakeGoogle();
 
-        await Talk("private", temp.Store, google, async client =>
+        await Talk(TempAccounts.Private, temp.Store, google, async client =>
         {
             var read = await client.CallToolAsync("search", new Dictionary<string, object?> { ["query"] = "x" }).ConfigureAwait(false);
 
@@ -47,7 +47,7 @@ public sealed class ServerTests
     }
 
     /// <summary>Serves <paramref name="account"/> to a client over a pipe and runs <paramref name="talk"/>; the server must end once the client is gone, within 30 seconds.</summary>
-    private static async Task Talk(string account, AccountStore store, FakeGoogle google, Func<McpClient, Task> talk)
+    private static async Task Talk(Account account, AccountStore store, FakeGoogle google, Func<McpClient, Task> talk)
     {
         using var http = new HttpClient(google, disposeHandler: false);
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));

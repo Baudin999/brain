@@ -9,12 +9,16 @@ internal sealed class TempAccounts : IDisposable
         Store = new AccountStore(Path.Combine(Root, "brain-gmail"));
     }
 
+    public static Account Work { get; } = Account.Parse("work");
+
+    public static Account Private { get; } = Account.Parse("private");
+
     public string Root { get; }
 
     public AccountStore Store { get; }
 
     /// <summary>The store with <paramref name="account"/> logged in.</summary>
-    public AccountStore With(string account)
+    public AccountStore With(Account account)
     {
         Store.Save(account, new StoredAccount("client-id", "client-secret", "refresh-1"));
         return Store;

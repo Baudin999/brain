@@ -4,14 +4,14 @@ namespace Brain.Gmail;
 /// The access token of one account, refreshed from its stored login when it is about to run out. The login is read at
 /// each refresh, so a login run while the server is up takes effect without a restart.
 /// </summary>
-internal sealed class AccessTokens(string account, AccountStore store, GoogleOAuth oauth, TimeProvider clock) : IDisposable
+internal sealed class AccessTokens(Account account, AccountStore store, GoogleOAuth oauth, TimeProvider clock) : IDisposable
 {
     private static readonly TimeSpan Margin = TimeSpan.FromMinutes(1);
 
     private readonly SemaphoreSlim refreshing = new(1, 1);
     private AccessToken? current;
 
-    public string Account { get; } = account;
+    public Account Account { get; } = account;
 
     public async Task<string> Current(CancellationToken cancel)
     {

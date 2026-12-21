@@ -1,3 +1,4 @@
+using System.Buffers.Text;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -25,13 +26,13 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
     /// Runs the login for one account: <paramref name="open"/> is handed the consent URL, Google redirects the browser to a
     /// listener on 127.0.0.1, and the code it carries is traded for a refresh token, which is returned.
     /// </summary>
-    public async Task<string> Login(OAuthClient client, Func<Uri, Task> open, CancellationToken cancel)
+    public async Task<string> Login(Account account, OAuthClient client, Func<Uri, Task> open, CancellationToken cancel)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(open);
         var redirect = new Uri($"http://127.0.0.1:{FreePort()}/");
-        var verifier = Base64Url(RandomNumberGenerator.GetBytes(32));
-        var state = Base64Url(RandomNumberGenerator.GetBytes(16));
+        var verifier = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
+        var state = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(16));
 
         using var listener = new HttpListener();
         listener.Prefixes.Add(redirect.ToString());
@@ -40,6 +41,7 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
         var code = await AwaitCode(listener, state, cancel).ConfigureAwait(false);
 
         using var token = await Token(
+            account,
             new Dictionary<string, string>
             {
                 ["grant_type"] = "authorization_code",
@@ -54,19 +56,21 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
         return Granted(token.RootElement);
     }
 
-    /// <summary>A fresh access token for the account <paramref name="name"/>, from the refresh token of its login.</summary>
-    public async Task<AccessToken> Refresh(string name, StoredAccount account, CancellationToken cancel)
+    /// <summary>A fresh access token for <paramref name="account"/>, from the refresh token of its <paramref name="login"/>.</summary>
+    public async Task<AccessToken> Refresh(Account account, StoredAccount login, CancellationToken cancel)
     {
         ArgumentNullException.ThrowIfNull(account);
+        ArgumentNullException.ThrowIfNull(login);
         try
         {
             using var token = await Token(
+                account,
                 new Dictionary<string, string>
                 {
                     ["grant_type"] = "refresh_token",
-                    ["refresh_token"] = account.RefreshToken,
-                    ["client_id"] = account.ClientId,
-                    ["client_secret"] = account.ClientSecret,
+                    ["refresh_token"] = login.RefreshToken,
+                    ["client_id"] = login.ClientId,
+                    ["client_secret"] = login.ClientSecret,
                 },
                 cancel).ConfigureAwait(false);
             var root = token.RootElement;
@@ -76,13 +80,13 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
         }
         catch (GmailException refused) when (refused.GoogleError == "invalid_grant")
         {
-            throw new GmailException($"Google refused the token of account {name}, it was revoked or expired: run brain-gmail login {name} <client.json> again", refused);
+            throw new GmailException($"Google refused the token of account {account.Name}, it was revoked or expired: run brain-gmail login {account.Name} <client.json> again", refused);
         }
     }
 
     private static Uri ConsentUri(OAuthClient client, Uri redirect, string verifier, string state)
     {
-        var challenge = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
+        var challenge = Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
         var query = HttpUtility.ParseQueryString(string.Empty);
         query["client_id"] = client.Id;
         query["redirect_uri"] = redirect.ToString();
@@ -156,11 +160,15 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
         return refresh;
     }
 
-    /// <summary>Posts <paramref name="form"/> to the token endpoint; a refusal throws, carrying the error code Google answered.</summary>
-    private async Task<JsonDocument> Token(Dictionary<string, string> form, CancellationToken cancel)
+    /// <summary>
+    /// Posts <paramref name="form"/> to the token endpoint for <paramref name="account"/>; a refusal throws, carrying the
+    /// error code Google answered, and so does a token endpoint that cannot be reached.
+    /// </summary>
+    private async Task<JsonDocument> Token(Account account, Dictionary<string, string> form, CancellationToken cancel)
     {
         using var content = new FormUrlEncodedContent(form);
-        using var response = await http.PostAsync(TokenEndpoint, content, cancel).ConfigureAwait(false);
+        var reaching = $"Google's token endpoint for account {account.Name}";
+        using var response = await Unreachable.Told(reaching, () => http.PostAsync(TokenEndpoint, content, cancel), cancel).ConfigureAwait(false);
         var text = await response.Content.ReadAsStringAsync(cancel).ConfigureAwait(false);
         if (response.IsSuccessStatusCode)
         {
@@ -191,7 +199,4 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
         probe.Start();
         return ((IPEndPoint)probe.LocalEndpoint).Port;
     }
-
-    private static string Base64Url(byte[] bytes) =>
-        Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 }

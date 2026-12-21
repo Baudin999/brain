@@ -1,3 +1,4 @@
+using System.Buffers.Text;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -75,9 +76,8 @@ internal static partial class MailBody
     private static string Decode(JsonElement part)
     {
         var data = part.GetProperty("body").GetProperty("data").GetString() ?? string.Empty;
-        var base64 = data.Replace('-', '+').Replace('_', '/');
-        base64 = base64.PadRight(base64.Length + ((4 - (base64.Length % 4)) % 4), '=');
-        return Charset(part).GetString(Convert.FromBase64String(base64));
+        var bytes = Base64Url.DecodeFromChars(data);
+        return Charset(part).GetString(bytes);
     }
 
     private static Encoding Charset(JsonElement part)
@@ -91,9 +91,18 @@ internal static partial class MailBody
         return EncodingNamed(match.Groups[1].Value);
     }
 
-    /// <summary>The encoding named <paramref name="name"/>, or UTF-8 when .NET does not know it.</summary>
+    /// <summary>
+    /// The encoding named <paramref name="name"/>: one of the code pages mail is written in, such as windows-1252, one .NET
+    /// knows without them, such as utf-8, or UTF-8 when the name is neither.
+    /// </summary>
     private static Encoding EncodingNamed(string name)
     {
+        var codePage = CodePagesEncodingProvider.Instance.GetEncoding(name);
+        if (codePage is not null)
+        {
+            return codePage;
+        }
+
         try
         {
             return Encoding.GetEncoding(name);

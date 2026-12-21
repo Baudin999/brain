@@ -1,3 +1,4 @@
+using System.Buffers.Text;
 using System.Text;
 
 namespace Brain.Gmail.Tests;
@@ -5,10 +6,11 @@ namespace Brain.Gmail.Tests;
 /// <summary>Gmail API answers for the tests, in the shape Gmail sends them.</summary>
 internal static class Mail
 {
-    public static string Base64Url(string text, Encoding? encoding = null)
+    /// <summary>A body's data as Gmail sends it: <paramref name="text"/> in <paramref name="encoding"/>, UTF-8 by default, as base64url.</summary>
+    public static string Body(string text, Encoding? encoding = null)
     {
         var bytes = (encoding ?? Encoding.UTF8).GetBytes(text);
-        return Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        return Base64Url.EncodeToString(bytes);
     }
 
     public static string Headers(string from, string subject, string date, string to = "me@example.com") =>

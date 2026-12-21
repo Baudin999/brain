@@ -22,13 +22,13 @@ internal static class Cli
         {
             if (args is ["login", var account, var client])
             {
-                await Login(account, client, store, err, cancel).ConfigureAwait(false);
+                await Login(Account.Parse(account), client, store, err, cancel).ConfigureAwait(false);
                 return 0;
             }
 
             if (args is ["serve", var served])
             {
-                await Serve(served, store, cancel).ConfigureAwait(false);
+                await Serve(Account.Parse(served), store, cancel).ConfigureAwait(false);
                 return 0;
             }
 
@@ -42,27 +42,26 @@ internal static class Cli
         }
     }
 
-    private static async Task Login(string account, string clientFile, AccountStore store, TextWriter err, CancellationToken cancel)
+    private static async Task Login(Account account, string clientFile, AccountStore store, TextWriter err, CancellationToken cancel)
     {
-        AccountStore.Check(account);
         var client = OAuthClient.Read(clientFile);
         using var http = new HttpClient();
         var oauth = new GoogleOAuth(http, TimeProvider.System);
-        var refresh = await oauth.Login(client, uri => Tell(err, account, uri), cancel).ConfigureAwait(false);
+        var refresh = await oauth.Login(account, client, uri => Tell(err, account, uri), cancel).ConfigureAwait(false);
         store.Save(account, new StoredAccount(client.Id, client.Secret, refresh));
-        await err.WriteLineAsync($"brain-gmail: account {account} is logged in, read-only; its token is in {store.PathOf(account)}").ConfigureAwait(false);
+        await err.WriteLineAsync($"brain-gmail: account {account.Name} is logged in, read-only; its token is in {store.PathOf(account)}").ConfigureAwait(false);
     }
 
-    private static async Task Tell(TextWriter err, string account, Uri consent)
+    private static async Task Tell(TextWriter err, Account account, Uri consent)
     {
-        await err.WriteLineAsync($"Open this URL in a browser, signed in to the Google account for {account}, and allow read-only access:").ConfigureAwait(false);
+        await err.WriteLineAsync($"Open this URL in a browser, signed in to the Google account for {account.Name}, and allow read-only access:").ConfigureAwait(false);
         await err.WriteLineAsync(consent.AbsoluteUri).ConfigureAwait(false);
     }
 
-    private static async Task Serve(string account, AccountStore store, CancellationToken cancel)
+    private static async Task Serve(Account account, AccountStore store, CancellationToken cancel)
     {
         using var http = new HttpClient();
-        var transport = new StdioServerTransport($"brain-gmail-{account}");
+        var transport = new StdioServerTransport(account.Server);
         await using (transport.ConfigureAwait(false))
         {
             await GmailServer.Run(account, store, http, transport, cancel).ConfigureAwait(false);

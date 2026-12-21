@@ -79,7 +79,8 @@ internal sealed class GmailApi(HttpClient http, AccessTokens tokens)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(Base + path));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await tokens.Current(cancel).ConfigureAwait(false));
-        return await http.SendAsync(request, cancel).ConfigureAwait(false);
+        var reaching = $"Gmail for account {tokens.Account.Name}";
+        return await Unreachable.Told(reaching, () => http.SendAsync(request, cancel), cancel).ConfigureAwait(false);
     }
 
     private async Task<JsonDocument> Read(HttpResponseMessage response, string path, CancellationToken cancel)
@@ -92,10 +93,10 @@ internal sealed class GmailApi(HttpClient http, AccessTokens tokens)
 
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
-            throw new GmailException($"account {tokens.Account} has no such thread or message: {path}");
+            throw new GmailException($"account {tokens.Account.Name} has no such thread or message: {path}");
         }
 
-        throw new GmailException($"Gmail answered {(int)response.StatusCode} for account {tokens.Account}: {GmailError(text)}");
+        throw new GmailException($"Gmail answered {(int)response.StatusCode} for account {tokens.Account.Name}: {GmailError(text)}");
     }
 
     private static string GmailError(string text)

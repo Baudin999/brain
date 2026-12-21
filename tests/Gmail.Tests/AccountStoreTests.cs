@@ -12,10 +12,10 @@ public sealed class AccountStoreTests
 
         using var temp = new TempAccounts();
 
-        temp.Store.Save("work", new StoredAccount("id", "secret", "refresh"));
+        temp.Store.Save(TempAccounts.Work, new StoredAccount("id", "secret", "refresh"));
 
-        Assert.Equal(new StoredAccount("id", "secret", "refresh"), temp.Store.Load("work"));
-        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(temp.Store.PathOf("work")));
+        Assert.Equal(new StoredAccount("id", "secret", "refresh"), temp.Store.Load(TempAccounts.Work));
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(temp.Store.PathOf(TempAccounts.Work)));
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(temp.Store.Directory));
         Assert.Single(Directory.GetFiles(temp.Store.Directory));
     }
@@ -25,7 +25,7 @@ public sealed class AccountStoreTests
     {
         using var temp = new TempAccounts();
 
-        var failed = Assert.Throws<GmailException>(() => temp.Store.Load("private"));
+        var failed = Assert.Throws<GmailException>(() => temp.Store.Load(TempAccounts.Private));
 
         Assert.Equal("account private has no token: run brain-gmail login private <client.json>", failed.Message);
     }
@@ -37,8 +37,14 @@ public sealed class AccountStoreTests
     [InlineData("work/x")]
     public void AnAccountThatIsNotLowercaseHyphenatedIsRefused(string account)
     {
-        using var temp = new TempAccounts();
+        var failed = Assert.Throws<GmailException>(() => Account.Parse(account));
 
-        Assert.Throws<GmailException>(() => temp.Store.PathOf(account));
+        Assert.Equal($"account \"{account}\" is not lowercase-hyphenated, such as work or private-mail", failed.Message);
+    }
+
+    [Fact]
+    public void AnAccountsServerIsNamedForIt()
+    {
+        Assert.Equal("brain-gmail-work", TempAccounts.Work.Server);
     }
 }
