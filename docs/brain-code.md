@@ -87,6 +87,33 @@ the default, or as a List. The server keeps every choice in the data repo's `cac
 window. Thinking has no kind yet: Claude Code writes its blocks with
 empty text.
 
+## Statistics
+
+A Statistics toggle at the far end of the views strip shows and hides a statistics panel over the session's
+conversation, and the server keeps its state in the data repo's `cache` with the other toggles. It tells what using brain costs. Its subject is the
+session as brain counts it: the open agent and every agent it sent, builders, validators and readiness checks.
+
+The numbers come from the transcripts the window already reads, the session's `<session-id>.jsonl` and each sent
+agent's `subagents/agent-<id>.jsonl`, which the panel reads again as they grow. Claude Code writes a message's usage on
+each line of the message, so the last line of a message id counts once. Per agent and summed the panel shows input
+tokens, output tokens, cache writes (`cache_creation_input_tokens`), cache reads (`cache_read_input_tokens`), the
+cache hit rate, which is cache reads over all input read, the compactions (`compact_boundary` entries), the turns with
+how long they ran, and the models. A turn is a `turn_duration` entry of the session's transcript; an agent's transcript
+has none, so an agent is one turn from its first line to its last.
+
+A switch in the panel sums the session, Together, or breaks it up, Apart. Together draws the totals and one bar of how
+the tokens split into what the cache served, what it stored, what was new input and what the agents wrote. Apart draws
+the totals and a row for each agent, its share of the session's tokens as a bar in its kind's color, with its own
+figures and models.
+
+The quota is the share of the Claude usage limit left. The transcript does not record it, but claude's stream-json
+output does: it sends a `rate_limit_event` with each turn, with the `utilization` of each window, the five hours and the
+seven days, and when it resets. The panel shows the last one a session's claude reported, and nothing before the first
+turn, since the quota is never worked out. There is no money in the panel: no price of a token is shown.
+
+The usage is summed by one type that adds up, so a view of the whole account can later sum every session with the same
+code.
+
 ## A session's folder, its workspace
 
 Each session's folder has its [workspace](workspace.md): the folder's tree, the reader, git's changes and the git pane,

@@ -53,7 +53,7 @@ public sealed partial class CodeServerTests
         {
             await window.Until("document.querySelector('.code-new') !== null", "true").ConfigureAwait(false);
             await Send(HttpMethod.Post, "/api/key/start", Json(new { agent = "brain", cwd = project }), key: Key()).ConfigureAwait(false);
-            await window.Until("document.querySelectorAll('.strip .row.vertical').length", "3").ConfigureAwait(false);
+            await window.Until("document.querySelectorAll('.strip .row.vertical').length", "4").ConfigureAwait(false);
 
             await window.Eval(AltKey("w", "KeyW")).ConfigureAwait(false);
             await window.Until("document.querySelector('.code').dataset.view", "code").ConfigureAwait(false);
@@ -61,7 +61,7 @@ public sealed partial class CodeServerTests
             var origin = Assert.Single(workspaces).Server.Origin;
             await window.Until($"document.querySelector('.code-workspace iframe').src.startsWith('{origin}/')", "true").ConfigureAwait(false);
             Assert.True(await WorkspaceListed().ConfigureAwait(false), "the workspace in the frame listed no folder");
-            await window.Until("[...document.querySelectorAll('.strip .row.vertical')].map((tab) => tab.getAttribute('aria-current')).join()", "false,true,").ConfigureAwait(false);
+            await window.Until("[...document.querySelectorAll('.strip .row.vertical')].map((tab) => tab.getAttribute('aria-current')).join()", "false,true,,").ConfigureAwait(false);
 
             await window.Eval(AltKey("v", "KeyV")).ConfigureAwait(false);
             await window.Until("document.querySelector('.code').dataset.view", "beside").ConfigureAwait(false);

@@ -30,6 +30,7 @@ internal sealed class SessionClaude : IDisposable
     private bool interrupting;
     private int interrupts;
     private string? problem;
+    private CodeQuota? quota;
 
     private SessionClaude(string runsAs, ClaudeRun? run)
     {
@@ -323,6 +324,12 @@ internal sealed class SessionClaude : IDisposable
         var type = Text(root, "type");
         var subtype = Text(root, "subtype");
         var top = !root.TryGetProperty("parent_tool_use_id", out var parent) || parent.ValueKind == JsonValueKind.Null;
+        if (type == "rate_limit_event")
+        {
+            Reported(root);
+            return false;
+        }
+
         var text = type == "stream_event" && top;
         if (text)
         {
@@ -345,9 +352,29 @@ internal sealed class SessionClaude : IDisposable
             {
                 Ended(root);
             }
+
         }
 
         return text;
+    }
+
+    /// <summary>The usage limit as claude last reported it, or null before it did: claude reports it with each turn.</summary>
+    public CodeQuota? Quota()
+    {
+        lock (gate)
+        {
+            return quota;
+        }
+    }
+
+    /// <summary>Keeps the usage limit a <c>rate_limit_event</c> reports, when it names a window.</summary>
+    private void Reported(JsonElement root)
+    {
+        var reported = UsageLimit.Of(root);
+        lock (gate)
+        {
+            quota = reported ?? quota;
+        }
     }
 
     /// <summary>

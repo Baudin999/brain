@@ -92,6 +92,13 @@ function readSent(session) {
   });
 }
 
+// Reads the statistics of the session.
+function readStats(session) {
+  return once(`stats:${session}`, async () => {
+    state.stats.set(session, await ask(`/api/stats?session=${session}`));
+  });
+}
+
 // Reads the view of the agent the session's call tool sent.
 function readView(session, tool) {
   return once(`view:${tool}`, async () => {
@@ -101,11 +108,12 @@ function readView(session, tool) {
 }
 
 // Reads what is in view: the session's conversation, or the open agent's view and, on its other side, its
-// conversation; and the agents the session sent, which both draw.
+// conversation; the agents the session sent, which both draw; and its statistics while the panel shows.
 export async function readShown() {
   if (!state.selected) return;
   const session = state.selected;
   const reads = [readSent(session)];
+  if (state.settings.stats) reads.push(readStats(session));
   if (!state.agent) reads.push(readSessionConversation(session));
   if (state.agent) reads.push(readView(session, state.agent.id));
   if (state.agent?.shows === 'conversation') {

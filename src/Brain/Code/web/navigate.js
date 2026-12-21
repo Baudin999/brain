@@ -3,7 +3,7 @@
 // last clicked and changes on no other act.
 import { state, shownKey } from '/state.js';
 import { act } from '/records.js';
-import { ask } from '/server.js';
+import { ask, readShown } from '/server.js';
 
 export async function showSettings() {
   await act('settings.open', '', null, async () => {
@@ -42,5 +42,21 @@ export async function openCall(call) {
 export async function closePanel() {
   await act('panel.close', '', null, async () => {
     state.panel = null;
+  });
+}
+
+// Shows or hides the statistics panel of the session in view, and the server keeps the choice; shown, it reads at once.
+export async function toggleStats() {
+  const stats = !state.settings.stats;
+  await act('stats.toggle', String(stats), null, async () => {
+    state.settings = await ask('/api/settings', { ...state.settings, stats });
+    if (stats) await readShown();
+  });
+}
+
+// The statistics panel sums the session, 'together', or breaks it up by agent, 'apart', and the server keeps the choice.
+export async function setTotals(totals) {
+  await act('stats.totals', totals, null, async () => {
+    state.settings = await ask('/api/settings', { ...state.settings, totals });
   });
 }

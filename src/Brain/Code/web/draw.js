@@ -26,7 +26,7 @@ import { askClose, cancelRename, confirmClose, keepOpen, pick, reload, rename, s
 import { askInterrupt, confirmInterrupt, confirmOf, endProcess, fold, folded, isEnding, isStopping, keepRunning } from '/turns.js';
 import { answer, dismiss, isAnswering, reply } from '/answers.js';
 import { back, openAgent, show, showQuestion } from '/agents.js';
-import { closePanel, openCall, setKind, setShows, showQuestions, showSettings } from '/navigate.js';
+import { closePanel, openCall, setKind, setShows, setTotals, showQuestions, showSettings, toggleStats } from '/navigate.js';
 import { closeHistory, leavePast, readPast, showHistory } from '/past.js';
 import { explorerView, openExplorer, readThumbs, viewerView } from '/images.js';
 import { quote } from '/quoting.js';
@@ -98,6 +98,8 @@ function sessionActions() {
     onFold: fold,
     onEndProcess: endProcess,
     ending: isEnding,
+    stats: { shown: state.settings.stats, read: state.stats.get(state.selected) ?? null, totals: state.settings.totals },
+    onTotals: setTotals,
   };
 }
 
@@ -167,7 +169,7 @@ function page() {
   const folder = shown?.code ? sessionInView().cwd : null;
   return html`
     <div class="code" data-panel=${panel === nothing ? 'none' : 'shown'} data-view=${layout}>
-      ${viewStripView(shown, state.settings.beside, { onShow: showView, onBeside: toggleBeside })}
+      ${viewStripView(shown, state.settings, { onShow: showView, onBeside: toggleBeside, onStats: toggleStats })}
       <nav class="code-side" aria-label="Sessions">
         <header class="pane-head">
           <h1 class="pane-title">Sessions</h1>

@@ -326,6 +326,9 @@ internal sealed class CodeServer : IDisposable
             case "/api/sent":
                 Reading(response, () => Sent(request), CodeJson.Default.CodeSentList);
                 break;
+            case "/api/stats":
+                Reading(response, () => Stats(request), CodeJson.Default.CodeStats);
+                break;
             case "/api/sent-agent":
                 Reading(response, () => SentAgent(request), CodeJson.Default.CodeAgentView);
                 break;
@@ -525,6 +528,12 @@ internal sealed class CodeServer : IDisposable
         return records.Time("sent", session.Id, ReadBudgetMs, () => session.Agents(signals, records));
     }
 
+    private CodeStats Stats(HttpListenerRequest request)
+    {
+        var session = sessions.Of(request.QueryString["session"]);
+        return records.Time("stats", session.Id, ReadBudgetMs, session.Stats);
+    }
+
     private CodeAgentView SentAgent(HttpListenerRequest request)
     {
         var session = sessions.Of(request.QueryString["session"]);
@@ -582,6 +591,11 @@ internal sealed class CodeServer : IDisposable
         if (choice.Agents is not (CodeSettingsView.Flow or CodeSettingsView.List))
         {
             throw new BrainException($"the agents panel draws as {CodeSettingsView.Flow} or {CodeSettingsView.List}, not {choice.Agents}");
+        }
+
+        if (choice.Totals is not (CodeSettingsView.Together or CodeSettingsView.Apart))
+        {
+            throw new BrainException($"the statistics panel shows {CodeSettingsView.Together} or {CodeSettingsView.Apart}, not {choice.Totals}");
         }
 
         return settings.Save(choice);

@@ -45,6 +45,7 @@ internal sealed class CodeSession : IDisposable
     private readonly Action<string> streamed;
     private readonly Action<string, CodeQuestions> unanswered;
     private readonly SentAgents sent = new();
+    private readonly SessionStats stats = new();
     private readonly PermissionAsks asks = new();
     private readonly SessionQuestions questions = new();
 
@@ -227,6 +228,20 @@ internal sealed class CodeSession : IDisposable
         }
 
         return new CodeSentList(sent.All(read, RunningClaudes(), signals, new Landings(Cwd, records)));
+    }
+
+    /// <summary>
+    /// The session's statistics: the open agent's usage and each agent's it sent, and the quota as claude last reported
+    /// it; empty until claude wrote the transcript.
+    /// </summary>
+    public CodeStats Stats()
+    {
+        if (Follow() is not { } read)
+        {
+            return new CodeStats(CodeUsage.None, [], running.Quota());
+        }
+
+        return stats.Of(read, Agent, running.Quota());
     }
 
     /// <summary>

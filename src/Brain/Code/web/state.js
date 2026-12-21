@@ -16,6 +16,8 @@ export const state = {
   agent: null,
   // The view of each open agent, as the server read it, by the id of the call that sent it.
   views: new Map(),
+  // The statistics of each session, as the server read them, by the session's id; only read while the panel shows.
+  stats: new Map(),
   // Whether the conversation in view is away from its end, which shows its button to the end.
   away: false,
   // Each conversation's events read so far, by its key: a session's id, or the id of the call that sent an agent.
@@ -26,8 +28,9 @@ export const state = {
   // The page in view: a session's, the page of every open question, or the settings.
   page: 'session',
   // Which kinds of the second flow the conversation draws, how the agents panel draws, and whether the conversation and
-  // the code show side by side, as the server keeps them.
-  settings: { tools: true, brain: true, agents: 'flow', beside: false },
+  // the code show side by side, whether the statistics panel shows and whether it sums the session, 'together', or breaks it
+  // up by agent, 'apart', as the server keeps them.
+  settings: { tools: true, brain: true, agents: 'flow', beside: false, stats: false, totals: 'together' },
   // The tab in view while the two are not side by side: 'conversation' or 'code', the workspace of the session's folder.
   view: 'conversation',
   // The workspace of each folder that showed one, by the folder: { url } its frame opens on, or { problem }.

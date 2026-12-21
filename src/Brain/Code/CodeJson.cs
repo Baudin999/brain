@@ -342,13 +342,16 @@ internal sealed record CodeStart(string? Agent, string? Cwd, string? Resume);
 /// <summary>
 /// What the window shows: of the second flow, the tool calls and the brain queries a conversation holds, each kind
 /// drawn or hidden, both on at the start; how the agents panel draws the agents a session sent, as a flow or as a list,
-/// a flow at the start; and whether a session's conversation and its folder's workspace show side by side, off at the
-/// start.
+/// a flow at the start; whether a session's conversation and its folder's workspace show side by side, off at the
+/// start; and whether the statistics panel shows, off at the start, and whether it sums the session or breaks it up by
+/// agent, summed at the start.
 /// </summary>
-internal sealed record CodeSettingsView(bool Tools = true, bool Brain = true, string Agents = CodeSettingsView.Flow, bool Beside = false)
+internal sealed record CodeSettingsView(bool Tools = true, bool Brain = true, string Agents = CodeSettingsView.Flow, bool Beside = false, bool Stats = false, string Totals = CodeSettingsView.Together)
 {
     public const string Flow = "flow";
     public const string List = "list";
+    public const string Together = "together";
+    public const string Apart = "apart";
 }
 
 /// <summary>The folder whose workspace the window shows.</summary>
@@ -398,6 +401,8 @@ internal sealed record CodeAgents(IReadOnlyList<string> Agents);
 [JsonSerializable(typeof(CodeStart))]
 [JsonSerializable(typeof(CodeSay))]
 [JsonSerializable(typeof(CodeSettingsView))]
+[JsonSerializable(typeof(CodeStats))]
+[JsonSerializable(typeof(UsageLine))]
 [JsonSerializable(typeof(CodeWorkspaceRef))]
 [JsonSerializable(typeof(CodeImage))]
 [JsonSerializable(typeof(CodeFolder))]

@@ -16,6 +16,7 @@ import { openQuestionsView } from '/components/open-questions.js';
 import { sessionQuestionView } from '/components/session-question.js';
 import { agentListView } from '/components/agent-list.js';
 import { processFoldView } from '/components/process-fold.js';
+import { statsPanelView } from '/components/stats-panel.js';
 
 export function closeLabel(session) {
   if (session.alive && (session.working || session.running.length > 0)) return 'Stop and close';
@@ -32,11 +33,11 @@ function foldView(session, { folded, onFold, onEndProcess, ending }) {
   return processFoldView(shown, { onToggle: () => onFold(session), onStop: (job) => onEndProcess(session, job) });
 }
 
-// The session in view, its conversation, and the agents it sent; onAgent(tool) opens an agent by the id of its call.
+// The session in view, its conversation, and the agents it sent, with its statistics panel over them while it shows; onAgent(tool) opens an agent by the id of its call.
 export function sessionPage(session, conversation, agents, actions) {
   const {
     onAgent, onCall, selected, kinds, onSend, onInterrupt, stopping, confirm, onConfirm, onKeep, onClose, onAnswer, answering,
-    onShowQuestion, away, onToEnd, onExplore, onChange, shows,
+    onShowQuestion, away, onToEnd, onExplore, onChange, shows, stats, onTotals,
   } = actions;
   const questionView = (asked) => sessionQuestionView(session, asked, actions);
   return html`
@@ -50,6 +51,7 @@ export function sessionPage(session, conversation, agents, actions) {
       </div>
       <p class="code-head-meta">${session.cwd} · ${session.id}</p>
     </header>
+    ${stats.shown ? statsPanelView(stats.read, stats.totals, { onTotals }) : nothing}
     <div class="code-body">
       <div class="code-talk">
         <div class="code-frame">

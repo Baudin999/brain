@@ -15,6 +15,9 @@ internal sealed class SentAgents
     private readonly Lock gate = new();
     private readonly Dictionary<string, Transcript> transcripts = new(StringComparer.Ordinal);
 
+    /// <summary>The kind an agent of <paramref name="type"/> is: builder, validator, readiness check or other.</summary>
+    public static string KindOfType(string type) => Agent.KindOf(type);
+
     /// <summary>The transcript of the agent the session's call <paramref name="toolUseId"/> sent, or null when there is none yet.</summary>
     public Transcript? Of(Transcript session, string toolUseId)
     {
@@ -553,7 +556,7 @@ internal sealed class SentAgents
             return one.Input?.GetValueOrDefault("command") is { } command && command.Contains(Navarone, StringComparison.Ordinal);
         }
 
-        private static string KindOf(string type) => type switch
+        internal static string KindOf(string type) => type switch
         {
             BuilderType => CodeSent.Builder,
             ValidatorType => CodeSent.Validator,

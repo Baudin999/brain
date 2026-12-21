@@ -1,5 +1,5 @@
 {
-  "granted": 235,
+  "granted": 239,
   "problems": [
     {
       "id": "0000001",
@@ -1417,11 +1417,11 @@
       "id": "0000175",
       "check": "control-coupling",
       "symbol": "brain::Brain.Code.CodeServer.Reads(HttpListenerRequest, HttpListenerResponse, string)",
-      "fingerprint": "39ab6f27e7f29b00efca9189dc077a9845f510f2a53813f64f51f8acf6f47c5f",
+      "fingerprint": "c453452f44185e6d5855a24f2ecfa8dcb758df617ba06d5a7791c52a71f373a0",
       "value": 1,
       "resolution": {
-        "reason": "Reads is the window\u0027s route table: the path is the request itself, not a flag a caller chose, and each case is one named call; a case added here is one more line, never a branch that changes behaviour.",
-        "fingerprint": "39ab6f27e7f29b00efca9189dc077a9845f510f2a53813f64f51f8acf6f47c5f",
+        "reason": "Reads is the window\u0027s route table: the path is the request itself, not a flag a caller chose, and each case is one named call; the stats route joins it as one more line, never a branch that changes behaviour.",
+        "fingerprint": "c453452f44185e6d5855a24f2ecfa8dcb758df617ba06d5a7791c52a71f373a0",
         "value": 1
       }
     },
@@ -1581,8 +1581,8 @@
       "id": "0000191",
       "check": "split-complexity",
       "symbol": "brain::Brain.Code.SentAgents.Read(Transcript, Claudes)",
-      "fingerprint": "01e278666a86c58889e9e0d710f3bc245a73f8fde932afd83f843386e7f9e9f0",
-      "value": 45,
+      "fingerprint": "5d7e13b0830dffff8dd975025c2347277d69e14579b17e6ead38f014891a9c4e",
+      "value": 42,
       "resolution": {
         "reason": "Read stays a short walk: calls, metas, agents, order. The .ctor reads one agent\u0027s start, end and now; KindOf maps a type to a kind; NowOf reads the last tool call or words; Verdict reads the two words a check opens with; WorkOf finds the builder a validator\u0027s or a check\u0027s brief names; CalledAt maps each Agent call to its time; WithUnwritten adds the agents whose meta Claude Code has not written yet. StateOf and SentByLive are Sender\u0027s, what the session says of an agent: running, finished, stopped or failed, and whether the window\u0027s claude sent it. Each answers one question about one agent or one call; inlined they would be one method doing eight jobs.",
         "fingerprint": "01e278666a86c58889e9e0d710f3bc245a73f8fde932afd83f843386e7f9e9f0",
@@ -1633,7 +1633,7 @@
       "id": "0000196",
       "check": "control-coupling",
       "symbol": "brain::Brain.Code.SentAgents.Agent.KindOf(string)",
-      "fingerprint": "e471943ff4a6b80bfb84479750b3390d2af0d47e1b4bc6e07ea6a99079be3fcf",
+      "fingerprint": "0f4aa9a2f8a551c79a510fcaa09233e829bf6c199d7bf3af4e51bdfd3932ffbc",
       "value": 1,
       "resolution": null
     },
@@ -1661,8 +1661,8 @@
       "id": "0000208",
       "check": "cyclomatic",
       "symbol": "brain::Brain.Code.CodeServer.Reads(HttpListenerRequest, HttpListenerResponse, string)",
-      "fingerprint": "39ab6f27e7f29b00efca9189dc077a9845f510f2a53813f64f51f8acf6f47c5f",
-      "value": 13,
+      "fingerprint": "c453452f44185e6d5855a24f2ecfa8dcb758df617ba06d5a7791c52a71f373a0",
+      "value": 14,
       "resolution": {
         "reason": "Reads is a flat route table of the window\u0027s reads: each of its ten cases is one call that sends what one read gives, and the default refuses any other path. Its cyclomatic count is its number of routes; this change adds the file explorer\u0027s three, places, a folder listed and an image read, each one call into ImageFolders. Splitting the table would scatter one list of the server\u0027s reads over two methods.",
         "fingerprint": "ebac55d8f3628272eaf850da724a1044850929a0713366920d93385ca917f329",
@@ -1849,12 +1849,12 @@
       "id": "0000233",
       "check": "split-complexity",
       "symbol": "brain::Brain.Code.SessionClaude.Listen(Action, Action, Func\u003Cbool\u003E)",
-      "fingerprint": "8374dee1c02132ad6e57cfe77894bbb4da1703da871df0d75cdd7d453c2abe4c",
-      "value": 29,
+      "fingerprint": "3a6205ceeb881daf0fdbfb751df3be8d21036322a190cd1c11295176964697d7",
+      "value": 31,
       "resolution": {
-        "reason": "Listen reads one claude\u0027s stream-json output until it ends. Event, Heard, Began, Answered and Ended moved whole out of CodeSession, where the same split was accepted on CodeSession.Start: Event parses one line and says it to text or heard, Heard dispatches on the event\u0027s type, Began starts a turn on init, Answered reads claude\u0027s answer to an interrupt, Ended ends a turn on its result. ExitProblem is new in this split: it is the sentence of why claude ended, which the old Listen built inline, taken out so Listen reads as read, then mark ended. Each helper is one kind of event or one message of the protocol; inlined, Listen would be one method doing six things.",
-        "fingerprint": "8374dee1c02132ad6e57cfe77894bbb4da1703da871df0d75cdd7d453c2abe4c",
-        "value": 29
+        "reason": "Listen reads one claude\u0027s stream-json output until it ends. Event parses one line and says it to text or heard, Heard dispatches on the event\u0027s type, Began starts a turn on init, Answered reads claude\u0027s answer to an interrupt, Ended ends a turn on its result, ExitProblem builds the sentence of why claude ended, and Reported keeps the usage limit a rate_limit_event carries, its windows read by UsageLimit in a class of its own. Each helper is one kind of event or one message of the protocol; inlined, Listen would be one method doing six things.",
+        "fingerprint": "3a6205ceeb881daf0fdbfb751df3be8d21036322a190cd1c11295176964697d7",
+        "value": 31
       }
     },
     {
@@ -1880,6 +1880,38 @@
         "fingerprint": "d3392bc16da6b05112133ad4cfc2086fe2e560434a8d25ea4eafdd2a0bd8992e",
         "value": 1
       }
+    },
+    {
+      "id": "0000236",
+      "check": "cyclomatic",
+      "symbol": "brain::Brain.Code.SessionClaude.Heard(JsonElement)",
+      "fingerprint": "ebaa8b6e2b14b1491b99751132579ad5450bec3a5b4ca1018027759d4c992151",
+      "value": 11,
+      "resolution": null
+    },
+    {
+      "id": "0000237",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Code.UsageTally.Read()",
+      "fingerprint": "3ff4a37b8c20b1bf06f043b606808734be6411b501cd6a3eba8cbd394b822d3e",
+      "value": 30,
+      "resolution": null
+    },
+    {
+      "id": "0000238",
+      "check": "cyclomatic",
+      "symbol": "brain::Brain.Code.UsageLine.Into(UsageLedger)",
+      "fingerprint": "ae921e8d6a08acdc9ae9fa7c411eb5badf8ec3e650412780e77921defcbec8fa",
+      "value": 11,
+      "resolution": null
+    },
+    {
+      "id": "0000239",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Code.UsageLine.Into(UsageLedger)",
+      "fingerprint": "220a944874df259eab81d8ac8b72a1365e02130becfd5fe41228dc14a9d833f5",
+      "value": 13,
+      "resolution": null
     }
   ]
 }
