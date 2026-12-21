@@ -1,0 +1,38 @@
+namespace Brain.Gmail;
+
+/// <summary>
+/// The access token of one account, refreshed from its stored login when it is about to run out. The login is read at
+/// each refresh, so a login run while the server is up takes effect without a restart.
+/// </summary>
+internal sealed class AccessTokens(string account, AccountStore store, GoogleOAuth oauth, TimeProvider clock) : IDisposable
+{
+    private static readonly TimeSpan Margin = TimeSpan.FromMinutes(1);
+
+    private readonly SemaphoreSlim refreshing = new(1, 1);
+    private AccessToken? current;
+
+    public string Account { get; } = account;
+
+    public async Task<string> Current(CancellationToken cancel)
+    {
+        await refreshing.WaitAsync(cancel).ConfigureAwait(false);
+        try
+        {
+            if (current is null || clock.GetUtcNow() >= current.Expires - Margin)
+            {
+                current = await oauth.Refresh(Account, store.Load(Account), cancel).ConfigureAwait(false);
+            }
+
+            return current.Value;
+        }
+        finally
+        {
+            refreshing.Release();
+        }
+    }
+
+    /// <summary>Forgets the access token, so the next call refreshes it; for when Gmail refused it before it ran out.</summary>
+    public void Forget() => current = null;
+
+    public void Dispose() => refreshing.Dispose();
+}

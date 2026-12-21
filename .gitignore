@@ -4,6 +4,7 @@ bin/*
 !bin/brain
 obj/
 src/*/bin/
+src/plugins/*/bin/
 src/*/obj/
 tests/*/bin/
 tests/*/obj/

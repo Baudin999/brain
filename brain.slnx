@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Brain/Brain.csproj" />
+    <Project Path="src/plugins/gmail/Gmail.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Brain.Tests/Brain.Tests.csproj" />
+    <Project Path="tests/Gmail.Tests/Gmail.Tests.csproj" />
   </Folder>
 </Solution>
