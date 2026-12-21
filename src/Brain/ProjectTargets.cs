@@ -11,7 +11,7 @@ internal static class ProjectTargets
     {
         if (node.Project is { } name)
         {
-            return graph.Projects.Get(name).Registered ? null : $"edge target {node.Text}: {name} is neither a ref kind nor a registered project";
+            return graph.Projects.Get(name).Registered ? null : $"edge target {node.Text}: {name} is neither a ref kind, a connector in {Connectors.FileName} nor a registered project";
         }
 
         var crosses = from.Scope.Name != ScopeNames.Project && node.Scope == ScopeNames.Project;
@@ -21,7 +21,7 @@ internal static class ProjectTargets
     /// <summary>A warning when <paramref name="edge"/> names a registered project that is not cloned here, or null.</summary>
     public static string? Warning(Graph graph, PlacedNode from, Edge edge)
     {
-        if (Ref.Parse(edge.Target).Node is not { Project: { } name })
+        if (graph.Parse(edge.Target).Node is not { Project: { } name })
         {
             return null;
         }

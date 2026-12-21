@@ -14,7 +14,7 @@ internal static class Neighbours
     {
         var outgoing = node.Node.Edges.Select(edge =>
         {
-            var reference = Ref.Parse(edge.Target).Node;
+            var reference = graph.Parse(edge.Target).Node;
             var target = reference is not null && reference.Problem() is null ? graph.Target(node, reference) : null;
             return new Neighbour(weigher.Weigh(node, edge), target, target);
         });

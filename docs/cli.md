@@ -35,7 +35,8 @@ one command's usage, flags, notes and examples. `--help` counts only right after
 - [Write nodes](#write-nodes):
   [add](#brain-add), [edit](#brain-edit), [update](#brain-update), [forget](#brain-forget), [merge](#brain-merge),
   [subjects](#brain-subjects)
-- [Edges](#edges): [link](#brain-link), [unlink](#brain-unlink), [faded](#brain-faded), [fold](#brain-fold)
+- [Edges](#edges): [link](#brain-link), [unlink](#brain-unlink), [faded](#brain-faded), [fold](#brain-fold),
+  [connector](#brain-connector), [connectors](#brain-connectors)
 - [Your yes, and the window](#your-yes-and-the-window): [land](#brain-land), [serve](#brain-serve), [ui](#brain-ui)
 - [Read a project](#read-a-project): [workspace](#brain-workspace)
 - [Work with agents](#work-with-agents): [code](#brain-code), [ask](#brain-ask)
@@ -86,6 +87,10 @@ Edges
   faded [N]                           List the N weakest edges, the candidates to doubt; N defaults
                                       to 10.
   fold                                Fold the edge log of every scope to one line per edge.
+  connector add <scheme> <server>     Register a connector: edges to scheme:<id> are read through
+                                      that MCP server.
+  connectors                          List the connectors and the MCP server that reads each one's
+                                      refs.
 
 Your yes, and the window
   land <id>                           Put a pending write before you in brain's window; print your
@@ -295,7 +300,8 @@ brain node <ref>
 | `<ref>` | none | A slug, looked for in project, global and personal order, or `scope:slug`. |
 
 It prints the ref and the title; the fields as `name: value` joined by ` | `; the body; `why: ` and the why on one line;
-then each edge as its weight, its relation and its target, strongest first.
+then each edge as its weight, its relation and its target, strongest first. An edge to a
+[connector](#brain-connector)'s document ends in `via <server>`, the MCP server that reads it.
 
 Opening a node travels each of its edges whose other end this Claude Code session opened already, once per edge per
 session. A travel adds to the edge's weight in the data repo's `cache/traversals`. From your own terminal, with no
@@ -329,7 +335,8 @@ brain walk <ref> [--hops <1|2>]
 It follows edges both ways, the node's own and every edge another node writes into it, each hop strongest edge first,
 and never visits a node twice. A node of another registered project is shown but not walked on. The first line is the
 start node; every other line is indented by its hop and holds the weight, the edge as `from rel -> to` and the title at
-the other end, or `(missing)` when the target node is gone. The output stays within 4000 characters; once a line does
+the other end, `via <server>` for a [connector](#brain-connector)'s document, or `(missing)` when the target node is
+gone. The output stays within 4000 characters; once a line does
 not fit, it and every later line are left out, and a last line says `... N more left out`.
 
 It travels no edge: showing an edge is not travelling it. Exit 0; 1 on a bad ref, a missing node or a bad `--hops`.
@@ -374,7 +381,8 @@ Working state should not pile up in the cache.
   line per edge. A part left out is written empty.
 - Neither the body nor the why may hold a line that opens a section of the node file, such as `## Why`.
 - An edge target is a bare slug in the node's own scope, `personal:slug`, `global:slug` or `project:slug` across scopes,
-  `<name>:slug` for a project in `projects.tsv`, or a typed ref: `session:<id>`, `file:<path>` or `url:<http(s) url>`.
+  `<name>:slug` for a project in `projects.tsv`, a typed ref: `session:<id>`, `file:<path>` or `url:<http(s) url>`, or
+  a connector ref `<scheme>:<id>` for a scheme in `connectors.tsv`, such as `gmail:<thread-id>`.
   A personal or global node names a project by its name, never `project:`. A `commit:` target is refused: git holds
   what happened.
 
@@ -629,12 +637,12 @@ brain link <from-ref> <rel> <to-ref>
 |---|---|---|
 | `<from-ref>` | none | The node that holds the edge. |
 | `<rel>` | none | The relation, lowercase-hyphenated, such as `refines`, `part-of` or `relates-to`. |
-| `<to-ref>` | none | The target: a node ref or a typed ref, as in [the node markdown](#the-node-markdown). |
+| `<to-ref>` | none | The target: a node ref, a typed ref or a connector ref, as in [the node markdown](#the-node-markdown). |
 
 A same-scope target is stored as a bare slug. It prints `linked <from> <rel> <to>`, or `edge exists: <from> <rel> <to>`
 when the edge is there already, and then changes nothing. It refuses a bad relation, a target node that does not exist,
-a malformed or `commit:` typed ref, a personal or global node that targets `project:`, and a project name that is not
-in `projects.tsv`. Linking travels nothing.
+a malformed or `commit:` typed ref, a connector ref with no id, a personal or global node that targets `project:`, and a
+prefix that is neither a ref kind, a scheme in `connectors.tsv` nor a project in `projects.tsv`. Linking travels nothing.
 
 Writes at once; no yes. Exit 0; 1 on a refusal.
 
@@ -700,6 +708,48 @@ $ brain fold
 /home/alice/.local/share/brain/cache/traversals/global.tsv: 118 lines -> 118 lines
 /home/alice/.local/share/brain/cache/traversals/personal.tsv: 96 lines -> 96 lines
 /home/alice/.local/share/brain/cache/traversals/lens-3f2a9c1b7d4e.tsv: no log
+```
+
+### brain connector
+
+Registers a connector in the data repo's `connectors.tsv`: an outside source, such as Gmail, that Claude reads through
+an MCP server it already has. Reading a connector needs no node. Register one when a node rests on one of its
+documents, so an edge can name it as `<scheme>:<id>`.
+
+```
+brain connector add <scheme> <server>
+```
+
+| Argument | Default | What it does |
+|---|---|---|
+| `<scheme>` | none | The prefix its refs carry, such as `gmail`, lowercase-hyphenated. |
+| `<server>` | none | The name of the MCP server that reads the connector's documents, such as `claude.ai Gmail`. |
+
+It prints `registered <scheme> <server>`, or `already registered <scheme> <server>` when the line is there already, and
+then changes nothing. It refuses a scheme that is not lowercase-hyphenated, a scope or a ref kind (`personal`,
+`global`, `project`, `commit`, `session`, `file`, `url`), a project in `projects.tsv`, and a scheme registered for
+another server. It commits nothing. Exit 0; 1 on a refusal.
+
+```
+$ brain connector add gmail "claude.ai Gmail"
+registered gmail claude.ai Gmail
+$ brain link project:offer rests-on gmail:18c3fa2b9e0d1a2f
+linked project:offer rests-on gmail:18c3fa2b9e0d1a2f
+```
+
+### brain connectors
+
+Lists the connectors of `connectors.tsv`, one per line: the scheme, two spaces and the MCP server that reads it.
+
+```
+brain connectors
+```
+
+It takes no arguments. With no connector it prints `no connectors in connectors.tsv`. Exit 0.
+
+```
+$ brain connectors
+gmail  claude.ai Gmail
 ```
 
 ## Your yes, and the window
@@ -1027,7 +1077,7 @@ brain check
 ```
 
 It takes no arguments. Each problem goes to stderr, one per line. A registered project an edge names that is not cloned
-here is a `warning: ` line, never an error. A node in the old format or the old model is an error; information without a
+here is a `warning: ` line, never an error. An edge whose connector scheme is no longer in `connectors.tsv` is an error. A node in the old format or the old model is an error; information without a
 why is a migration line on stderr, never an error. The last line, on stdout, is the summary.
 
 Exit 0 when there is no error; 1 on any error.
@@ -1096,7 +1146,7 @@ It prints `created <repo>/docs/brain`, or `exists <repo>/docs/brain`, then `regi
 commits nothing.
 
 It refuses outside a git repo, in the data repo itself, a name that is a scope or a ref kind (`personal`, `global`,
-`project`, `commit`, `session`, `file`, `url`), a name that is not lowercase-hyphenated, a name registered for another
+`project`, `commit`, `session`, `file`, `url`), a connector's scheme in `connectors.tsv`, a name that is not lowercase-hyphenated, a name registered for another
 repo, and a repo registered under another name. Exit 0; 1 on a refusal.
 
 ```
@@ -1263,7 +1313,7 @@ $ brain --project ~/Projects/lens subjects project
 
 | Variable | Default | What it does |
 |---|---|---|
-| `BRAIN_HOME` | `$XDG_DATA_HOME/brain`, or `~/.local/share/brain` | The data repo: personal and global graphs, `projects.tsv`, settings, logs and caches. |
+| `BRAIN_HOME` | `$XDG_DATA_HOME/brain`, or `~/.local/share/brain` | The data repo: personal and global graphs, `projects.tsv`, `connectors.tsv`, settings, logs and caches. |
 | `XDG_DATA_HOME` | `~/.local/share` | Where the default data repo lives when `BRAIN_HOME` is unset. |
 | `BRAIN_PORT` | `47474` | The port of brain's window server on 127.0.0.1. `serve`, `ui` and `install` read it. |
 | `BRAIN_BROWSER` | the first Chromium-family browser on PATH, or in /Applications on macOS | The browser every brain window opens in. |

@@ -10,10 +10,11 @@ internal sealed class Graph
     /// <summary>Each node of the scopes in effect as this graph last read or wrote it, to see another command's write.</summary>
     private readonly Dictionary<string, string> read;
 
-    private Graph(IReadOnlyList<Scope> scopes, NamedProjects projects, bool rehearsing, ChangeSet? staged = null)
+    private Graph(BrainEnv env, IReadOnlyList<Scope> scopes, bool rehearsing, ChangeSet? staged = null)
     {
         Scopes = scopes;
-        Projects = projects;
+        Projects = new NamedProjects(env.Home, env.UserHome);
+        Connectors = Connectors.Load(env.Home);
         Rehearsing = rehearsing;
         Staged = staged;
         nodes = scopes
@@ -26,6 +27,9 @@ internal sealed class Graph
 
     /// <summary>The registered projects that refs like <c>afterlife:wg-19</c> name, outside the scopes in effect.</summary>
     public NamedProjects Projects { get; }
+
+    /// <summary>The connectors whose schemes refs like <c>gmail:&lt;thread-id&gt;</c> name.</summary>
+    public Connectors Connectors { get; }
 
     public IReadOnlyCollection<PlacedNode> Nodes => nodes.Values;
 
@@ -41,17 +45,17 @@ internal sealed class Graph
     /// </summary>
     public ChangeSet? Staged { get; }
 
-    public static Graph Load(BrainEnv env) => new(ScopeResolver.InEffect(env), new NamedProjects(env.Home, env.UserHome), rehearsing: false);
+    public static Graph Load(BrainEnv env) => new(env, ScopeResolver.InEffect(env), rehearsing: false);
 
     /// <summary>Personal and global with no project in effect, wherever the command runs: every project is one edges name.</summary>
     public static Graph Brain(BrainEnv env) =>
-        new([ScopeResolver.BrainScope(env.Home, ScopeNames.Global), ScopeResolver.BrainScope(env.Home, ScopeNames.Personal)], new NamedProjects(env.Home, env.UserHome), rehearsing: false);
+        new(env, [ScopeResolver.BrainScope(env.Home, ScopeNames.Global), ScopeResolver.BrainScope(env.Home, ScopeNames.Personal)], rehearsing: false);
 
     /// <summary>The graph as Load reads it, for a command to try every write on before it makes any.</summary>
-    public static Graph Rehearse(BrainEnv env) => new(ScopeResolver.InEffect(env), new NamedProjects(env.Home, env.UserHome), rehearsing: true);
+    public static Graph Rehearse(BrainEnv env) => new(env, ScopeResolver.InEffect(env), rehearsing: true);
 
     /// <summary>The graph as Load reads it, whose writes are recorded in <see cref="Staged"/> instead of made.</summary>
-    public static Graph Stage(BrainEnv env) => new(ScopeResolver.InEffect(env), new NamedProjects(env.Home, env.UserHome), rehearsing: false, new ChangeSet());
+    public static Graph Stage(BrainEnv env) => new(env, ScopeResolver.InEffect(env), rehearsing: false, new ChangeSet());
 
     /// <summary>A node by a ref typed on the command line. A bare slug searches project, global, personal in turn.</summary>
     public PlacedNode? Find(NodeRef reference) =>
@@ -86,9 +90,12 @@ internal sealed class Graph
     /// <summary>The node an edge of <paramref name="from"/> points at. A bare slug stays in from's scope.</summary>
     public PlacedNode? Target(PlacedNode from, NodeRef reference) => Target(from.Scope, reference);
 
+    /// <summary>A ref as written, read against this graph's connectors.</summary>
+    public IRef Parse(string text) => Ref.Parse(text, Connectors);
+
     public PlacedNode Require(string text)
     {
-        if (Ref.Parse(text).Node is not { } reference || reference.Problem() is not null)
+        if (Parse(text).Node is not { } reference || reference.Problem() is not null)
         {
             throw new BrainException($"{text} is not a node ref");
         }

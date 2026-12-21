@@ -210,7 +210,7 @@ internal static class ReviewViews
             [.. node.Edges.Select(edge => Edge(graph, holder, edge))]);
 
     private static EdgeView Edge(Graph graph, PlacedNode? holder, Edge edge) =>
-        holder is not null && Ref.Parse(edge.Target).Node is { } reference && reference.Problem() is null && graph.Target(holder, reference) is { } target
+        holder is not null && graph.Parse(edge.Target).Node is { } reference && reference.Problem() is null && graph.Target(holder, reference) is { } target
             ? new EdgeView(edge.Rel, edge.Target, target.Ref, target.Node.Title)
             : new EdgeView(edge.Rel, edge.Target, null, null);
 

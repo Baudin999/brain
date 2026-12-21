@@ -605,9 +605,13 @@
       "id": "0000076",
       "check": "split-complexity",
       "symbol": "brain::Brain.Commands.InitCommand.Run(BrainEnv, IReadOnlyList\u003Cstring\u003E)",
-      "fingerprint": "b63ea5562d83a9c392e33ce452eec5d0bb632661624dcfc830a1e35b73b60cb8",
-      "value": 15,
-      "resolution": null
+      "fingerprint": "180d260cbe5ae5449658ce54eb64784368366298998399c83f9179776fefda38",
+      "value": 16,
+      "resolution": {
+        "reason": "Run reads as the command\u0027s story: find the repo, name the project, scaffold, register. ProjectName(string, IReadOnlyList\u003Cstring\u003E, string) holds every refusal of a name, one plain if each, and the connector\u0027s scheme is one more of them; Repo(BrainEnv) refuses outside a repo or in the data repo; Shown(string, string) writes the path with ~. Inlined, Run would mix three refusals lists with the registration.",
+        "fingerprint": "180d260cbe5ae5449658ce54eb64784368366298998399c83f9179776fefda38",
+        "value": 16
+      }
     },
     {
       "id": "0000077",
@@ -649,9 +653,13 @@
       "id": "0000081",
       "check": "split-complexity",
       "symbol": "brain::Brain.Commands.WalkCommand.Run(BrainEnv, IReadOnlyList\u003Cstring\u003E)",
-      "fingerprint": "7eb5b652c235d503b71e9ac4742ef22ff7da3d4c2fbf202dd4fc4b1917c798c8",
-      "value": 13,
-      "resolution": null
+      "fingerprint": "8171184d1d60973497b608b0f78aa028c7fec63cdb56ede5050be73a27f95e57",
+      "value": 14,
+      "resolution": {
+        "reason": "Each helper is a step of its own: Hops(string?) parses and refuses the option, Line(Graph, WalkStep) formats one step, Unopened(IRef) picks what stands in for a title that is no node, Print(TextWriter, Budget) prints what the budget kept and how much it left out. Inlined, Run would mix option parsing, formatting and printing.",
+        "fingerprint": "8171184d1d60973497b608b0f78aa028c7fec63cdb56ede5050be73a27f95e57",
+        "value": 14
+      }
     },
     {
       "id": "0000082",
@@ -761,9 +769,13 @@
       "id": "0000095",
       "check": "split-complexity",
       "symbol": "brain::Brain.Merge.MergeParser.Parse(TextReader)",
-      "fingerprint": "6dbf5fda3287255d764e633f1de241f02ffbfa97c99c0b86f64563790c553667",
+      "fingerprint": "63c618d7510c328c87d40e2d76e52558e0d05a32e0148ea8b35fa0474d4f7fc1",
       "value": 16,
-      "resolution": null
+      "resolution": {
+        "reason": "Each helper reads one form of a merge line: ReadNode(int, string) a node line, ReadEdge(int, string) an edge line, ReadSubjects(int, string) a subjects line, Read(int, string) picks which, Optional(string[], int) one optional column. Inlined, Parse would hold three line grammars in one loop. This change adds only a comment here.",
+        "fingerprint": "63c618d7510c328c87d40e2d76e52558e0d05a32e0148ea8b35fa0474d4f7fc1",
+        "value": 16
+      }
     },
     {
       "id": "0000096",
@@ -985,9 +997,13 @@
       "id": "0000124",
       "check": "control-coupling",
       "symbol": "brain::Brain.EdgeLinker.Target(Graph, PlacedNode, string, bool)",
-      "fingerprint": "5db9acc6f4e2211f33a1943acf2fb23abe5b5b4df7ff16ebc792541aa7f3e5f6",
+      "fingerprint": "e4205b23d133eb03a6e5af43e6662a0487a1a0a5912ec67d2e3a63d4f266274a",
       "value": 1,
-      "resolution": null
+      "resolution": {
+        "reason": "Link and unlink resolve a target the same way, to the text the source stores; dangling is the one difference, whether a target that is gone or no longer accepted is refused or matched as written so it can be removed. Two methods would duplicate the resolution of a node ref and its same-scope bare slug. This change does not touch Target.",
+        "fingerprint": "e4205b23d133eb03a6e5af43e6662a0487a1a0a5912ec67d2e3a63d4f266274a",
+        "value": 1
+      }
     },
     {
       "id": "0000125",

@@ -61,8 +61,9 @@ internal static class Migration
         return NewKinds.GetValueOrDefault(kind);
     }
 
+    /// <summary>A commit is a built-in ref kind, which no connector's scheme may take, so no registry is read.</summary>
     private static bool IsCommit(Edge edge) =>
-        Ref.Parse(edge.Target) is TypedRef typed && string.Equals(typed.Kind, TypedRefKinds.Commit, StringComparison.Ordinal);
+        Ref.Parse(edge.Target, Connectors.None) is TypedRef typed && string.Equals(typed.Kind, TypedRefKinds.Commit, StringComparison.Ordinal);
 
     /// <summary>The migration lines for check: none when every piece of information has its why.</summary>
     public static IEnumerable<string> Lines(Graph graph)

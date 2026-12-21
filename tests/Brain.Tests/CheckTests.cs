@@ -39,7 +39,7 @@ public sealed class CheckTests : IDisposable
             "edge target ghost does not exist",
             "relation Bad Rel is not lowercase-hyphenated",
             "malformed url ref x",
-            "edge target thing:1: thing is neither a ref kind nor a registered project",
+            "edge target thing:1: thing is neither a ref kind, a connector in connectors.tsv nor a registered project",
         ];
         Assert.All(expected, problem => Assert.Contains($"global:broken: {problem}", errors, StringComparison.Ordinal));
         Assert.Equal(expected.Length, errors.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);

@@ -14,12 +14,13 @@ internal static class InitCommand
     private const string Registered = "registered";
     private const string AlreadyRegistered = "already registered";
 
+    // navarone: 0000076
     public static int Run(BrainEnv env, IReadOnlyList<string> arguments)
     {
         var positional = Options.Parse(arguments).Positional;
         var repo = Repo(env);
         var project = new RegisteredProject(
-            ProjectName(positional, repo),
+            ProjectName(env.Home, positional, repo),
             Shown(env.UserHome, repo),
             Git.OriginUrl(repo) ?? NoRemote,
             env.Today.ToString(FieldNames.DateFormat, CultureInfo.InvariantCulture));
@@ -44,7 +45,7 @@ internal static class InitCommand
             : repo;
     }
 
-    private static string ProjectName(IReadOnlyList<string> positional, string repo)
+    private static string ProjectName(string home, IReadOnlyList<string> positional, string repo)
     {
         if (positional.Count > 1)
         {
@@ -55,6 +56,11 @@ internal static class InitCommand
         if (ScopeNames.IsScope(name) || TypedRefKinds.IsKind(name))
         {
             throw new BrainException($"name {name} is a scope or a ref kind, so {name}:slug would not name this project; pass another name");
+        }
+
+        if (Connectors.Load(home).Of(name) is { } connector)
+        {
+            throw new BrainException($"name {name} is a connector's scheme in {Connectors.FileName}, served by {connector.Server}, so {name}:slug would not name this project; pass another name");
         }
 
         return Slugs.IsValid(name)

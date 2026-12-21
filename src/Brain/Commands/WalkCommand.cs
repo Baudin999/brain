@@ -16,6 +16,7 @@ internal static class WalkCommand
     private const string LeftOutSuffix = " more left out";
     private const string LeftOutPrefix = "... ";
 
+    // navarone: 0000081
     public static int Run(BrainEnv env, IReadOnlyList<string> arguments)
     {
         var options = Options.Parse(arguments, HopsOption);
@@ -28,7 +29,7 @@ internal static class WalkCommand
         budget.Offer(start.Ref + Gap + start.Node.Title);
         foreach (var step in new Walker(graph, new EdgeWeigher(env.Today)).Walk(start, hops))
         {
-            budget.Offer(Line(step));
+            budget.Offer(Line(graph, step));
         }
 
         Print(env.Out, budget);
@@ -60,13 +61,30 @@ internal static class WalkCommand
             : throw new BrainException("--hops must be 1 or 2");
     }
 
-    private static string Line(WalkStep step)
+    /// <summary>The step's edge and the title at its other end; a connector edge names the MCP server that reads it.</summary>
+    private static string Line(Graph graph, WalkStep step)
     {
         var indent = string.Concat(Enumerable.Repeat(Gap, step.Hop));
         var neighbour = step.Neighbour;
         var edge = neighbour.Edge;
         var target = neighbour.Target is null ? edge.Edge.Target : neighbour.Target.Ref;
-        var title = neighbour.Other?.Node.Title ?? (Ref.Parse(edge.Edge.Target) is NodeRef ? Missing : string.Empty);
+        var title = neighbour.Other?.Node.Title ?? Unopened(graph.Parse(edge.Edge.Target));
         return (indent + edge.WeightText + Gap + edge.From.Ref + Space + edge.Edge.Rel + Arrow + target + Gap + title).TrimEnd();
+    }
+
+    /// <summary>What stands in for the title of a target that is no node here.</summary>
+    private static string Unopened(IRef target)
+    {
+        if (target is NodeRef)
+        {
+            return Missing;
+        }
+
+        if (target is ConnectorRef connector)
+        {
+            return connector.Via;
+        }
+
+        return string.Empty;
     }
 }

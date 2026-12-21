@@ -81,7 +81,7 @@ internal static class MergeCommand
     private static List<JudgedEntry> Retagged(Graph graph, Graph rehearsal, IReadOnlyList<MergeOp> ops) =>
     [
         .. ops.OfType<SubjectsOp>()
-            .Select(op => Ref.Parse(op.Node).Node is { } reference && graph.Find(reference) is { } node ? JudgedEntry.Of(node, rehearsal.Require(node.Ref).Node) : null)
+            .Select(op => graph.Parse(op.Node).Node is { } reference && graph.Find(reference) is { } node ? JudgedEntry.Of(node, rehearsal.Require(node.Ref).Node) : null)
             .OfType<JudgedEntry>()
             .DistinctBy(entry => entry.Ref, StringComparer.Ordinal),
     ];

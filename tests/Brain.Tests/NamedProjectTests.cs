@@ -45,7 +45,7 @@ public sealed class NamedProjectTests : IDisposable
         Assert.Equal(1, code);
         Assert.Equal(
             "personal:generate-then-edit: edge target afterlife:wg-20 does not exist\n"
-            + "personal:generate-then-edit: edge target elsewhere:wg-19: elsewhere is neither a ref kind nor a registered project\n",
+            + "personal:generate-then-edit: edge target elsewhere:wg-19: elsewhere is neither a ref kind, a connector in connectors.tsv nor a registered project\n",
             errors);
         Assert.Contains("no node afterlife:wg-20", brain.Run("link", "generate-then-edit", "for", "afterlife:wg-20").Err, StringComparison.Ordinal);
         Assert.Contains("elsewhere is neither", brain.Run("link", "generate-then-edit", "for", "elsewhere:wg-19").Err, StringComparison.Ordinal);
@@ -119,7 +119,7 @@ public sealed class NamedProjectTests : IDisposable
         brain.Ok("link", "generate-then-edit", "for", "personal:generate-then-edit");
 
         Assert.EndsWith("- defined-in -> file:docs/ground.md\n- for -> generate-then-edit\n", brain.NodeText("personal", "generate-then-edit"), StringComparison.Ordinal);
-        Assert.Contains("bad project name in Afterlife:wg-19", brain.Run("link", "generate-then-edit", "for", "Afterlife:wg-19").Err, StringComparison.Ordinal);
+        Assert.Contains("edge target Afterlife:wg-19: Afterlife is neither a ref kind", brain.Run("link", "generate-then-edit", "for", "Afterlife:wg-19").Err, StringComparison.Ordinal);
     }
 
     /// <summary>Another project, studio, with the cwd in it; afterlife's wg-19 holds an edge into personal.</summary>

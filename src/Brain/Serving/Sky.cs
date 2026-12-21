@@ -172,7 +172,7 @@ internal sealed class Sky
     /// <summary>The node an edge of <paramref name="from"/> to <paramref name="target"/> points at, as the graph resolves it: a project's bare slug stays in that project.</summary>
     private static PlacedNode? Target(Graph graph, PlacedNode from, string target)
     {
-        if (Ref.Parse(target).Node is not { } reference || reference.Problem() is not null)
+        if (graph.Parse(target).Node is not { } reference || reference.Problem() is not null)
         {
             return null;
         }

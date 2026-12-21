@@ -38,7 +38,7 @@ internal static class EdgeLinker
     /// </summary>
     public static Edge Checked(Graph graph, PlacedNode source, string rel, string to)
     {
-        if (Ref.Parse(to).Node is { } node && node.Problem() is null && ProjectTargets.Problem(graph, source, node) is { } refusal)
+        if (graph.Parse(to).Node is { } node && ProjectTargets.Problem(graph, source, node) is { } refusal)
         {
             throw new BrainException(refusal);
         }
@@ -70,9 +70,10 @@ internal static class EdgeLinker
     /// The target as the source writes it. A missing node and a refused typed ref are refused, unless
     /// <paramref name="dangling"/> allows them, so unlink can remove them.
     /// </summary>
+    // navarone: 0000124
     private static string Target(Graph graph, PlacedNode source, string to, bool dangling)
     {
-        var reference = Ref.Parse(to);
+        var reference = graph.Parse(to);
         if (reference.Node is not { } node)
         {
             return dangling ? reference.Text : Accepted(reference);

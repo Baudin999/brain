@@ -27,6 +27,8 @@ internal static class Cli
             [EditCommand.Name] = EditCommand.Run,
             [LinkCommand.Name] = LinkCommand.Run,
             [UnlinkCommand.Name] = UnlinkCommand.Run,
+            [ConnectorCommand.Name] = ConnectorCommand.Run,
+            [ConnectorsCommand.Name] = ConnectorsCommand.Run,
             [ForgetCommand.Name] = ForgetCommand.Run,
             [MergeCommand.Name] = MergeCommand.Run,
             [LandCommand.Name] = LandCommand.Run,

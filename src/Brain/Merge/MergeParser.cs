@@ -16,6 +16,7 @@ internal static partial class MergeParser
     private const int NamerColumn = 3;
     private const int WhyColumn = 4;
 
+    // navarone: 0000095
     public static (IReadOnlyList<MergeOp> Ops, IReadOnlyList<string> Errors) Parse(TextReader report)
     {
         var ops = new List<MergeOp>();
@@ -49,7 +50,9 @@ internal static partial class MergeParser
     private static NodeOp? ReadNode(int number, string body)
     {
         var columns = body.Split(Column, MostColumns, StringSplitOptions.TrimEntries);
-        if (columns.Length < NodeColumns || Ref.Parse(columns[0]).Node is not { Scope: { } scope } node)
+
+        // The first column names the node to write, never an edge target, so no connector's scheme is read.
+        if (columns.Length < NodeColumns || Ref.Parse(columns[0], Connectors.None).Node is not { Scope: { } scope } node)
         {
             return null;
         }

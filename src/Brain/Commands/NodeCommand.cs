@@ -33,7 +33,13 @@ internal static class NodeCommand
 
         foreach (var edge in new EdgeWeigher(env.Today).Ranked(node))
         {
-            env.Out.WriteLine(EdgeIndent + edge.WeightText + Gap + edge.Edge.Rel + Arrow + edge.Edge.Target);
+            var line = EdgeIndent + edge.WeightText + Gap + edge.Edge.Rel + Arrow + edge.Edge.Target;
+            if (graph.Parse(edge.Edge.Target) is ConnectorRef connector)
+            {
+                line += Gap + connector.Via;
+            }
+
+            env.Out.WriteLine(line);
         }
 
         Travels.Opened(env, graph, node);

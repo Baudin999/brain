@@ -39,7 +39,7 @@ internal static class Help
     [
         ("Read the graph", ["context", "lookup", "nearest", "node", "walk"]),
         ("Write nodes", ["add", "edit", "update", "forget", "merge", "subjects"]),
-        ("Edges", ["link", "unlink", "faded", "fold"]),
+        ("Edges", ["link", "unlink", "faded", "fold", "connector", "connectors"]),
         ("Your yes, and the window", ["land", "serve", "ui"]),
         ("Read a project", ["workspace"]),
         ("Work with agents", ["code", "ask"]),
@@ -172,6 +172,16 @@ internal static class Help
         },
         new("faded", "[N]", "List the N weakest edges, the candidates to doubt; N defaults to 10."),
         new("fold", string.Empty, "Fold the edge log of every scope to one line per edge."),
+        new("connector", "add <scheme> <server>", "Register a connector: edges to scheme:<id> are read through that MCP server.")
+        {
+            Notes =
+            [
+                "A connector is an outside source, such as Gmail, that Claude reads through an MCP server it already has. Reading needs no node; an edge names a document only when a node rests on it.",
+                "The scheme is lowercase-hyphenated and may not be a scope, a ref kind or a project in projects.tsv. The line lands in the data repo's connectors.tsv; nothing is committed.",
+            ],
+            Examples = ["brain connector add gmail \"claude.ai Gmail\""],
+        },
+        new("connectors", string.Empty, "List the connectors and the MCP server that reads each one's refs."),
         new("land", "<id>", "Put a pending write before you in brain's window; print your answer.")
         {
             Notes = ["Run it alone, as its own command. It returns once you answered in the window."],

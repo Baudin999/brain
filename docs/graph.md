@@ -44,6 +44,7 @@ The data repo, `BRAIN_HOME`, is `${XDG_DATA_HOME:-~/.local/share}/brain` by defa
 graph/personal/      nodes about the user: who they are, what they like
 graph/global/        nodes about how we work and about the world: tools, models
 projects.tsv         every project with a docs/brain: name, path, remote, date; written by brain init
+connectors.tsv       every connector: its scheme and the MCP server that reads it; written by brain connector add
 voices/              the user's own typed messages, synced from Claude Code transcripts
 harness/             optional, your own machine's harness: hooks/, skills/, agents/, rules/, settings.json, guard
 conversations/       personal/ and global/: each scope's conversations, one folder each, outside the graph
@@ -180,10 +181,28 @@ An edge is a line `- rel -> target` under a node's `## Edges`. Its targets:
 - `<name>:slug` names a node of a project registered in `projects.tsv`. Personal and global nodes use it, never
   `project:`.
 - `session:`, `file:` and `url:` are typed refs to things that are not nodes.
+- `<scheme>:<id>` names a document of a connector registered in `connectors.tsv`, such as `gmail:<thread-id>`.
 - A `commit:` target is refused.
 
 [`brain link`](cli.md#brain-link) adds an edge between two nodes that already exist and lands at once, with no yes.
 [`brain unlink`](cli.md#brain-unlink) removes one.
+
+### Connector refs
+
+A connector is an outside source, such as Gmail, that Claude reads through an MCP server it already has, such as
+`claude.ai Gmail`. Reading a connector needs no node. An edge to one of its documents exists only when a node rests on
+it, and its target is a logical ref: the connector's scheme and the source's stable id, never an endpoint or a path. The
+id holds no whitespace.
+
+`connectors.tsv` in the data repo maps each scheme to the MCP server that serves it, one line each, as `projects.tsv`
+maps a project name to its path. [`brain connector add`](cli.md#brain-connector) writes a line and
+[`brain connectors`](cli.md#brain-connectors) lists them. A prefix that is a registered scheme reads as a connector
+ref; any other prefix reads as a typed ref or a node ref. A scheme may not be a scope, a ref kind or a project in `projects.tsv`, and
+`brain init` refuses a project name that is a scheme, so a prefix always reads one way.
+
+[`brain node`](cli.md#brain-node) and [`brain walk`](cli.md#brain-walk) show a connector edge with `via <server>`, the
+MCP server to call to follow it. [`brain check`](cli.md#brain-check) reports an edge whose scheme is no longer
+registered.
 
 ## Weights
 

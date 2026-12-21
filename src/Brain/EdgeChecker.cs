@@ -10,16 +10,26 @@ internal static class EdgeChecker
             yield return $"relation {edge.Rel} is not lowercase-hyphenated";
         }
 
-        var reference = Ref.Parse(edge.Target);
-        var problem = reference.Problem() ?? Unresolved(graph, from, reference);
+        var problem = TargetProblem(graph, from, graph.Parse(edge.Target));
         if (problem is not null)
         {
             yield return problem;
         }
     }
 
-    private static string? Unresolved(Graph graph, PlacedNode from, IRef reference) =>
-        reference.Node is { } node ? ProjectTargets.Problem(graph, from, node) ?? MissingNode(graph, from, node) : null;
+    /// <summary>
+    /// A node ref's prefix is judged first, so an edge whose connector is no longer registered says so instead of
+    /// reading its id as a bad slug.
+    /// </summary>
+    private static string? TargetProblem(Graph graph, PlacedNode from, IRef reference)
+    {
+        if (reference.Node is not { } node)
+        {
+            return reference.Problem();
+        }
+
+        return ProjectTargets.Problem(graph, from, node) ?? node.Problem() ?? MissingNode(graph, from, node);
+    }
 
     /// <summary>A target in a scope not in effect here, or in a project not cloned here, cannot be judged here, so it passes.</summary>
     private static string? MissingNode(Graph graph, PlacedNode from, NodeRef node)
@@ -34,7 +44,7 @@ internal static class EdgeChecker
     /// </summary>
     public static IEnumerable<string> Dangling(Graph graph, PlacedNode from) =>
         from.Node.Edges
-            .Where(edge => Ref.Parse(edge.Target).Node is { } node
+            .Where(edge => graph.Parse(edge.Target).Node is { } node
                 && (node.Project is null || graph.Projects.Get(node.Project).Cloned)
                 && graph.TargetFromProject(from, node) is null)
             .Select(edge => $"{from.Ref}: edge target {edge.Target} does not exist");
