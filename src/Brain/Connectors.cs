@@ -5,8 +5,9 @@ internal sealed record Connector(string Scheme, string Server);
 
 /// <summary>
 /// The connectors from <c>connectors.tsv</c> in the data repo, a tsv of scheme and server, one line each, as
-/// projects.tsv maps a project name to its path. A connector is an outside source Claude reads through an MCP server
-/// it already has; an edge names one of its documents as <c>scheme:id</c>, never by an endpoint or a path.
+/// projects.tsv maps a project name to its path. A connector is an outside source, one account of it per scheme, read
+/// through our own MCP server, which the agent's MCP client registers under the name the line gives; an edge names one
+/// of its documents as <c>scheme:id</c>, never by an endpoint or a path.
 /// </summary>
 internal sealed class Connectors
 {

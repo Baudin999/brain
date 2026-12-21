@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace Brain;
 
 /// <summary>
-/// A ref to a document of a connector: its registered scheme and the source's stable id, as <c>gmail:&lt;thread-id&gt;</c>.
+/// A ref to a document of a connector: its registered scheme and the source's stable id, as <c>gmail-work:&lt;thread-id&gt;</c>.
 /// It holds no endpoint and no path; the connector's MCP server reads the document.
 /// </summary>
 internal sealed partial record ConnectorRef(string Text, Connector Connector, string Id) : IRef

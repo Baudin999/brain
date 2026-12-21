@@ -176,10 +176,11 @@ internal static class Help
         {
             Notes =
             [
-                "A connector is an outside source, such as Gmail, that Claude reads through an MCP server it already has. Reading needs no node; an edge names a document only when a node rests on it.",
+                "A connector is one account of an outside source, such as Gmail, read through our own MCP server, which the agent's MCP client registers under the name given here. Reading needs no node; an edge names a document only when a node rests on it.",
+                "Each account gets its own scheme, such as gmail-work and gmail-private, each served by its own instance of the server.",
                 "The scheme is lowercase-hyphenated and may not be a scope, a ref kind or a project in projects.tsv. The line lands in the data repo's connectors.tsv; nothing is committed.",
             ],
-            Examples = ["brain connector add gmail \"claude.ai Gmail\""],
+            Examples = ["brain connector add gmail-work brain-gmail-work"],
         },
         new("connectors", string.Empty, "List the connectors and the MCP server that reads each one's refs."),
         new("land", "<id>", "Put a pending write before you in brain's window; print your answer.")

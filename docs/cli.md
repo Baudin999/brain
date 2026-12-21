@@ -382,7 +382,7 @@ Working state should not pile up in the cache.
 - Neither the body nor the why may hold a line that opens a section of the node file, such as `## Why`.
 - An edge target is a bare slug in the node's own scope, `personal:slug`, `global:slug` or `project:slug` across scopes,
   `<name>:slug` for a project in `projects.tsv`, a typed ref: `session:<id>`, `file:<path>` or `url:<http(s) url>`, or
-  a connector ref `<scheme>:<id>` for a scheme in `connectors.tsv`, such as `gmail:<thread-id>`.
+  a connector ref `<scheme>:<id>` for a scheme in `connectors.tsv`, such as `gmail-work:<thread-id>`.
   A personal or global node names a project by its name, never `project:`. A `commit:` target is refused: git holds
   what happened.
 
@@ -713,9 +713,10 @@ $ brain fold
 
 ### brain connector
 
-Registers a connector in the data repo's `connectors.tsv`: an outside source, such as Gmail, that Claude reads through
-an MCP server it already has. Reading a connector needs no node. Register one when a node rests on one of its
-documents, so an edge can name it as `<scheme>:<id>`.
+Registers a connector in the data repo's `connectors.tsv`: one account of an outside source, such as Gmail, read through
+our own MCP server, which the agent's MCP client registers under the name the line gives. Any MCP client can read it.
+Reading a connector needs no node. Register one when a node rests on one of its documents, so an edge can name it as
+`<scheme>:<id>`. Each account gets its own scheme, served by its own instance of the server.
 
 ```
 brain connector add <scheme> <server>
@@ -723,8 +724,8 @@ brain connector add <scheme> <server>
 
 | Argument | Default | What it does |
 |---|---|---|
-| `<scheme>` | none | The prefix its refs carry, such as `gmail`, lowercase-hyphenated. |
-| `<server>` | none | The name of the MCP server that reads the connector's documents, such as `claude.ai Gmail`. |
+| `<scheme>` | none | The prefix its refs carry, one per account, such as `gmail-work`, lowercase-hyphenated. |
+| `<server>` | none | The name the MCP client registers the account's server under, such as `brain-gmail-work`. |
 
 It prints `registered <scheme> <server>`, or `already registered <scheme> <server>` when the line is there already, and
 then changes nothing. It refuses a scheme that is not lowercase-hyphenated, a scope or a ref kind (`personal`,
@@ -732,10 +733,10 @@ then changes nothing. It refuses a scheme that is not lowercase-hyphenated, a sc
 another server. It commits nothing. Exit 0; 1 on a refusal.
 
 ```
-$ brain connector add gmail "claude.ai Gmail"
-registered gmail claude.ai Gmail
-$ brain link project:offer rests-on gmail:18c3fa2b9e0d1a2f
-linked project:offer rests-on gmail:18c3fa2b9e0d1a2f
+$ brain connector add gmail-work brain-gmail-work
+registered gmail-work brain-gmail-work
+$ brain link project:offer rests-on gmail-work:18c3fa2b9e0d1a2f
+linked project:offer rests-on gmail-work:18c3fa2b9e0d1a2f
 ```
 
 ### brain connectors
@@ -750,7 +751,8 @@ It takes no arguments. With no connector it prints `no connectors in connectors.
 
 ```
 $ brain connectors
-gmail  claude.ai Gmail
+gmail-work  brain-gmail-work
+gmail-private  brain-gmail-private
 ```
 
 ## Your yes, and the window

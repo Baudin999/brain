@@ -181,7 +181,7 @@ An edge is a line `- rel -> target` under a node's `## Edges`. Its targets:
 - `<name>:slug` names a node of a project registered in `projects.tsv`. Personal and global nodes use it, never
   `project:`.
 - `session:`, `file:` and `url:` are typed refs to things that are not nodes.
-- `<scheme>:<id>` names a document of a connector registered in `connectors.tsv`, such as `gmail:<thread-id>`.
+- `<scheme>:<id>` names a document of a connector registered in `connectors.tsv`, such as `gmail-work:<thread-id>`.
 - A `commit:` target is refused.
 
 [`brain link`](cli.md#brain-link) adds an edge between two nodes that already exist and lands at once, with no yes.
@@ -189,10 +189,14 @@ An edge is a line `- rel -> target` under a node's `## Edges`. Its targets:
 
 ### Connector refs
 
-A connector is an outside source, such as Gmail, that Claude reads through an MCP server it already has, such as
-`claude.ai Gmail`. Reading a connector needs no node. An edge to one of its documents exists only when a node rests on
-it, and its target is a logical ref: the connector's scheme and the source's stable id, never an endpoint or a path. The
-id holds no whitespace.
+A connector is one account of an outside source, such as Gmail, read through our own MCP server, not a vendor's hosted
+one, so any MCP client can read it. The agent's MCP client registers the server under the name the connector's line
+gives. Reading a connector needs no node. An edge to one of its documents exists only when a node rests on it, and its
+target is a logical ref: the connector's scheme and the source's stable id, never an endpoint or a path. The id holds no
+whitespace.
+
+Each account gets its own scheme, such as `gmail-work` and `gmail-private`, each served by its own instance of the
+server. Moving to another account adds a scheme, and the old edges keep reading through theirs.
 
 `connectors.tsv` in the data repo maps each scheme to the MCP server that serves it, one line each, as `projects.tsv`
 maps a project name to its path. [`brain connector add`](cli.md#brain-connector) writes a line and

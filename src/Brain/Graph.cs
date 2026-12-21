@@ -28,7 +28,7 @@ internal sealed class Graph
     /// <summary>The registered projects that refs like <c>afterlife:wg-19</c> name, outside the scopes in effect.</summary>
     public NamedProjects Projects { get; }
 
-    /// <summary>The connectors whose schemes refs like <c>gmail:&lt;thread-id&gt;</c> name.</summary>
+    /// <summary>The connectors whose schemes refs like <c>gmail-work:&lt;thread-id&gt;</c> name.</summary>
     public Connectors Connectors { get; }
 
     public IReadOnlyCollection<PlacedNode> Nodes => nodes.Values;

@@ -2,8 +2,8 @@ namespace Brain.Tests;
 
 public sealed class ConnectorTests : IDisposable
 {
-    private const string Gmail = "claude.ai Gmail";
-    private const string Thread = "gmail:18c3fA2b9e0d1a2f";
+    private const string Server = "brain-gmail-work";
+    private const string Thread = "gmail-work:18c3fA2b9e0d1a2f";
 
     private readonly TempBrain brain = new();
 
@@ -16,11 +16,11 @@ public sealed class ConnectorTests : IDisposable
     {
         Assert.Equal("no connectors in connectors.tsv\n", brain.Ok("connectors"));
 
-        Assert.Equal($"registered gmail {Gmail}\n", brain.Ok("connector", "add", "gmail", Gmail));
-        Assert.Equal($"already registered gmail {Gmail}\n", brain.Ok("connector", "add", "gmail", Gmail));
+        Assert.Equal($"registered gmail-work {Server}\n", brain.Ok("connector", "add", "gmail-work", Server));
+        Assert.Equal($"already registered gmail-work {Server}\n", brain.Ok("connector", "add", "gmail-work", Server));
 
-        Assert.Equal($"scheme\tserver\ngmail\t{Gmail}\n", File.ReadAllText(Registry));
-        Assert.Equal($"gmail  {Gmail}\n", brain.Ok("connectors"));
+        Assert.Equal($"scheme\tserver\ngmail-work\t{Server}\n", File.ReadAllText(Registry));
+        Assert.Equal($"gmail-work  {Server}\n", brain.Ok("connectors"));
     }
 
     [Theory]
@@ -30,7 +30,7 @@ public sealed class ConnectorTests : IDisposable
     [InlineData("Gmail", "is not lowercase-hyphenated")]
     public void AddRefusesASchemeThatWouldReadAsSomethingElse(string scheme, string refusal)
     {
-        var (code, _, errors) = brain.Run("connector", "add", scheme, Gmail);
+        var (code, _, errors) = brain.Run("connector", "add", scheme, Server);
 
         Assert.Equal(1, code);
         Assert.Contains(refusal, errors, StringComparison.Ordinal);
@@ -42,42 +42,42 @@ public sealed class ConnectorTests : IDisposable
     {
         brain.MakeRepo("lens");
         brain.Init();
-        brain.Ok("connector", "add", "gmail", Gmail);
+        brain.Ok("connector", "add", "gmail-work", Server);
 
         Assert.Contains("is a project in projects.tsv", brain.Run("connector", "add", "lens", "lens mail").Err, StringComparison.Ordinal);
-        Assert.Contains($"the scheme gmail is registered for {Gmail}", brain.Run("connector", "add", "gmail", "other").Err, StringComparison.Ordinal);
-        Assert.Equal(1, brain.Run("connector", "remove", "gmail", Gmail).Code);
+        Assert.Contains($"the scheme gmail-work is registered for {Server}", brain.Run("connector", "add", "gmail-work", "other").Err, StringComparison.Ordinal);
+        Assert.Equal(1, brain.Run("connector", "remove", "gmail-work", Server).Code);
     }
 
     [Fact]
     public void InitRefusesAProjectNameThatIsAScheme()
     {
-        brain.Ok("connector", "add", "gmail", Gmail);
-        brain.MakeRepo("gmail");
+        brain.Ok("connector", "add", "gmail-work", Server);
+        brain.MakeRepo("gmail-work");
 
         var (code, _, errors) = brain.Run("init");
 
         Assert.Equal(1, code);
-        Assert.Contains($"name gmail is a connector's scheme in connectors.tsv, served by {Gmail}", errors, StringComparison.Ordinal);
+        Assert.Contains($"name gmail-work is a connector's scheme in connectors.tsv, served by {Server}", errors, StringComparison.Ordinal);
     }
 
     [Fact]
     public void AnEdgeRestsOnAConnectorDocumentAndNodeAndWalkNameItsServer()
     {
-        brain.Ok("connector", "add", "gmail", Gmail);
+        brain.Ok("connector", "add", "gmail-work", Server);
         brain.Ok("add", "--subjects", "test", "global", "offer", "The offer came by mail", "--kind", "idea");
 
         Assert.Equal($"linked global:offer rests-on {Thread}\n", brain.Ok("link", "offer", "rests-on", Thread));
 
-        Assert.Contains($"  1.00  rests-on -> {Thread}  via {Gmail}\n", brain.Ok("node", "offer"), StringComparison.Ordinal);
-        Assert.Contains($"  1.00  global:offer rests-on -> {Thread}  via {Gmail}\n", brain.Ok("walk", "offer"), StringComparison.Ordinal);
+        Assert.Contains($"  1.00  rests-on -> {Thread}  via {Server}\n", brain.Ok("node", "offer"), StringComparison.Ordinal);
+        Assert.Contains($"  1.00  global:offer rests-on -> {Thread}  via {Server}\n", brain.Ok("walk", "offer"), StringComparison.Ordinal);
         Assert.Equal("check: 1 nodes, 1 edges, 0 errors in global, personal\n", brain.Ok("check"));
     }
 
     [Fact]
     public void AddAndEditCarryAConnectorEdge()
     {
-        brain.Ok("connector", "add", "gmail", Gmail);
+        brain.Ok("connector", "add", "gmail-work", Server);
         var markdown = $"---\nsubjects: [test]\n---\n# The offer came by mail\n\n## Edges\n- rests-on -> {Thread}\n";
 
         Assert.Equal(0, brain.RunWithInput(markdown, "add", "global", "offer", "--kind", "idea").Code);
@@ -92,17 +92,17 @@ public sealed class ConnectorTests : IDisposable
         brain.Ok("add", "--subjects", "test", "global", "offer", "The offer came by mail", "--kind", "idea");
 
         var unregistered = brain.Run("link", "offer", "rests-on", Thread).Err;
-        brain.Ok("connector", "add", "gmail", Gmail);
-        var empty = brain.Run("link", "offer", "rests-on", "gmail:").Err;
+        brain.Ok("connector", "add", "gmail-work", Server);
+        var empty = brain.Run("link", "offer", "rests-on", "gmail-work:").Err;
 
-        Assert.Contains($"edge target {Thread}: gmail is neither a ref kind, a connector in connectors.tsv nor a registered project", unregistered, StringComparison.Ordinal);
-        Assert.Contains("malformed gmail ref gmail:", empty, StringComparison.Ordinal);
+        Assert.Contains($"edge target {Thread}: gmail-work is neither a ref kind, a connector in connectors.tsv nor a registered project", unregistered, StringComparison.Ordinal);
+        Assert.Contains("malformed gmail-work ref gmail-work:", empty, StringComparison.Ordinal);
     }
 
     [Fact]
     public void CheckReportsAnEdgeWhoseSchemeIsNoLongerRegistered()
     {
-        brain.Ok("connector", "add", "gmail", Gmail);
+        brain.Ok("connector", "add", "gmail-work", Server);
         brain.Ok("add", "--subjects", "test", "global", "offer", "The offer came by mail", "--kind", "idea");
         brain.Ok("link", "offer", "rests-on", Thread);
         File.WriteAllText(Registry, "scheme\tserver\n");
@@ -110,6 +110,6 @@ public sealed class ConnectorTests : IDisposable
         var (code, _, errors) = brain.Run("check");
 
         Assert.Equal(1, code);
-        Assert.Contains($"global:offer: edge target {Thread}: gmail is neither a ref kind, a connector in connectors.tsv nor a registered project", errors, StringComparison.Ordinal);
+        Assert.Contains($"global:offer: edge target {Thread}: gmail-work is neither a ref kind, a connector in connectors.tsv nor a registered project", errors, StringComparison.Ordinal);
     }
 }
