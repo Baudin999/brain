@@ -90,16 +90,21 @@ empty text.
 ## Statistics
 
 A Statistics toggle at the far end of the views strip shows and hides a statistics panel over the session's
-conversation, and the server keeps its state in the data repo's `cache` with the other toggles. It tells what using brain costs. Its subject is the
-session as brain counts it: the open agent and every agent it sent, builders, validators and readiness checks.
+conversation, and the server keeps its state in the data repo's `cache` with the other toggles. It tells what using
+brain costs. Its subject is the session as brain counts it: the open agent and every agent it sent, builders,
+validators and readiness checks.
 
 The numbers come from the transcripts the window already reads, the session's `<session-id>.jsonl` and each sent
 agent's `subagents/agent-<id>.jsonl`, which the panel reads again as they grow. Claude Code writes a message's usage on
 each line of the message, so the last line of a message id counts once. Per agent and summed the panel shows input
 tokens, output tokens, cache writes (`cache_creation_input_tokens`), cache reads (`cache_read_input_tokens`), the
 cache hit rate, which is cache reads over all input read, the compactions (`compact_boundary` entries), the turns with
-how long they ran, and the models. A turn is a `turn_duration` entry of the session's transcript; an agent's transcript
-has none, so an agent is one turn from its first line to its last.
+how long they ran, and the models.
+
+A turn means the same for the open agent and for a sent agent. Each prompt the agent was given starts one: the user's
+words, the brief a sent agent starts with, or a message another agent sends it, as a validator's findings reach its
+builder. A tool's result is no prompt. A turn runs to the last line written before the next prompt, or to the last line
+of the transcript, so the time a builder waits for its validator is not counted.
 
 A switch in the panel sums the session, Together, or breaks it up, Apart. Together draws the totals and one bar of how
 the tokens split into what the cache served, what it stored, what was new input and what the agents wrote. Apart draws

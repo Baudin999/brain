@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Brain.Code;
 
 namespace Brain.Tests;
@@ -19,16 +20,19 @@ public sealed class CodeStatsTests : IDisposable
         return $$$"""{"type":"assistant","timestamp":"{{{at}}}","uuid":"u{{{id}}}","message":{"id":"{{{id}}}","model":"{{{model}}}","usage":{{{usage}}},"content":[]}}""";
     }
 
+    private static string Prompt(string at) =>
+        $$$"""{"type":"user","timestamp":"{{{at}}}","message":{"role":"user","content":"go on"}}""";
+
     [Fact]
     public void AMessageHeldByTwoLinesCountsOnceAndTheCacheHitRateIsReadsOverAllInput()
     {
         var path = Path.Combine(brain.Root, "s.jsonl");
         var lines = new[]
         {
-            Message("m1", "claude-opus-5-5", 10, 100, 200, 790, "2026-12-21T10:00:00Z"),
+            Prompt("2026-12-21T10:00:00Z"),
             Message("m1", "claude-opus-5-5", 10, 100, 200, 790, "2026-12-21T10:00:01Z"),
-            """{"type":"system","subtype":"turn_duration","durationMs":4000,"timestamp":"2026-12-21T10:00:04Z"}""",
-            """{"type":"system","subtype":"compact_boundary","timestamp":"2026-12-21T10:01:00Z"}""",
+            Message("m1", "claude-opus-5-5", 10, 100, 200, 790, "2026-12-21T10:00:04Z"),
+            """{"type":"system","subtype":"compact_boundary"}""",
         };
         File.WriteAllLines(path, lines);
 
@@ -40,14 +44,15 @@ public sealed class CodeStatsTests : IDisposable
     }
 
     [Fact]
-    public void ATranscriptWithNoTurnDurationIsOneTurnFromItsFirstLineToItsLast()
+    public void EachPromptStartsATurnThatRunsToTheLastLineBeforeTheNextSoWaitingIsNotCounted()
     {
         var path = Path.Combine(brain.Root, "a.jsonl");
-        File.WriteAllLines(path, [Message("a1", "claude-sonnet-5-5", 1, 2, 0, 0, "2026-12-21T10:00:00Z"), Message("a2", "claude-sonnet-5-5", 1, 3, 0, 0, "2026-12-21T10:00:30Z")]);
+        var result = """{"type":"user","timestamp":"2026-12-21T10:00:20Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t","content":"ok"}]}}""";
+        File.WriteAllLines(path, [Prompt("2026-12-21T10:00:00Z"), Message("a1", "claude-sonnet-5-5", 1, 2, 0, 0, "2026-12-21T10:00:10Z"), result, Prompt("2026-12-21T13:00:00Z"), Message("a2", "claude-sonnet-5-5", 1, 3, 0, 0, "2026-12-21T13:00:30Z")]);
 
         var usage = new UsageTally(path).Read().Usage;
 
-        Assert.Equal((1, 30000L, 5L), (usage.Turns, usage.TurnMs, usage.Output));
+        Assert.Equal((2, 50000L, 5L), (usage.Turns, usage.TurnMs, usage.Output));
     }
 
     [Fact]
@@ -81,5 +86,30 @@ public sealed class CodeStatsTests : IDisposable
         Assert.Equal((3L, 30L), (stats.Total.Input, stats.Total.Output));
         Assert.Equal("toolu_1", stats.Agents[1].Tool);
         Assert.Null(stats.Quota);
+    }
+
+    /// <summary>A rate_limit_event as claude's stream-json output wrote it, captured from a real run.</summary>
+    private const string RateLimitEvent = """{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","resetsAt":1797875400,"rateLimitType":"five_hour","overageStatus":"rejected","overageDisabledReason":"org_level_disabled","isUsingOverage":false,"unifiedWindows":{"five_hour":{"utilization":0.41,"resetsAt":1797875400,"status":"allowed"},"seven_day":{"utilization":0.12,"resetsAt":1798128000,"status":"allowed"}},"usageScopes":{"others":{"264d05e766ec":{"utilization":0,"resets_at":1798128000,"at_limit":false}}}},"uuid":"ab683c9f","session_id":"e0fe1506"}""";
+
+    [Fact]
+    public void TheUsageLimitIsTheShareUsedAsClaudeReportedItBetweenZeroAndOne()
+    {
+        using var document = JsonDocument.Parse(RateLimitEvent);
+
+        var quota = UsageLimit.Of(document.RootElement);
+
+        Assert.NotNull(quota);
+        Assert.Equal([("five_hour", 0.41, 1797875400L), ("seven_day", 0.12, 1798128000L)], quota.Windows.Select(window => (window.Name, window.Used, window.ResetsAt)));
+    }
+
+    [Theory]
+    [InlineData("""{"type":"rate_limit_event","rate_limit_info":{"status":"allowed"}}""")]
+    [InlineData("""{"type":"rate_limit_event","rate_limit_info":{"unifiedWindows":{}}}""")]
+    [InlineData("""{"type":"rate_limit_event","rate_limit_info":{"unifiedWindows":{"five_hour":{"status":"allowed"}}}}""")]
+    public void AnEventThatNamesNoWindowSaysNothing(string text)
+    {
+        using var document = JsonDocument.Parse(text);
+
+        Assert.Null(UsageLimit.Of(document.RootElement));
     }
 }

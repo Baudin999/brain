@@ -58,8 +58,8 @@ internal sealed record CodeAgentUsage(
 /// <summary>One window of the user's Claude usage limit, as claude reported it: its name, the share used, 0 to 1, and when it resets, in unix seconds.</summary>
 internal sealed record CodeQuotaWindow(string Name, double Used, long ResetsAt);
 
-/// <summary>The usage limit as claude last reported it, and when, in unix seconds.</summary>
-internal sealed record CodeQuota(IReadOnlyList<CodeQuotaWindow> Windows, long At);
+/// <summary>The usage limit as claude last reported it.</summary>
+internal sealed record CodeQuota(IReadOnlyList<CodeQuotaWindow> Windows);
 
 /// <summary>
 /// A session's statistics: its usage in all, each agent's share, the open agent first and each agent it sent after it in

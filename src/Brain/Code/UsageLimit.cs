@@ -9,7 +9,7 @@ namespace Brain.Code;
 /// </summary>
 internal static class UsageLimit
 {
-    /// <summary>The windows the <c>rate_limit_event</c> <paramref name="root"/> holds, as of now, or null when it names none.</summary>
+    /// <summary>The windows the <c>rate_limit_event</c> <paramref name="root"/> holds, or null when it names none.</summary>
     public static CodeQuota? Of(JsonElement root)
     {
         if (!root.TryGetProperty("rate_limit_info", out var info) || !info.TryGetProperty("unifiedWindows", out var windows) || windows.ValueKind != JsonValueKind.Object)
@@ -31,7 +31,7 @@ internal static class UsageLimit
             return null;
         }
 
-        return new CodeQuota(found, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        return new CodeQuota(found);
     }
 
     private static CodeQuotaWindow? Window(JsonProperty window)

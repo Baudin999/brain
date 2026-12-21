@@ -15,9 +15,6 @@ internal sealed class SentAgents
     private readonly Lock gate = new();
     private readonly Dictionary<string, Transcript> transcripts = new(StringComparer.Ordinal);
 
-    /// <summary>The kind an agent of <paramref name="type"/> is: builder, validator, readiness check or other.</summary>
-    public static string KindOfType(string type) => Agent.KindOf(type);
-
     /// <summary>The transcript of the agent the session's call <paramref name="toolUseId"/> sent, or null when there is none yet.</summary>
     public Transcript? Of(Transcript session, string toolUseId)
     {
@@ -85,7 +82,7 @@ internal sealed class SentAgents
         var failed = CodeEvent.FailedCalls(calls);
         var called = CalledAt(calls);
         var metas = WithUnwritten(calls, session.Sent());
-        var builders = metas.Where(meta => meta.Type == Agent.BuilderType && meta.Agent.Length > 0).Select(meta => meta.Agent).ToList();
+        var builders = metas.Where(meta => meta.Type == CodeSent.BuilderType && meta.Agent.Length > 0).Select(meta => meta.Agent).ToList();
         var agents = new List<Agent>();
         foreach (var meta in metas)
         {
@@ -412,9 +409,6 @@ internal sealed class SentAgents
     /// </summary>
     private sealed class Agent
     {
-        public const string BuilderType = "builder";
-        private const string ValidatorType = "validator";
-        private const string ReadyType = "brain-ready";
         private const string Handback = "SubagentHandback";
         private const string Ready = "READY";
         private const string NotReady = "NOT READY";
@@ -456,7 +450,7 @@ internal sealed class SentAgents
         public bool HasEnded { get; }
 
         /// <summary>The kind of view the agent opens in, from its type.</summary>
-        public string Kind => KindOf(Meta.Type);
+        public string Kind => CodeSent.KindOf(Meta.Type);
 
         /// <summary>The agent as a part of a piece of work.</summary>
         public Worker Worker => new(Meta.Agent, Events, HasEnded);
@@ -555,14 +549,6 @@ internal sealed class SentAgents
 
             return one.Input?.GetValueOrDefault("command") is { } command && command.Contains(Navarone, StringComparison.Ordinal);
         }
-
-        internal static string KindOf(string type) => type switch
-        {
-            BuilderType => CodeSent.Builder,
-            ValidatorType => CodeSent.Validator,
-            ReadyType => CodeSent.Ready,
-            _ => CodeSent.Other,
-        };
 
         /// <summary>
         /// The builder whose work the agent is part of: a builder's own, the one a validator's or a readiness check's brief

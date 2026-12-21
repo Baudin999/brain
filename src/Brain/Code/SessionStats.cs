@@ -20,7 +20,7 @@ internal sealed class SessionStats
         var sent = new List<(CodeAgentUsage Agent, DateTimeOffset? Started)>();
         foreach (var meta in session.Sent())
         {
-            sent.Add(Share(meta.Transcript, meta.Type, SentAgents.KindOfType(meta.Type), meta.Description, meta.ToolUseId));
+            sent.Add(Share(meta.Transcript, meta.Type, CodeSent.KindOf(meta.Type), meta.Description, meta.ToolUseId));
         }
 
         agents.AddRange(sent.OrderBy(one => one.Started ?? DateTimeOffset.MaxValue).Select(one => one.Agent));

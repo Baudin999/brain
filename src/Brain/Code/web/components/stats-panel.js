@@ -3,7 +3,7 @@
 // the cache served; under it the session's totals, then either how the tokens split into what the cache served, what it
 // stored, what was new and what the agents wrote (together), or each agent's share of them (apart). The quota, when
 // claude reported one, is the share of the usage limit left. No money is shown. Drawn from what the server says.
-import { html, nothing } from '/lit-html.js';
+import { html, nothing, svg } from '/lit-html.js';
 
 // The parts of the tokens an agent read and wrote, in the order the composition bar lays them down.
 const PARTS = [
@@ -20,10 +20,17 @@ const TOGETHER_APART = [
 
 const WINDOW_NAMES = { five_hour: '5 hours', seven_day: '7 days', seven_day_opus: '7 days, Opus', seven_day_sonnet: '7 days, Sonnet' };
 
+// A count in words that fit a tile: 1.2M, 40k, 812. Under ten of a unit it keeps a decimal.
 export function tokens(count) {
-  if (count >= 1e6) return `${(count / 1e6).toFixed(count >= 1e7 ? 0 : 1)}M`;
-  if (count >= 1e3) return `${(count / 1e3).toFixed(count >= 1e4 ? 0 : 1)}k`;
+  if (count >= 1e6) return `${(count / 1e6).toFixed(digitsFor(count, 1e7))}M`;
+  if (count >= 1e3) return `${(count / 1e3).toFixed(digitsFor(count, 1e4))}k`;
   return String(count);
+}
+
+// How many decimals a count shows: none from the count that is ten of its unit on.
+function digitsFor(count, tenUnits) {
+  if (count >= tenUnits) return 0;
+  return 1;
 }
 
 export function percent(share) {
@@ -64,7 +71,7 @@ function hitTile(usage) {
 }
 
 function totalsView(usage) {
-  const compacted = usage.compactions === 1 ? 'compaction' : 'compactions';
+  const compacted = usage.compactions === 1 ? 'Compaction' : 'Compactions';
   return html`
     <div class="stats-tiles">
       ${hitTile(usage)}
@@ -85,7 +92,7 @@ function compositionView(usage) {
   let at = 0;
   const segments = [];
   for (const part of PARTS) {
-    segments.push(html`<rect class="stats-part" data-part=${part.id} x=${at} y="0" width=${usage[part.id]} height="1"><title>${part.label}: ${tokens(usage[part.id])}</title></rect>`);
+    segments.push(svg`<rect class="stats-part" data-part=${part.id} x=${at} y="0" width=${usage[part.id]} height="1"><title>${part.label}: ${tokens(usage[part.id])}</title></rect>`);
     at += usage[part.id];
   }
   const legend = PARTS.map((part) => html`<li data-part=${part.id}><i class="stats-swatch"></i>${part.label} <b>${tokens(usage[part.id])}</b></li>`);
@@ -97,19 +104,41 @@ function compositionView(usage) {
   `;
 }
 
+// What a row says an agent is: the open agent says so, an agent it sent says what it was sent to do.
+function saysOf(agent) {
+  if (agent.kind === 'open') return 'the open agent';
+  if (agent.detail) return agent.detail;
+  return agent.name;
+}
+
+// What a row says of the cache: its hit rate, or that it has not read any yet.
+function cachedSaid(usage) {
+  if (usage.hitRate === undefined) return 'no cache yet';
+  return `${percent(usage.hitRate)} cached`;
+}
+
+// A part of a whole as a share between 0 and 1, none of an empty whole.
+function shareOf(part, whole) {
+  if (whole === 0) return 0;
+  return part / whole;
+}
+
 function agentRowView(agent, most, all) {
   const usage = agent.usage;
   const share = moved(usage);
-  const detail = agent.detail || agent.name;
+  const says = saysOf(agent);
+  const ofSession = percent(shareOf(share, all));
+  const barWidth = shareOf(share, most) * 100;
+  const cached = cachedSaid(usage);
   return html`
     <li class="stats-agent" data-kind=${agent.kind}>
-      <span class="stats-agent-name"><i class="stats-dot"></i>${agent.name}<span class="stats-agent-detail">${agent.kind === 'open' ? 'the open agent' : detail}</span></span>
-      <svg class="stats-share" viewBox="0 0 100 1" preserveAspectRatio="none" role="img" aria-label=${`${percent(all === 0 ? 0 : share / all)} of the session's tokens`}>
-        <rect class="stats-share-fill" x="0" y="0" width=${most === 0 ? 0 : (share / most) * 100} height="1"></rect>
+      <span class="stats-agent-name"><i class="stats-dot"></i>${agent.name}<span class="stats-agent-detail">${says}</span></span>
+      <svg class="stats-share" viewBox="0 0 100 1" preserveAspectRatio="none" role="img" aria-label=${`${ofSession} of the session's tokens`}>
+        <rect class="stats-share-fill" x="0" y="0" width=${barWidth} height="1"></rect>
       </svg>
       <span class="stats-agent-figures">
         <b>${tokens(share)}</b>
-        <span>${usage.hitRate === undefined ? 'no cache yet' : `${percent(usage.hitRate)} cached`}</span>
+        <span>${cached}</span>
         <span>${usage.turns} ${usage.turns === 1 ? 'turn' : 'turns'}, ${span(usage.turnMs)}</span>
         ${usage.compactions > 0 ? html`<span>${usage.compactions} compacted</span>` : nothing}
         <span class="stats-model">${agent.models.map(shortModel).join(', ')}</span>
@@ -128,7 +157,8 @@ function agentsView(stats) {
 function resetsIn(resetsAt, now) {
   const ms = resetsAt * 1000 - now;
   if (ms <= 0) return 'resets now';
-  return `resets in ${span(Math.ceil(ms / 60000) * 60000)}`;
+  const minutes = Math.ceil(ms / 60000);
+  return `resets in ${span(minutes * 60000)}`;
 }
 
 function windowView(window, now) {

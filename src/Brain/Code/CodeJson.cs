@@ -216,6 +216,20 @@ internal sealed record CodeSent(
     public const string Ready = "ready";
     public const string Other = "other";
 
+    /// <summary>The agent type of a builder, a validator and a readiness check, as Claude Code names it in an agent's meta.</summary>
+    public const string BuilderType = "builder";
+    public const string ValidatorType = "validator";
+    public const string ReadyType = "brain-ready";
+
+    /// <summary>The kind an agent of <paramref name="type"/> is: builder, validator, readiness check or other.</summary>
+    public static string KindOf(string type) => type switch
+    {
+        BuilderType => Builder,
+        ValidatorType => Validator,
+        ReadyType => Ready,
+        _ => Other,
+    };
+
     public const string Running = "running";
     public const string Finished = "finished";
 

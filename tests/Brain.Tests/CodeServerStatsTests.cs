@@ -28,7 +28,7 @@ public sealed partial class CodeServerTests
 
             await window.Eval("[...document.querySelectorAll('.strip button')].find((one) => one.textContent.trim() === 'Statistics').click()").ConfigureAwait(false);
             await window.Until("document.querySelector('.stats-hit .stats-big')?.textContent", "89%").ConfigureAwait(false);
-            await window.Until("document.querySelector('.stats-composition .stats-bar') !== null", "true").ConfigureAwait(false);
+            await window.Until("document.querySelector('.stats-composition .stats-part[data-part=\"cacheRead\"]').getBoundingClientRect().width > 0", "true").ConfigureAwait(false);
 
             await window.Eval("[...document.querySelectorAll('.stats .segmented button')].find((one) => one.textContent === 'Apart').click()").ConfigureAwait(false);
             await window.Until("document.querySelectorAll('.stats-agent').length", "2").ConfigureAwait(false);

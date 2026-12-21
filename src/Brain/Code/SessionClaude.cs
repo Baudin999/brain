@@ -317,7 +317,8 @@ internal sealed class SessionClaude : IDisposable
 
     /// <summary>
     /// What one event does: a partial event of the agent's own text grows the live text, and init begins a turn, a control
-    /// response answers an interrupt and a result ends it. True when it was text.
+    /// response answers an interrupt and a result ends it; a rate-limit event keeps the usage limit it reports. True when
+    /// it was text.
     /// </summary>
     private bool Heard(JsonElement root)
     {
@@ -352,7 +353,6 @@ internal sealed class SessionClaude : IDisposable
             {
                 Ended(root);
             }
-
         }
 
         return text;

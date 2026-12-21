@@ -1,5 +1,5 @@
 {
-  "granted": 239,
+  "granted": 242,
   "problems": [
     {
       "id": "0000001",
@@ -1581,12 +1581,12 @@
       "id": "0000191",
       "check": "split-complexity",
       "symbol": "brain::Brain.Code.SentAgents.Read(Transcript, Claudes)",
-      "fingerprint": "5d7e13b0830dffff8dd975025c2347277d69e14579b17e6ead38f014891a9c4e",
+      "fingerprint": "bb52aa9e06ff5382b546a8ba3fd97091d2b3f2266e259f9993b955ae7a2376e8",
       "value": 42,
       "resolution": {
-        "reason": "Read stays a short walk: calls, metas, agents, order. The .ctor reads one agent\u0027s start, end and now; KindOf maps a type to a kind; NowOf reads the last tool call or words; Verdict reads the two words a check opens with; WorkOf finds the builder a validator\u0027s or a check\u0027s brief names; CalledAt maps each Agent call to its time; WithUnwritten adds the agents whose meta Claude Code has not written yet. StateOf and SentByLive are Sender\u0027s, what the session says of an agent: running, finished, stopped or failed, and whether the window\u0027s claude sent it. Each answers one question about one agent or one call; inlined they would be one method doing eight jobs.",
-        "fingerprint": "01e278666a86c58889e9e0d710f3bc245a73f8fde932afd83f843386e7f9e9f0",
-        "value": 45
+        "reason": "Read stays a short walk: calls, metas, agents, order. The .ctor reads one agent\u0027s start, end and now; Kind names its kind through CodeSent.KindOf, which also gives the statistics the same mapping; NowOf reads the last tool call or words; Verdict reads the two words a check opens with; WorkOf finds the builder a validator\u0027s or a check\u0027s brief names; CalledAt maps each Agent call to its time; WithUnwritten adds the agents whose meta Claude Code has not written yet. StateOf and SentByLive are Sender\u0027s. Each answers one question about one agent or one call; inlined they would be one method doing eight jobs.",
+        "fingerprint": "bb52aa9e06ff5382b546a8ba3fd97091d2b3f2266e259f9993b955ae7a2376e8",
+        "value": 42
       }
     },
     {
@@ -1628,14 +1628,6 @@
         "fingerprint": "d47e7bddf4bfe6159fe2fe03a98ee78e9fc534f40c90769fa141af387787a32c",
         "value": 20
       }
-    },
-    {
-      "id": "0000196",
-      "check": "control-coupling",
-      "symbol": "brain::Brain.Code.SentAgents.Agent.KindOf(string)",
-      "fingerprint": "0f4aa9a2f8a551c79a510fcaa09233e829bf6c199d7bf3af4e51bdfd3932ffbc",
-      "value": 1,
-      "resolution": null
     },
     {
       "id": "0000201",
@@ -1849,11 +1841,11 @@
       "id": "0000233",
       "check": "split-complexity",
       "symbol": "brain::Brain.Code.SessionClaude.Listen(Action, Action, Func\u003Cbool\u003E)",
-      "fingerprint": "3a6205ceeb881daf0fdbfb751df3be8d21036322a190cd1c11295176964697d7",
+      "fingerprint": "de046a66289f281a5507c2dad0c6d10222df6706aebe8b5da73fb5577de135bb",
       "value": 31,
       "resolution": {
-        "reason": "Listen reads one claude\u0027s stream-json output until it ends. Event parses one line and says it to text or heard, Heard dispatches on the event\u0027s type, Began starts a turn on init, Answered reads claude\u0027s answer to an interrupt, Ended ends a turn on its result, ExitProblem builds the sentence of why claude ended, and Reported keeps the usage limit a rate_limit_event carries, its windows read by UsageLimit in a class of its own. Each helper is one kind of event or one message of the protocol; inlined, Listen would be one method doing six things.",
-        "fingerprint": "3a6205ceeb881daf0fdbfb751df3be8d21036322a190cd1c11295176964697d7",
+        "reason": "Listen reads one claude\u0027s stream-json output until it ends. Event parses one line and says it to text or heard, Heard dispatches on the event\u0027s type, Began starts a turn on init, Answered reads claude\u0027s answer to an interrupt, Ended ends a turn on its result, ExitProblem builds the sentence of why claude ended, and Reported keeps the usage limit a rate_limit_event carries, read by UsageLimit in a class of its own. Each helper is one kind of event or one message of the protocol; inlined, Listen would be one method doing six things.",
+        "fingerprint": "de046a66289f281a5507c2dad0c6d10222df6706aebe8b5da73fb5577de135bb",
         "value": 31
       }
     },
@@ -1909,7 +1901,31 @@
       "id": "0000239",
       "check": "split-complexity",
       "symbol": "brain::Brain.Code.UsageLine.Into(UsageLedger)",
-      "fingerprint": "220a944874df259eab81d8ac8b72a1365e02130becfd5fe41228dc14a9d833f5",
+      "fingerprint": "c9cd3b4067c8c71fc7bb0996e3082954d0ed6882f1f57c5dc648593addfb2f5b",
+      "value": 14,
+      "resolution": null
+    },
+    {
+      "id": "0000240",
+      "check": "lcom4",
+      "symbol": "brain::Brain.Code.UsageMessage",
+      "fingerprint": "5035d1141b37d3fffdbb168738d3aea9d1cf219e4efe5ebfa736b37d833d04d1",
+      "value": 2,
+      "resolution": null
+    },
+    {
+      "id": "0000241",
+      "check": "control-coupling",
+      "symbol": "brain::Brain.Code.CodeSent.KindOf(string)",
+      "fingerprint": "fb61b97e4ac7d99968c4d63b955d78818641dde2d99380d46dbd3b688c72e54e",
+      "value": 1,
+      "resolution": null
+    },
+    {
+      "id": "0000242",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Code.PromptLines.Is(UsageLine)",
+      "fingerprint": "b344337eefd7f45824c8b599e3fe1a12ef486df1cba0aa9d3183feeae0f3f17b",
       "value": 13,
       "resolution": null
     }

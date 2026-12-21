@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using static Brain.Children.ClaudeStream;
@@ -49,8 +48,7 @@ internal sealed partial class Transcript(string path)
     private readonly List<CodeEvent> events = [];
     private readonly HashSet<string> spoken = new(StringComparer.Ordinal);
     private readonly BrainCalls brainCalls = new();
-    private readonly StringBuilder partial = new();
-    private long offset;
+    private readonly LineTail tail = new(path);
     private string generation = NextGeneration();
     private string? name;
 
@@ -114,12 +112,10 @@ internal sealed partial class Transcript(string path)
     // navarone: 0000187
     private void Read()
     {
-        using var stream = new FileStream(Location, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        if (stream.Length < offset)
+        var (lines, restarted) = tail.Next();
+        if (restarted)
         {
             // The file was written anew; read it from the start, as a new reading.
-            offset = 0;
-            partial.Clear();
             events.Clear();
             name = null;
             spoken.Clear();
@@ -127,21 +123,7 @@ internal sealed partial class Transcript(string path)
             generation = NextGeneration();
         }
 
-        stream.Seek(offset, SeekOrigin.Begin);
-        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: false);
-        var text = reader.ReadToEnd();
-        offset = stream.Length;
-        partial.Append(text);
-        var whole = partial.ToString();
-        var end = whole.LastIndexOf('\n');
-        if (end < 0)
-        {
-            return;
-        }
-
-        partial.Clear();
-        partial.Append(whole[(end + 1)..]);
-        foreach (var line in whole[..end].Split('\n'))
+        foreach (var line in lines)
         {
             Titled(line);
             var (said, message) = Parse(line);

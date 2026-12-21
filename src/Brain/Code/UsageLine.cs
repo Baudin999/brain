@@ -10,7 +10,9 @@ internal sealed record UsageLine(
     string? Subtype,
     string? Timestamp,
     string? Uuid,
-    [property: JsonPropertyName("durationMs")] long? DurationMs,
+    bool? IsMeta,
+    bool? IsCompactSummary,
+    UsageOrigin? Origin,
     UsageMessage? Message)
 {
     /// <summary>The line <paramref name="text"/> says, or null for one that is no JSON or holds no such fields.</summary>
@@ -41,12 +43,18 @@ internal sealed record UsageLine(
         }
     }
 
-    /// <summary>Adds what the line says to <paramref name="ledger"/>: when it was written, a message's usage, a compaction or a turn's time.</summary>
+    /// <summary>Adds what the line says to <paramref name="ledger"/>: a prompt, when it was written, a message's usage or a compaction.</summary>
     public void Into(UsageLedger ledger)
     {
-        if (At is { } at)
+        var at = At;
+        if (at is { } began && PromptLines.Is(this))
         {
-            ledger.Stamped(at);
+            ledger.Prompted(began);
+        }
+
+        if (at is { } written)
+        {
+            ledger.Stamped(written);
         }
 
         if (Type == "assistant")
@@ -58,16 +66,14 @@ internal sealed record UsageLine(
         {
             ledger.Compacted();
         }
-
-        if (Subtype == "turn_duration" && DurationMs is { } ms)
-        {
-            ledger.Turned(ms);
-        }
     }
 }
 
-/// <summary>The message of an assistant line: its id, its model and its usage.</summary>
-internal sealed record UsageMessage(string? Id, string? Model, UsageTokens? Usage)
+/// <summary>Where a line came from, as Claude Code names it: <c>peer</c> for a message another agent sent.</summary>
+internal sealed record UsageOrigin(string? Kind);
+
+/// <summary>The message of a line: its id, its model, its usage and its content.</summary>
+internal sealed record UsageMessage(string? Id, string? Model, UsageTokens? Usage, JsonElement Content)
 {
     /// <summary>Adds the message's usage to <paramref name="ledger"/> under its id, or <paramref name="line"/>, the id of the line, when it names none.</summary>
     public void Into(UsageLedger ledger, string? line)

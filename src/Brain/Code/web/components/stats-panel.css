@@ -1,14 +1,15 @@
 /* The statistics panel of a session, in a band between its head and its conversation, scrolling on its own. A figure is
    set in the serif and its label in small print; the one large number is the cache hit rate, since what the cache serves
-   is what keeps using brain cheap. The parts of the tokens are the yes color for what the cache served, stale for what it
-   stored, no for new input and focus for what the agents wrote; each kind of agent has its own color in the dot and the
-   share bar of its row. Drawn by components/stats-panel.js. */
+   is what keeps using brain cheap. No part of the tokens carries a verdict: they take the code hues of the theme, teal for
+   what the cache served, blue for what it stored, a soft ink for new input and violet for what the agents wrote. Each kind
+   of agent has its own hue in the dot and the share bar of its row, none of them the parts'. Only a usage limit nearly
+   used up is the no color. Drawn by components/stats-panel.js. */
 
 .stats {
-  --part-read: var(--yes);
-  --part-write: var(--stale);
-  --part-input: var(--no);
-  --part-output: var(--focus);
+  --part-read: var(--code-type);
+  --part-write: var(--code-function);
+  --part-input: var(--ink-soft);
+  --part-output: var(--code-keyword);
   flex: none;
   max-height: 42vh;
   overflow-y: auto;
@@ -21,7 +22,7 @@
 .stats-title { margin: 0; color: var(--ink); font: 600 var(--text-2)/1.4 var(--sans); }
 .stats-sub { flex: 1; color: var(--muted); font-size: var(--text-1); }
 
-.stats-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: var(--sp-3) var(--sp-4); margin: 0; align-items: end; }
+.stats-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-4); margin: 0; align-items: end; }
 .stats-tile { display: flex; flex-direction: column; min-width: 0; }
 .stats-hit { grid-column: span 2; }
 .stats-value { margin: 0; color: var(--ink); font: 500 var(--text-5)/1.1 var(--serif); font-variant-numeric: tabular-nums; }
@@ -48,8 +49,8 @@
 .stats-agent { --kind: var(--muted); display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(5rem, 2fr); gap: var(--sp-1) var(--sp-3); align-items: center; }
 .stats-agent[data-kind="open"] { --kind: var(--ink); }
 .stats-agent[data-kind="builder"] { --kind: var(--focus); }
-.stats-agent[data-kind="validator"] { --kind: var(--stale); }
-.stats-agent[data-kind="ready"] { --kind: var(--yes); }
+.stats-agent[data-kind="validator"] { --kind: var(--code-number); }
+.stats-agent[data-kind="ready"] { --kind: var(--code-string); }
 .stats-agent-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); min-width: 0; color: var(--ink); font: 600 var(--text-2)/1.4 var(--sans); }
 .stats-agent-detail { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-weight: 400; font-size: var(--text-1); }
 .stats-dot { align-self: center; width: 8px; height: 8px; margin-right: var(--sp-1); border-radius: var(--radius-pill); background: var(--kind); }
@@ -63,7 +64,7 @@
 .stats-window { display: grid; grid-template-columns: 7rem minmax(5rem, 1fr) auto auto; gap: var(--sp-3); align-items: center; color: var(--ink-soft); font-size: var(--text-1); }
 .stats-window-name { color: var(--ink); font-size: var(--text-2); }
 .stats-gauge { display: block; width: 100%; height: 8px; border-radius: var(--radius-pill); background: var(--rule); }
-.stats-gauge-fill { fill: var(--yes); }
+.stats-gauge-fill { fill: var(--ink-soft); }
 .stats-window[data-level="low"] .stats-gauge-fill { fill: var(--no); }
 .stats-window-left b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .stats-window-resets { color: var(--muted); }
