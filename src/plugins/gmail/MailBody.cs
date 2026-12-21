@@ -15,7 +15,7 @@ internal static partial class MailBody
     private const string Plain = "text/plain";
     private const string Html = "text/html";
 
-    // navarone: 0000237
+    // navarone: 0000243
     public static string Of(JsonElement payload)
     {
         var plain = FirstPart(payload, Plain);

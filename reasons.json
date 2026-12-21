@@ -1,5 +1,5 @@
 {
-  "granted": 242,
+  "granted": 243,
   "problems": [
     {
       "id": "0000001",
@@ -1928,6 +1928,18 @@
       "fingerprint": "b344337eefd7f45824c8b599e3fe1a12ef486df1cba0aa9d3183feeae0f3f17b",
       "value": 13,
       "resolution": null
+    },
+    {
+      "id": "0000243",
+      "check": "split-complexity",
+      "symbol": "brain-gmail::Brain.Gmail.MailBody.Of(JsonElement)",
+      "fingerprint": "2b74ed589b08d224e6277657b19774f32fbd8ee500a15951a3f0c8c4b6c829b3",
+      "value": 15,
+      "resolution": {
+        "reason": "MailBody has one concern, the text of a MIME tree, and each helper is one named step of it. FirstPart(JsonElement, string) adds 7 because a depth-first search of the tree has those decisions: skip an attachment, match the type of a part that has data, recurse into its parts. IsAttachment(JsonElement) adds 1 for the file name test. Decode(JsonElement) adds 1 for a part with no data, Charset(JsonElement) adds 1 for a Content-Type with no charset, and EncodingNamed(string) adds 2: a code page such as windows-1252, a charset .NET knows without code pages, or neither. Inlined, Of would mix the tree search, the decode and the charset lookup in one method.",
+        "fingerprint": "2b74ed589b08d224e6277657b19774f32fbd8ee500a15951a3f0c8c4b6c829b3",
+        "value": 15
+      }
     }
   ]
 }
