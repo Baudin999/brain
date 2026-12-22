@@ -46,7 +46,7 @@ internal sealed class SessionRecords(string home, string transcripts)
     /// Brings the record up to date with the transcripts and returns every session it holds. Each session whose
     /// transcripts changed since its line is read again whole, and only the months whose lines changed are written.
     /// </summary>
-    // navarone: 0000282
+    // navarone: 0000287
     public IReadOnlyList<SessionRecord> Refresh()
     {
         lock (gate)

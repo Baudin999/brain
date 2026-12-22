@@ -1,5 +1,5 @@
 {
-  "granted": 286,
+  "granted": 288,
   "problems": [
     {
       "id": "0000001",
@@ -197,12 +197,12 @@
       "id": "0000027",
       "check": "cyclomatic",
       "symbol": "brain::Brain.Serving.ReviewServer.Api(HttpListenerRequest, HttpListenerResponse, string, string)",
-      "fingerprint": "82df1bf3d0ff5fc4ab3c943d101400726745238c0bee760f745d0730748890da",
-      "value": 131,
+      "fingerprint": "07106c306ec5b78dd39b78a5358836a2a3eca60c1c8d5d45507a4d3bf97c6d07",
+      "value": 134,
       "resolution": {
-        "reason": "ReviewServer.Api is one switch over every route of the window, 131 paths; I changed one route\u0027s view type. The fix is a route table of small handlers per area, which is a redesign of the server\u0027s dispatch.",
-        "fingerprint": "82df1bf3d0ff5fc4ab3c943d101400726745238c0bee760f745d0730748890da",
-        "value": 131
+        "reason": "ReviewServer.Api is one switch over every route of the window; this change adds one route, /api/usage, whose work is in Usage(). The fix is a route table of small handlers per area, which is a redesign of the server\u0027s dispatch.",
+        "fingerprint": "07106c306ec5b78dd39b78a5358836a2a3eca60c1c8d5d45507a4d3bf97c6d07",
+        "value": 134
       }
     },
     {
@@ -361,12 +361,12 @@
       "id": "0000050",
       "check": "cognitive",
       "symbol": "brain::Brain.Serving.ReviewServer.Api(HttpListenerRequest, HttpListenerResponse, string, string)",
-      "fingerprint": "82df1bf3d0ff5fc4ab3c943d101400726745238c0bee760f745d0730748890da",
-      "value": 92,
+      "fingerprint": "07106c306ec5b78dd39b78a5358836a2a3eca60c1c8d5d45507a4d3bf97c6d07",
+      "value": 94,
       "resolution": {
-        "reason": "Same switch as the cyclomatic signal: Api routes every request in one method. The fix is the same route table.",
-        "fingerprint": "82df1bf3d0ff5fc4ab3c943d101400726745238c0bee760f745d0730748890da",
-        "value": 92
+        "reason": "Same switch as the cyclomatic signal: Api routes every request in one method, and this change adds one route. The fix is the same route table.",
+        "fingerprint": "07106c306ec5b78dd39b78a5358836a2a3eca60c1c8d5d45507a4d3bf97c6d07",
+        "value": 94
       }
     },
     {
@@ -1909,12 +1909,12 @@
       "id": "0000246",
       "check": "cyclomatic",
       "symbol": "brain-installer::BrainInstaller.Registrations.Registered(string)",
-      "fingerprint": "57811358eb43e576901a0c40390de2d492ac0c69fe50d4bae5cb5aa2174c61f1",
-      "value": 14,
+      "fingerprint": "9ef15f36b8d7855c67ab385b8ba313e31a5cd18464b79f7df23dfa1390ad1372",
+      "value": 13,
       "resolution": {
-        "reason": "the paths are the null-conditionals over .claude.json, a file Claude Code writes and brain does not own: each missing key or a file that does not parse means the server is not registered, and says so the same way.",
-        "fingerprint": "57811358eb43e576901a0c40390de2d492ac0c69fe50d4bae5cb5aa2174c61f1",
-        "value": 14
+        "reason": "The paths are the null-conditionals over .claude.json, a file Claude Code writes and brain does not own: each missing key or a file that does not parse means the server is not registered, and says so the same way. This change moved the choice of the file, CLAUDE_CONFIG_DIR\u0027s or the home\u0027s, into ClaudeFiles.StateFile, which the usage overview reads the login through too, so the method lost one path.",
+        "fingerprint": "9ef15f36b8d7855c67ab385b8ba313e31a5cd18464b79f7df23dfa1390ad1372",
+        "value": 13
       }
     },
     {
@@ -2295,6 +2295,30 @@
         "reason": "code is Google\u0027s error code, data from the redirect or the token endpoint, not a mode a caller picks; Meaning is the table from each code Google documents to its words and the page that fixes it, one arm per code, and an unknown code is null so the caller tells Google\u0027s own message.",
         "fingerprint": "aaf1dc1a2781281fbaebc8723525af9d77e05e52f5926b590d6d57ad72df5afd",
         "value": 1
+      }
+    },
+    {
+      "id": "0000287",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Usage.SessionRecords.Refresh()",
+      "fingerprint": "e774638362124bcc9912ebaaaa26877e14712fee65aecb8a64c2afaa8169822a",
+      "value": 36,
+      "resolution": {
+        "reason": "Refresh is one pass: read the record, tally each session whose transcripts changed, write the months it touched. Each helper is one named step with its own guard, and none can go: Read() keeps the lines by session and the unreadable ones by month, Parse(string) refuses a line that does not read, Transcripts() walks the projects folder and leaves agents\u0027 files out, Written(string) takes the newest write of a session and its agents, Tally(string, string, long) builds a line from SessionStats and falls back to the write time for the start, Head(string) reads the first lines, Read(SessionRecords.SessionHead, string) takes the owner, folder and start once each, Stamp(JsonElement) reads a time, ProjectOf(string, string) puts a worktree in its project and names a folderless session by Claude\u0027s folder, Write(string, SessionRecords.Kept) writes a month whole with its unreadable lines. Inlined they make one method of 36 paths with no names for its steps.",
+        "fingerprint": "e774638362124bcc9912ebaaaa26877e14712fee65aecb8a64c2afaa8169822a",
+        "value": 36
+      }
+    },
+    {
+      "id": "0000288",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Usage.UsageOverview.Of(IReadOnlyList\u003CSessionRecord\u003E, string, ClaudeLogin)",
+      "fingerprint": "c3130523a31d9e7972fabe1a3b6e323c129330e14cadfdcf19c5995c328f29e0",
+      "value": 15,
+      "resolution": {
+        "reason": "Of builds the overview in named steps, each a distinct part of what the window shows: Logins(IReadOnlyList\u003CSessionRecord\u003E, ClaudeLogin?) names each login, the one in use by its email, ShortName(string) names any other by its id or says none was named, NameOf(string) names a project by its folder, Sum(List\u003CSessionRecord\u003E) adds a level up by kind of agent with AgentSum, the one type that adds agents\u0027 shares up, and Row(string, string, AgentSum) words a kind\u0027s count. Inlined they would be one method of 15 paths mixing naming, summing and wording.",
+        "fingerprint": "c3130523a31d9e7972fabe1a3b6e323c129330e14cadfdcf19c5995c328f29e0",
+        "value": 15
       }
     }
   ]
