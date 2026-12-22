@@ -1,48 +1,60 @@
+using System.Text.RegularExpressions;
 using Brain.Gmail;
 
 namespace BrainInstaller;
 
-/// <summary>One step of creating the OAuth client in Google Cloud: the page it happens on and what to click there.</summary>
-internal sealed record ConsoleStep(string Id, string Title, string Page, string Click);
+/// <summary>One stage of a connection, as the window lists it: done, failed, next or still to come.</summary>
+internal sealed record StageView(string Id, string Title, string State);
 
 /// <summary>
-/// One Gmail connection as the window shows it: its local name, the scheme and server that name becomes, its address
-/// once known, its health, what the user does now and the page that does it, whether the installer works on it now,
-/// and whether it is registered.
+/// One Gmail connection as the window shows it: its local name, the scheme and server that name becomes, the Google
+/// account and Cloud project it is for, its address once read, its health, what the user does now and the page that
+/// does it, whether the installer works on it now and whether that is a login he can cancel, its client, whether it is
+/// registered, where it stands in each stage, the console steps that create its client and the errors Google may show
+/// its login.
 /// </summary>
-internal sealed record ConnectionView(string Name, string Scheme, string Server, string? Address, string Health, string Detail, string Step, string? FixPage, bool Busy, bool HasClient, bool Registered);
+internal sealed record ConnectionView(
+    string Name,
+    string Scheme,
+    string Server,
+    string? Email,
+    string? Project,
+    string? Address,
+    string Health,
+    string Detail,
+    string Step,
+    string? FixPage,
+    bool Busy,
+    bool Waiting,
+    string? ClientId,
+    bool Registered,
+    IReadOnlyList<StageView> Stages,
+    string ProjectPage,
+    IReadOnlyList<ConsoleStep> Console,
+    IReadOnlyList<GoogleTrouble> Troubles);
 
-/// <summary>The Gmail section: every connection, and the steps of creating an OAuth client.</summary>
-internal sealed record GmailView(IReadOnlyList<ConnectionView> Connections, IReadOnlyList<ConsoleStep> Console, string Store);
+/// <summary>The Gmail section: every connection, and where their tokens are kept.</summary>
+internal sealed record GmailView(IReadOnlyList<ConnectionView> Connections, string Store);
+
+/// <summary>What failed for a connection, in words the user can act on, and the page that fixes it.</summary>
+internal sealed record ConnectionProblem(string Text, Uri? Fix = null);
 
 /// <summary>
 /// The guided Gmail setup. A connection has a local name, lowercase and hyphens, such as <c>work</c>, which becomes the
-/// scheme <c>gmail-&lt;name&gt;</c> and the server <c>brain-gmail-&lt;name&gt;</c>. With no OAuth client yet, the
-/// window walks the user through creating his own in his own Google Cloud project and takes the client JSON he
-/// downloaded; with no token it runs the login, opening Google's consent page itself; then it checks the connection,
-/// which reads and stores the account's address and makes one call to Gmail. On each refusal it opens the page that
-/// fixes it, or runs the consent again, and checks again when the user says done. Only a working connection is
-/// registered. The tokens stay in brain-gmail's own directory, mode 0600, never in install.json.
+/// scheme <c>gmail-&lt;name&gt;</c> and the server <c>brain-gmail-&lt;name&gt;</c>, and it is for one Google account,
+/// by its address, with its OAuth client in one Cloud project, by its ID. Every console page it opens carries both, so
+/// the browser opens it as that account on that project. With no OAuth client yet, the window walks the user through
+/// creating his own and takes it as the JSON he downloaded or as its ID and secret pasted; with no token it runs the
+/// login, which preselects the account on Google's chooser, and refuses a login as another account before anything is
+/// stored; then it checks the connection with one call to Gmail. Each refusal, Google's on the redirect included, is
+/// told with the page that fixes it, and a login that never comes back can be cancelled. Only a working connection is
+/// registered. The client and token stay in brain-gmail's own directory, mode 0600, never in install.json.
 /// </summary>
-internal sealed class GmailConnections(AccountStore store, HttpClient http, TimeProvider time, IMachine machine, Action changed)
+internal sealed partial class GmailConnections(AccountStore store, HttpClient http, TimeProvider time, IMachine machine, Action changed)
 {
     public const string Working = "working";
+    private const string Waiting = "waiting for Google in your browser";
     private static readonly TimeSpan LoginWait = TimeSpan.FromMinutes(10);
-
-    /// <summary>The steps of creating the OAuth client, in the order the user takes them.</summary>
-    public static readonly ConsoleStep[] Console =
-    [
-        new("project", "Create a Google Cloud project", "https://console.cloud.google.com/projectcreate",
-            "Name it brain, press Create, and keep it selected at the top of the console for the next steps."),
-        new("api", "Enable the Gmail API", "https://console.cloud.google.com/apis/library/gmail.googleapis.com",
-            "Press Enable."),
-        new("consent", "Set up the consent screen", "https://console.cloud.google.com/auth/overview",
-            "Press Get started, name the app brain and give your address. For a Google Workspace account pick Internal. For a personal Gmail account pick External, add your address as a test user under Audience, and press Publish app there: Google expires the tokens of an app in Testing after 7 days. Google warns the app is unverified; it is your own, so continue."),
-        new("scope", "Allow read-only mail", "https://console.cloud.google.com/auth/scopes",
-            "Press Add or remove scopes, filter on gmail.readonly, tick https://www.googleapis.com/auth/gmail.readonly, press Update, then Save."),
-        new("client", "Create the client", "https://console.cloud.google.com/auth/clients/create",
-            "Pick Desktop app as the application type, name it brain, press Create, then Download JSON. Pick that file below."),
-    ];
 
     private readonly Lock gate = new();
     private readonly Dictionary<string, State> states = new(StringComparer.Ordinal);
@@ -64,6 +76,40 @@ internal sealed class GmailConnections(AccountStore store, HttpClient http, Time
 
     public static string ServerOf(string name) => Named(name).Server;
 
+    /// <summary>The Google account's address as typed, or null when none is; one that is not an address is refused.</summary>
+    public static string? EmailOf(string? typed)
+    {
+        var email = typed?.Trim();
+        if (string.IsNullOrEmpty(email))
+        {
+            return null;
+        }
+
+        if (!Address().IsMatch(email))
+        {
+            throw new InstallerException($"{email} is not an email address; give the address of the Google account, such as you@example.com");
+        }
+
+        return email;
+    }
+
+    /// <summary>The Cloud project ID as typed, or null when none is; one Google would not give a project is refused.</summary>
+    public static string? ProjectOf(string? typed)
+    {
+        var project = typed?.Trim();
+        if (string.IsNullOrEmpty(project))
+        {
+            return null;
+        }
+
+        if (!ProjectId().IsMatch(project))
+        {
+            throw new InstallerException($"{project} is not a Cloud project ID: give the ID, not the name, as the console's project picker shows it, such as brain-work-518511");
+        }
+
+        return project;
+    }
+
     /// <summary>The connections: those with a token in the store, and those the choices or this run named.</summary>
     public IReadOnlyList<string> Names()
     {
@@ -73,10 +119,15 @@ internal sealed class GmailConnections(AccountStore store, HttpClient http, Time
         }
     }
 
-    /// <summary>Adds a connection named <paramref name="name"/>, with nothing behind it yet; a name taken is refused.</summary>
-    public void Add(string name)
+    /// <summary>
+    /// Adds a connection named <paramref name="name"/> for the Google account <paramref name="email"/>, with its client in
+    /// the Cloud project <paramref name="project"/>, which may follow later; a name taken is refused.
+    /// </summary>
+    public void Add(string name, string email, string project)
     {
         var account = Named(name);
+        var address = EmailOf(email) ?? throw new InstallerException("give the address of the Google account the connection reads");
+        var id = ProjectOf(project);
         lock (gate)
         {
             if (states.ContainsKey(account.Name) || store.Has(account))
@@ -84,52 +135,81 @@ internal sealed class GmailConnections(AccountStore store, HttpClient http, Time
                 throw new InstallerException($"a connection named {account.Name} is there already");
             }
 
-            states[account.Name] = new State();
+            states[account.Name] = new State { Email = address, Project = id };
         }
 
         changed();
     }
 
-    /// <summary>Knows the connections <paramref name="names"/>, as install.json names them, without touching them.</summary>
-    public void Know(IEnumerable<string> names)
+    /// <summary>
+    /// Says which Google account and Cloud project the connection <paramref name="name"/> is for. A client of another
+    /// project goes, and a token of another address goes at the next check.
+    /// </summary>
+    public void ChangeAccount(string name, string email, string project)
     {
-        ArgumentNullException.ThrowIfNull(names);
+        var account = Named(name);
+        var address = EmailOf(email) ?? throw new InstallerException("give the address of the Google account the connection reads");
+        var id = ProjectOf(project);
         lock (gate)
         {
-            foreach (var name in names)
+            var state = StateOf(account);
+            Busy(account, state);
+            state.Email = address;
+            state.Project = id;
+            if (state.Client?.Project is { } belongs && belongs != id)
             {
-                states.TryAdd(Named(name).Name, new State());
+                state.Client = null;
+            }
+
+            state.Check = null;
+            state.Problem = null;
+        }
+
+        changed();
+    }
+
+    /// <summary>Knows the connections <paramref name="connections"/>, as install.json keeps them, without touching them.</summary>
+    public void Know(IEnumerable<GmailChoice> connections)
+    {
+        ArgumentNullException.ThrowIfNull(connections);
+        lock (gate)
+        {
+            foreach (var connection in connections)
+            {
+                var account = Named(connection.Name);
+                states.TryAdd(account.Name, new State { Email = connection.Email, Project = connection.Project });
             }
         }
     }
 
-    /// <summary>Takes the OAuth client in <paramref name="json"/>, the file Google let the user download, for the connection <paramref name="name"/>.</summary>
-    public void Client(string name, string json)
+    /// <summary>The connection <paramref name="name"/> as install.json keeps it.</summary>
+    public GmailChoice Remembered(string name)
     {
         var account = Named(name);
-        OAuthClient client;
-        try
-        {
-            client = OAuthClient.Parse(json, "the file you picked");
-        }
-        catch (GmailException refused)
-        {
-            throw new InstallerException(refused.Message, refused);
-        }
-
         lock (gate)
         {
-            StateOf(account).Client = client;
+            var state = StateOf(account);
+            return new GmailChoice(account.Name, state.Email, state.Project);
         }
-
-        changed();
     }
 
-    /// <summary>Opens the console page of the step <paramref name="step"/> in the user's browser.</summary>
-    public void OpenConsole(string step)
+    /// <summary>Takes the OAuth client in <paramref name="json"/>, the file Google let the user download, for the connection <paramref name="name"/>.</summary>
+    public void Client(string name, string json) => Take(name, () => OAuthClient.Parse(json, "the client JSON"));
+
+    /// <summary>Takes the OAuth client <paramref name="id"/> and <paramref name="secret"/>, as the user copied them, for the connection <paramref name="name"/>.</summary>
+    public void Client(string name, string id, string secret) => Take(name, () => OAuthClient.Pasted(id, secret));
+
+    /// <summary>Opens the console page <paramref name="page"/> in the user's browser, as the connection's account and on its project.</summary>
+    public void OpenConsole(string name, string page)
     {
-        var page = Console.FirstOrDefault(each => each.Id == step) ?? throw new InstallerException($"{step} is no step of creating the OAuth client");
-        machine.Open(new Uri(page.Page));
+        var account = Named(name);
+        Uri opened;
+        lock (gate)
+        {
+            opened = ConsoleOf(StateOf(account)).Page(page);
+        }
+
+        machine.Open(opened);
     }
 
     /// <summary>Opens the page that fixes the connection's last refusal, such as the one that enables the Gmail API.</summary>
@@ -139,7 +219,7 @@ internal sealed class GmailConnections(AccountStore store, HttpClient http, Time
         Uri? page;
         lock (gate)
         {
-            page = StateOf(account).Check?.FixPage;
+            page = Fix(StateOf(account));
         }
 
         if (page is null)
@@ -151,23 +231,26 @@ internal sealed class GmailConnections(AccountStore store, HttpClient http, Time
     }
 
     /// <summary>
-    /// Runs Google's consent for <paramref name="name"/>, opening the consent page in the user's browser, stores the
-    /// token Google grants and checks the connection, which opens the page that fixes it when Gmail refuses.
+    /// Runs Google's consent for <paramref name="name"/>, opening it in the user's browser with the connection's account
+    /// preselected. A login as another account, or by an address another name holds, is refused and stores nothing; any
+    /// other token is stored and the connection checked, which opens the page that fixes it when Gmail refuses.
     /// </summary>
+    // navarone: 0000283
     public async Task Login(string name, CancellationToken cancel)
     {
         var account = Named(name);
         OAuthClient client;
+        string email;
+        using var waiting = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         lock (gate)
         {
             var state = StateOf(account);
-            if (state.Busy is not null)
-            {
-                throw new InstallerException($"{account.Name} is {state.Busy} already");
-            }
-
-            client = state.Client ?? StoredClient(account) ?? throw new InstallerException($"{account.Name} has no OAuth client yet: create one and pick its JSON first");
-            state.Busy = "waiting for Google's consent in your browser";
+            Busy(account, state);
+            email = state.Email ?? throw new InstallerException($"give {account.Name} the address of its Google account first");
+            client = state.Client ?? StoredClient(account, state) ?? throw new InstallerException($"{account.Name} has no OAuth client yet: create one and give it first");
+            state.Busy = Waiting;
+            state.Login = waiting;
+            state.Cancelled = false;
             state.Problem = null;
         }
 
@@ -175,28 +258,48 @@ internal sealed class GmailConnections(AccountStore store, HttpClient http, Time
         var stored = false;
         try
         {
-            using var waiting = CancellationTokenSource.CreateLinkedTokenSource(cancel);
             waiting.CancelAfter(LoginWait);
-            var refresh = await new GoogleOAuth(http, time).Login(account, client, Consent, waiting.Token).ConfigureAwait(false);
-            store.Save(account, new StoredAccount(client.Id, client.Secret, refresh));
-            stored = true;
+            var grant = await new GoogleOAuth(http, time).Login(account, client, email, Consent, waiting.Token).ConfigureAwait(false);
+            stored = await Keep(account, client, grant, email, waiting.Token).ConfigureAwait(false);
         }
         catch (GmailException refused)
         {
-            Failed(account, refused.Message);
+            Failed(account, Refused(account, refused));
         }
         catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
         {
-            Failed(account, "the consent did not come back within ten minutes; log in again");
+            Failed(account, NeverBack(account));
         }
         finally
         {
+            lock (gate)
+            {
+                StateOf(account).Login = null;
+            }
+
             Idle(account);
         }
 
         if (stored)
         {
             await Try(name, cancel).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Cancels the login of <paramref name="name"/> that waits on Google, which frees the section; nothing is stored.</summary>
+    public void Cancel(string name)
+    {
+        var account = Named(name);
+        lock (gate)
+        {
+            var state = StateOf(account);
+            if (state.Login is not { } login)
+            {
+                throw new InstallerException($"{account.Name} has no login waiting on Google");
+            }
+
+            state.Cancelled = true;
+            login.Cancel();
         }
     }
 
@@ -228,44 +331,59 @@ internal sealed class GmailConnections(AccountStore store, HttpClient http, Time
     /// </summary>
     public async Task Try(string name, CancellationToken cancel)
     {
-        var check = await Check(name, cancel).ConfigureAwait(false);
-        if (check.Health == Health.ApiDisabled && check.FixPage is { } page)
+        await Check(name, cancel).ConfigureAwait(false);
+        Uri? page = null;
+        lock (gate)
         {
-            Open(page);
+            var state = StateOf(Named(name));
+            if (state.Check?.Health == Health.ApiDisabled)
+            {
+                page = Fix(state);
+            }
+        }
+
+        if (page is not null)
+        {
+            machine.Open(page);
         }
     }
 
     /// <summary>
-    /// Checks the connection <paramref name="name"/> and keeps what it found; nothing opens. A second name for an address
-    /// is refused, and the token this name was given goes.
+    /// Checks the connection <paramref name="name"/> and keeps what it found; nothing opens. A token that reads another
+    /// address than the connection's, or one another name holds, goes.
     /// </summary>
     public async Task<ConnectionCheck> Check(string name, CancellationToken cancel)
     {
         var account = Named(name);
+        string? email;
         lock (gate)
         {
-            StateOf(account).Busy = "checking";
+            var state = StateOf(account);
+            Busy(account, state);
+            state.Busy = "checking";
+            email = state.Email;
         }
 
         changed();
         ConnectionCheck check;
         try
         {
-            check = await Connection.Check(account, store, http, time, cancel).ConfigureAwait(false);
+            check = await Connection.Check(account, store, email, http, time, cancel).ConfigureAwait(false);
         }
         finally
         {
             Idle(account);
         }
 
-        if (check.Health == Health.Duplicate)
-        {
-            store.Remove(account);
-        }
-
         lock (gate)
         {
-            StateOf(account).Check = check;
+            var state = StateOf(account);
+            state.Check = check;
+            if (check.Health is Health.Duplicate or Health.WrongAccount)
+            {
+                store.Remove(account);
+                state.Problem = Mismatched(check, email);
+            }
         }
 
         changed();
@@ -305,12 +423,11 @@ internal sealed class GmailConnections(AccountStore store, HttpClient http, Time
             }
         }
 
-        return new GmailView(views, Console, store.Directory);
+        return new GmailView(views, store.Directory);
     }
 
     private ConnectionView ViewOf(Account account, State state)
     {
-        var hasClient = HasClient(account, state);
         var check = state.Check;
         var health = "unchecked";
         if (check is not null)
@@ -318,8 +435,77 @@ internal sealed class GmailConnections(AccountStore store, HttpClient http, Time
             health = HealthName(check.Health);
         }
 
+        var console = ConsoleOf(state);
+        var client = state.Client ?? StoredClient(account, state);
         var (step, detail) = Step(account, state);
-        return new ConnectionView(account.Name, SchemeOf(account.Name), account.Server, check?.Address ?? store.AddressOf(account), health, detail, step, check?.FixPage?.AbsoluteUri, state.Busy is not null, hasClient, state.Registered);
+        return new ConnectionView(
+            account.Name,
+            SchemeOf(account.Name),
+            account.Server,
+            state.Email,
+            state.Project,
+            check?.Address ?? store.AddressOf(account),
+            health,
+            detail,
+            step,
+            Fix(state)?.AbsoluteUri,
+            state.Busy is not null,
+            state.Login is not null,
+            client?.Id,
+            state.Registered,
+            Stages(account, state, client is not null),
+            console.Page(GoogleConsole.Project).AbsoluteUri,
+            console.Steps(),
+            console.Troubles());
+    }
+
+    /// <summary>
+    /// Where the connection stands: each stage done, or, from the first not done, that one failed or next and the rest
+    /// still to come.
+    /// </summary>
+    private List<StageView> Stages(Account account, State state, bool hasClient)
+    {
+        var stages = new (string Id, string Title, bool Done)[]
+        {
+            ("account", "Google account and Cloud project", HasAccount(state)),
+            ("client", "OAuth client", hasClient),
+            ("login", "Log in", store.Has(account)),
+            ("check", "Gmail reads", state.Check?.Health == Health.Working),
+            ("register", "Registered with Claude Code and brain", state.Registered),
+        };
+        var first = Array.FindIndex(stages, stage => !stage.Done);
+        var next = Failing(state) ? "failed" : "next";
+        var views = new List<StageView>();
+        for (var at = 0; at < stages.Length; at++)
+        {
+            var standing = "done";
+            if (at == first)
+            {
+                standing = next;
+            }
+
+            if (first >= 0 && at > first)
+            {
+                standing = "todo";
+            }
+
+            views.Add(new StageView(stages[at].Id, stages[at].Title, standing));
+        }
+
+        return views;
+    }
+
+    private static bool HasAccount(State state) => state.Email is not null && state.Project is not null;
+
+    /// <summary>True when the connection's last step failed: a refused login, or a check that found it not working.</summary>
+    private static bool Failing(State state)
+    {
+        if (state.Problem is not null)
+        {
+            return true;
+        }
+
+        return state.Check?.Health is not (null or Health.Working or Health.NoToken);
     }
 
     /// <summary>What the user does now for the connection, and what to tell him.</summary>
@@ -328,28 +514,28 @@ internal sealed class GmailConnections(AccountStore store, HttpClient http, Time
     {
         if (state.Busy is { } busy)
         {
-            return ("busy", busy);
+            return ("busy", Busy(state, busy));
+        }
+
+        if (!HasAccount(state))
+        {
+            return ("account", "Give the address of the Google account this connection reads and the ID of the Cloud project its OAuth client lives in. No project yet: create one, signed in as that account, then give its ID.");
         }
 
         if (state.Problem is { } problem)
         {
-            return ("login", problem);
+            return ("login", problem.Text);
         }
 
         var check = state.Check;
-        if (check?.Health == Health.Duplicate)
-        {
-            return ("login", check.Detail + ". Log in with another account, or use the other name.");
-        }
-
         if (!store.Has(account))
         {
-            if (!HasClient(account, state))
+            if (StoredClient(account, state) is null && state.Client is null)
             {
-                return ("client", "No OAuth client yet: create your own in your own Google Cloud project, as below, and pick the JSON you downloaded.");
+                return ("client", $"No OAuth client yet: create your own in {state.Project}, as the steps below say, then give its JSON or its ID and secret.");
             }
 
-            return ("login", "Log in: Google's consent page opens in your browser. Allow brain to read your mail, read-only.");
+            return ("login", $"Log in: Google's account chooser opens in your browser with {state.Email} picked. Allow brain to read your mail, read-only.");
         }
 
         if (check is null)
@@ -360,14 +546,22 @@ internal sealed class GmailConnections(AccountStore store, HttpClient http, Time
         return check.Health switch
         {
             Health.Working => ("none", check.Detail),
-            Health.ApiDisabled => ("api", "The Gmail API is not enabled in your Google Cloud project. Enable it on the page that opened, then press Done."),
+            Health.ApiDisabled => ("api", $"The Gmail API is not enabled in {state.Project}. Enable it on the page that opened, then press Done."),
             Health.ScopeMissing => ("login", "The login did not grant read-only mail. Log in again and allow it."),
             Health.TokenRevoked => ("login", "Google refused the token: it was revoked or expired. Log in again."),
             _ => ("check", check.Detail),
         };
     }
 
-    private bool HasClient(Account account, State state) => state.Client is not null || StoredClient(account) is not null;
+    private static string Busy(State state, string busy)
+    {
+        if (state.Login is null)
+        {
+            return busy;
+        }
+
+        return $"{busy}: pick {state.Email} on Google's account chooser and allow read-only mail. When Google shows an error page instead of sending you back, cancel the login here; the errors below say what fixes each.";
+    }
 
     private static string HealthName(Health health) => health switch
     {
@@ -377,16 +571,153 @@ internal sealed class GmailConnections(AccountStore store, HttpClient http, Time
         Health.ScopeMissing => "scope-missing",
         Health.TokenRevoked => "token-revoked",
         Health.Duplicate => "duplicate",
+        Health.WrongAccount => "wrong-account",
         _ => "failed",
     };
 
-    /// <summary>The OAuth client a login of <paramref name="account"/> stored, or of any other account: one client serves every connection.</summary>
-    private OAuthClient? StoredClient(Account account)
+    /// <summary>A token that cannot be the connection's, told with what to do: log in as the right account, or name it otherwise.</summary>
+    private static ConnectionProblem Mismatched(ConnectionCheck mismatch, string? email)
+    {
+        if (mismatch.Health == Health.WrongAccount)
+        {
+            var used = mismatch.Address;
+            return new ConnectionProblem($"Google logged in {used}, not {email}, so nothing was kept. Log in again and pick {email} on Google's account chooser; when it is not listed, choose Use another account and sign in as {email}. When {used} is the account you mean, give the connection that address instead.");
+        }
+
+        return new ConnectionProblem(mismatch.Detail + ". Nothing was kept. Log in with another account, or use the other name.");
+    }
+
+    /// <summary>Takes the client <paramref name="read"/> gives, refused before any login when it is not one Google would know or belongs to another project.</summary>
+    private void Take(string name, Func<OAuthClient> read)
+    {
+        var account = Named(name);
+        OAuthClient client;
+        try
+        {
+            client = read();
+        }
+        catch (GmailException refused)
+        {
+            throw new InstallerException(refused.Message, refused);
+        }
+
+        lock (gate)
+        {
+            var state = StateOf(account);
+            Busy(account, state);
+            var project = state.Project ?? throw new InstallerException($"give {account.Name} the ID of its Cloud project first, so the installer can check the client is that project's");
+            if (client.Project is { } belongs && belongs != project)
+            {
+                throw new InstallerException($"this client belongs to the Cloud project {belongs}, not {project}: give the client of {project}, or change the connection's project ID to {belongs}");
+            }
+
+            state.Client = client;
+            state.Problem = null;
+        }
+
+        changed();
+    }
+
+    /// <summary>
+    /// Keeps the token of a login, unless Gmail's profile names another address than <paramref name="email"/> or one
+    /// another name holds: then nothing is stored. When Gmail cannot name it yet, such as with its API not enabled,
+    /// the token is stored and the check names it once it can.
+    /// </summary>
+    private async Task<bool> Keep(Account account, OAuthClient client, Grant grant, string email, CancellationToken cancel)
+    {
+        string? address = null;
+        using (var tokens = new AccessTokens(account, store, new GoogleOAuth(http, time), time, grant.Access))
+        {
+            try
+            {
+                address = await new GmailApi(http, tokens).Address(cancel).ConfigureAwait(false);
+            }
+            catch (GmailException)
+            {
+                // Gmail cannot say whose token it is yet; the check asks again.
+            }
+        }
+
+        if (address is not null && Connection.Mismatch(account, store, address, email) is { } mismatch)
+        {
+            Failed(account, Mismatched(mismatch, email));
+            return false;
+        }
+
+        store.Save(account, new StoredAccount(client.Id, client.Secret, grant.Refresh, address));
+        return true;
+    }
+
+    /// <summary>A refused login in words the user can act on: Google's own error with the page that fixes it, or what the login said.</summary>
+    private ConnectionProblem Refused(Account account, GmailException refused)
+    {
+        lock (gate)
+        {
+            var console = ConsoleOf(StateOf(account));
+            if (refused.GoogleError is { } code && console.Explain(code) is { } trouble)
+            {
+                return new ConnectionProblem($"Google refused the login with {code}. {trouble.Says}", new Uri(trouble.Page));
+            }
+        }
+
+        return new ConnectionProblem(refused.Message);
+    }
+
+    /// <summary>A login that never came back, cancelled or out of time, with the likeliest cause: an error page of Google's.</summary>
+    private ConnectionProblem NeverBack(Account account)
+    {
+        lock (gate)
+        {
+            var state = StateOf(account);
+            var why = "The login did not come back within ten minutes, and nothing was stored.";
+            if (state.Cancelled)
+            {
+                why = "You cancelled the login, and nothing was stored.";
+            }
+
+            var likeliest = ConsoleOf(state).Explain(GoogleConsole.InvalidClient);
+            if (likeliest is null)
+            {
+                return new ConnectionProblem(why);
+            }
+
+            return new ConnectionProblem($"{why} When Google showed an error page, its code says why; the likeliest is Error 401 invalid_client: {likeliest.Says} The other errors are below.", new Uri(likeliest.Page));
+        }
+    }
+
+    /// <summary>The page that fixes the connection's last refusal, as its account: the login's, or else the check's.</summary>
+    private static Uri? Fix(State state)
+    {
+        if (state.Problem is { } problem)
+        {
+            return problem.Fix;
+        }
+
+        if (state.Check?.FixPage is not { } page)
+        {
+            return null;
+        }
+
+        return ConsoleOf(state).AsAccount(page);
+    }
+
+    private static GoogleConsole ConsoleOf(State state) => new(state.Email, state.Project);
+
+    /// <summary>
+    /// The OAuth client a login of <paramref name="account"/> stored, or of another connection in the same Cloud project:
+    /// one client serves every connection of its project.
+    /// </summary>
+    private OAuthClient? StoredClient(Account account, State state)
     {
         foreach (var name in store.Names().Prepend(account.Name))
         {
             var other = Account.Parse(name);
             if (!store.Has(other))
+            {
+                continue;
+            }
+
+            if (other.Name != account.Name && (state.Project is null || StateOf(other).Project != state.Project))
             {
                 continue;
             }
@@ -405,6 +736,15 @@ internal sealed class GmailConnections(AccountStore store, HttpClient http, Time
         return null;
     }
 
+    /// <summary>Refuses to change a connection the installer works on now, such as one whose login waits on Google.</summary>
+    private static void Busy(Account account, State state)
+    {
+        if (state.Busy is { } busy)
+        {
+            throw new InstallerException($"{account.Name} is {busy} already");
+        }
+    }
+
     private State StateOf(Account account)
     {
         if (!states.TryGetValue(account.Name, out var state))
@@ -416,8 +756,6 @@ internal sealed class GmailConnections(AccountStore store, HttpClient http, Time
         return state;
     }
 
-    private void Open(Uri page) => machine.Open(page);
-
     /// <summary>Hands the login's consent page to the user's browser.</summary>
     private Task Consent(Uri page)
     {
@@ -425,7 +763,7 @@ internal sealed class GmailConnections(AccountStore store, HttpClient http, Time
         return Task.CompletedTask;
     }
 
-    private void Failed(Account account, string problem)
+    private void Failed(Account account, ConnectionProblem problem)
     {
         lock (gate)
         {
@@ -443,15 +781,29 @@ internal sealed class GmailConnections(AccountStore store, HttpClient http, Time
         changed();
     }
 
+    [GeneratedRegex(@"^[^\s@]+@[^\s@]+\.[^\s@]+$")]
+    private static partial Regex Address();
+
+    [GeneratedRegex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$")]
+    private static partial Regex ProjectId();
+
     private sealed class State
     {
+        public string? Email { get; set; }
+
+        public string? Project { get; set; }
+
         public OAuthClient? Client { get; set; }
 
         public ConnectionCheck? Check { get; set; }
 
         public string? Busy { get; set; }
 
-        public string? Problem { get; set; }
+        public CancellationTokenSource? Login { get; set; }
+
+        public bool Cancelled { get; set; }
+
+        public ConnectionProblem? Problem { get; set; }
 
         public bool Registered { get; set; }
     }

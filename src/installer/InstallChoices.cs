@@ -6,8 +6,8 @@ namespace BrainInstaller;
 /// <summary>
 /// Every choice an install makes, as <c>install.json</c> keeps it: user or development, the parts of the harness a
 /// development install links to the checkout, the permission mode, where the personal files go, whether to keep the
-/// user's own CLAUDE.md and settings.json, whether to build Native AOT, and the local name of each Gmail connection.
-/// A choice not made yet is null. It holds no secret: a connection's token stays in brain-gmail's own directory.
+/// user's own CLAUDE.md and settings.json, whether to build Native AOT, and each Gmail connection. A choice not made yet
+/// is null. It holds no secret: a connection's client and token stay in brain-gmail's own directory.
 /// </summary>
 internal sealed record InstallChoices
 {
@@ -25,7 +25,7 @@ internal sealed record InstallChoices
 
     public bool? Aot { get; init; }
 
-    public IReadOnlyList<string>? Gmail { get; init; }
+    public IReadOnlyList<GmailChoice>? Gmail { get; init; }
 
     /// <summary>These choices, each one <paramref name="over"/> makes taking its place.</summary>
     public InstallChoices With(InstallChoices over)
@@ -44,6 +44,12 @@ internal sealed record InstallChoices
         };
     }
 }
+
+/// <summary>
+/// One Gmail connection as install.json keeps it: its local name, the address of the Google account it reads and the
+/// ID of the Cloud project its OAuth client lives in. Neither is a secret; null is not given yet.
+/// </summary>
+internal sealed record GmailChoice(string Name, string? Email = null, string? Project = null);
 
 /// <summary>The file the choices are kept in: <c>${XDG_CONFIG_HOME:-~/.config}/brain/install.json</c>, or the one <c>--settings</c> names.</summary>
 internal sealed class ChoicesFile(string path)

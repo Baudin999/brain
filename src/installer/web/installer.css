@@ -75,3 +75,11 @@ body { overflow-y: auto; }
 .installer-steps { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding-left: var(--sp-5); color: var(--ink-soft); }
 .installer-steps .button { margin-right: var(--sp-2); }
 .installer-continue { align-items: flex-start; border-color: var(--yes); }
+.installer-form { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; }
+.installer-label { display: flex; flex-direction: column; gap: var(--sp-1); color: var(--ink); font-size: var(--text-2); }
+.installer-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.installer-stage { display: flex; flex-direction: column; gap: var(--sp-2); margin: var(--sp-2) 0; padding-top: var(--sp-2); border-top: 1px solid var(--rule); }
+.installer-stages, .installer-progress { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); margin: var(--sp-2) 0 0; padding: 0; list-style: none; color: var(--ink-soft); font-size: var(--text-2); }
+.installer-stages li[data-state="done"] { color: var(--yes); }
+.installer-stages li[data-state="failed"] { color: var(--no); font-weight: 600; }
+.installer-stages li[data-state="next"] { color: var(--ink); font-weight: 600; }

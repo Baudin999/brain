@@ -1,5 +1,5 @@
 {
-  "granted": 281,
+  "granted": 286,
   "problems": [
     {
       "id": "0000001",
@@ -1921,12 +1921,12 @@
       "id": "0000247",
       "check": "cyclomatic",
       "symbol": "brain-installer::BrainInstaller.Setup.Execute(InstallerCommand, CancellationToken)",
-      "fingerprint": "238b504ee46a437a4b0e442f81c52e348671c6511ce9168328c2bb9b17a335df",
-      "value": 12,
+      "fingerprint": "329611c03e349f6247d399d5a91d84323f390b0bfec012644a43cd0dc03f112f",
+      "value": 15,
       "resolution": {
-        "reason": "Execute is the window\u0027s one door: one case per command, each a single call into the step that runs it, its arguments read before anything starts.",
-        "fingerprint": "238b504ee46a437a4b0e442f81c52e348671c6511ce9168328c2bb9b17a335df",
-        "value": 12
+        "reason": "Execute is the window\u0027s one door: one case per command, each a single call into the step that runs it, its arguments read before anything starts. The three new cases are the account, the pasted client and the cancel of a login.",
+        "fingerprint": "329611c03e349f6247d399d5a91d84323f390b0bfec012644a43cd0dc03f112f",
+        "value": 15
       }
     },
     {
@@ -1977,12 +1977,12 @@
       "id": "0000252",
       "check": "split-complexity",
       "symbol": "brain-installer::BrainInstaller.GmailConnections.View()",
-      "fingerprint": "494346e0fe18fdefe48fd3d94a1be6943013ab1b138e1b1ffa10de28d0269ae9",
-      "value": 13,
+      "fingerprint": "215e2d2e6132c4b27f05e86c4917afaac55da919ba70ff12be7823c71ea2afd8",
+      "value": 25,
       "resolution": {
-        "reason": "View walks the connections; HealthName maps each health to the name the window shows, one arm each, and ViewOf assembles one connection\u0027s view. The health names now read Health.X like the rest of the class.",
-        "fingerprint": "494346e0fe18fdefe48fd3d94a1be6943013ab1b138e1b1ffa10de28d0269ae9",
-        "value": 13
+        "reason": "View walks the connections and ViewOf projects one connection\u0027s state onto its view; each helper computes one field of that view: HealthName the health\u0027s name, Step the next step and its words, Stages where each stage stands, with HasAccount and Failing the two questions Stages and Step share. Inlined they would be one long projection; split, each field has one place.",
+        "fingerprint": "215e2d2e6132c4b27f05e86c4917afaac55da919ba70ff12be7823c71ea2afd8",
+        "value": 25
       }
     },
     {
@@ -2012,13 +2012,13 @@
     {
       "id": "0000255",
       "check": "split-complexity",
-      "symbol": "brain-gmail::Brain.Gmail.Connection.Check(Account, AccountStore, HttpClient, TimeProvider, CancellationToken)",
-      "fingerprint": "4f8dd7bb76f5b4697187afe324b9d7e39c262dbf7cd2c47bf59ec769672e6653",
-      "value": 13,
+      "symbol": "brain-gmail::Brain.Gmail.Connection.Check(Account, AccountStore, string, HttpClient, TimeProvider, CancellationToken)",
+      "fingerprint": "e76dba07d2d49349e92eff73774704a9d74ff53f2d8cde73a474aa9d5ab09423",
+      "value": 11,
       "resolution": {
-        "reason": "Owner finds another name holding the address and Refusal maps Google\u0027s refusal onto a health; each is one question Check asks in its order: read the address, compare it, probe.",
-        "fingerprint": "4f8dd7bb76f5b4697187afe324b9d7e39c262dbf7cd2c47bf59ec769672e6653",
-        "value": 13
+        "reason": "Check asks in order: read the address, compare it, probe. Mismatch is the comparison, shared with the login so a wrong account is refused the same way before and after the token is stored, and Refusal maps Google\u0027s refusal onto a health.",
+        "fingerprint": "e76dba07d2d49349e92eff73774704a9d74ff53f2d8cde73a474aa9d5ab09423",
+        "value": 11
       }
     },
     {
@@ -2085,7 +2085,7 @@
       "id": "0000263",
       "check": "control-coupling",
       "symbol": "brain-installer::BrainInstaller.GmailConnections.HealthName(Health)",
-      "fingerprint": "98ac50a7f824f72be7da18150989342474b07f65b6fe919ef1f8bf89a97dd3e6",
+      "fingerprint": "6b13de2376b8e59c5d0597faef4dea08b360014d332742fa2a4afe62361531e5",
       "value": 1,
       "resolution": null
     },
@@ -2129,11 +2129,11 @@
       "id": "0000270",
       "check": "cyclomatic",
       "symbol": "brain-installer::BrainInstaller.GmailConnections.Step(Account, State)",
-      "fingerprint": "9a2cc06189bad36cf31a55e46244845f0b92a072f510d52c9902cad6b49b711e",
+      "fingerprint": "82b49b212158ac9b110d55e49ffa906c338a0c864e1dd260be29ee216e882e2f",
       "value": 12,
       "resolution": {
-        "reason": "Step reads the connection\u0027s one next step off its state, a guard ladder in its order: busy, a problem, a duplicate, no token, unchecked, then one arm per health. Only the spelling of Health changed; the ladder is the decision.",
-        "fingerprint": "9a2cc06189bad36cf31a55e46244845f0b92a072f510d52c9902cad6b49b711e",
+        "reason": "Step reads the connection\u0027s one next step off its state, a guard ladder in its order: busy, no account or project, a problem, no token with or without a client, unchecked, then one arm per health. Each rung is a different thing the user does next.",
+        "fingerprint": "82b49b212158ac9b110d55e49ffa906c338a0c864e1dd260be29ee216e882e2f",
         "value": 12
       }
     },
@@ -2153,35 +2153,35 @@
       "id": "0000272",
       "check": "split-complexity",
       "symbol": "brain-installer::BrainInstaller.Choice.Make(InstallChoices, string, string, string)",
-      "fingerprint": "7768975a0b9364103de93e8a9303161c9c9169e641a8d6f6f52666d7db391012",
-      "value": 19,
+      "fingerprint": "52490ccc8497c930a335e3b01cc6e0392cca996ba4c8e3542114a631edc9ac04",
+      "value": 20,
       "resolution": {
-        "reason": "Make is the one table of the choices, one arm per field; Bool, DataOf, ModeOf, NamesOf and PartsOf each parse one kind of value, a bool, a full path with ~, a permission mode, the connections\u0027 names and the harness parts, and each is the single place that kind is checked.",
-        "fingerprint": "7768975a0b9364103de93e8a9303161c9c9169e641a8d6f6f52666d7db391012",
-        "value": 19
+        "reason": "Make is the one table of the choices, one arm per field; Bool, DataOf, ModeOf, ConnectionsOf and PartsOf each parse one kind of value, a bool, a full path with ~, a permission mode, the connections as name:address:project and the harness parts, and each is the single place that kind is checked.",
+        "fingerprint": "52490ccc8497c930a335e3b01cc6e0392cca996ba4c8e3542114a631edc9ac04",
+        "value": 20
       }
     },
     {
       "id": "0000273",
       "check": "split-complexity",
       "symbol": "brain-installer::BrainInstaller.Setup.StartInstall(CancellationToken)",
-      "fingerprint": "e059c48268da840efbb46678b2034ca88ffec12b8ef19f360feae691ed9c65c5",
-      "value": 14,
+      "fingerprint": "94ab9723d999959492fdb32f3918aa66fb8cdd0e0b74aa0fd98eb9556b86e346",
+      "value": 13,
       "resolution": {
-        "reason": "StartInstall admits and starts under one lock and hands the work the preview it admitted; it runs none of the work itself. Install is that work; Apply, Register, Restart and Store are its steps in order, and Shown turns a preview into the text Apply compares with what was admitted.",
-        "fingerprint": "e059c48268da840efbb46678b2034ca88ffec12b8ef19f360feae691ed9c65c5",
-        "value": 14
+        "reason": "StartInstall admits the install and starts it under one lock, handing the work the preview it was admitted on, and runs none of the work itself. Install is that work, and Apply, Register, Restart and Store are its steps in order; Shown is the text Apply compares with the admitted preview. Store now keeps each connection with its account and project.",
+        "fingerprint": "94ab9723d999959492fdb32f3918aa66fb8cdd0e0b74aa0fd98eb9556b86e346",
+        "value": 13
       }
     },
     {
       "id": "0000274",
       "check": "control-coupling",
       "symbol": "brain-installer::BrainInstaller.Choice.Make(InstallChoices, string, string, string)",
-      "fingerprint": "66542caad9ac21965d6b3ed29c394451aa024b5781629b070b5aa4be152da380",
+      "fingerprint": "ae93d21f84091c38a0fcf08ea5d0cd45bd640c40014dab159a9fe9c9ef905220",
       "value": 1,
       "resolution": {
-        "reason": "field is the name of the choice the window\u0027s command or a flag carries, one arm per choice, which is what install.json and the window\u0027s commands name.",
-        "fingerprint": "66542caad9ac21965d6b3ed29c394451aa024b5781629b070b5aa4be152da380",
+        "reason": "field names the choice the window\u0027s command or a flag carries, one arm per choice, as install.json and the window\u0027s commands spell it; the gmail arm now parses name:address:project.",
+        "fingerprint": "ae93d21f84091c38a0fcf08ea5d0cd45bd640c40014dab159a9fe9c9ef905220",
         "value": 1
       }
     },
@@ -2236,6 +2236,58 @@
         "fingerprint": "566706a6af92a618c1ac12c555a115748cf178b17f6b4165cd54da22195f0c25",
         "value": 29
       }
+    },
+    {
+      "id": "0000282",
+      "check": "cyclomatic",
+      "symbol": "brain-installer::BrainInstaller.GmailConnections.Stages(Account, State, bool)",
+      "fingerprint": "1d79ddb76dabadb60da51b57fe5660a0578e88900606979766981a0486743d40",
+      "value": 12,
+      "resolution": null
+    },
+    {
+      "id": "0000283",
+      "check": "split-complexity",
+      "symbol": "brain-installer::BrainInstaller.GmailConnections.Login(string, CancellationToken)",
+      "fingerprint": "1463183fcb7ca064187939601a6b7329023deb55ada984b859be047fa873f377",
+      "value": 15,
+      "resolution": {
+        "reason": "Login runs one login in its order: claim the connection, wait on Google, keep the token, check it. Keep decides whether the token may be stored at all, and Refused and NeverBack put the two ways a login fails, a refusal and no answer, into words with the page that fixes it; each is one outcome the window shows.",
+        "fingerprint": "1463183fcb7ca064187939601a6b7329023deb55ada984b859be047fa873f377",
+        "value": 15
+      }
+    },
+    {
+      "id": "0000284",
+      "check": "split-complexity",
+      "symbol": "brain-gmail::Brain.Gmail.GoogleOAuth.Login(Account, OAuthClient, string, Func\u003CUri, Task\u003E, CancellationToken)",
+      "fingerprint": "fef10580d82c5a435adfdb1186fd092aae9be438c384654c9281e22123dc03a6",
+      "value": 11,
+      "resolution": {
+        "reason": "Login is the OAuth flow in its order; ConsentUri builds the consent page, AwaitCode answers the browser until Google\u0027s answer arrives, and Granted reads and checks the tokens. Each is one step of the flow with its own refusals.",
+        "fingerprint": "fef10580d82c5a435adfdb1186fd092aae9be438c384654c9281e22123dc03a6",
+        "value": 11
+      }
+    },
+    {
+      "id": "0000285",
+      "check": "control-coupling",
+      "symbol": "brain-installer::BrainInstaller.GoogleConsole.Page(string)",
+      "fingerprint": "a1a284670f4878bea790b293022c1c3d479c3373b30a597e7f8b796b762fca94",
+      "value": 1,
+      "resolution": {
+        "reason": "id names a console page, as the window\u0027s command carries it; the one branch is that projectcreate is opened before the project exists, so it alone has no project= in its address.",
+        "fingerprint": "a1a284670f4878bea790b293022c1c3d479c3373b30a597e7f8b796b762fca94",
+        "value": 1
+      }
+    },
+    {
+      "id": "0000286",
+      "check": "control-coupling",
+      "symbol": "brain-installer::BrainInstaller.GoogleConsole.Meaning(string)",
+      "fingerprint": "aaf1dc1a2781281fbaebc8723525af9d77e05e52f5926b590d6d57ad72df5afd",
+      "value": 1,
+      "resolution": null
     }
   ]
 }

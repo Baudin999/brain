@@ -70,7 +70,10 @@ The window has three sections, which `1`, `2` and `3` reach:
 3. **Gmail.** The guided setup of the read-only Gmail connections, below.
 
 Continue, or Enter, builds what is not built yet, makes every change, registers each Gmail connection that works,
-restarts a running window of this brain on the new build, and stores every choice. It makes the changes you continued
+restarts a running window of this brain on the new build, and stores every choice. While it runs, the continue shows
+the step it is on and where each build target stands. When it cannot start, the reason shows beside it, and a replace
+or keep still to answer is brought into view. Enter in a text field belongs to that field; from anywhere else, a file
+field included, it is continue. It makes the changes you continued
 on and no others: when they moved during the build, such as a CLAUDE.md of your own that appeared, it makes none and
 shows them again. No choice changes while a build or an install runs. Closing the window lets a running install
 finish, and the installer exits non-zero when the install failed or you stopped it with Ctrl-C.
@@ -90,7 +93,7 @@ opens on them. `--settings <path>` reads and writes another file. A flag presets
 | `--replace-claude-md`, `--keep-claude-md` | replace or keep your own CLAUDE.md |
 | `--replace-settings`, `--keep-settings` | replace or keep your own settings.json |
 | `--aot`, `--jit` | the kind of build |
-| `--gmail <names>` | the Gmail connections, comma-separated |
+| `--gmail <list>` | the Gmail connections, comma-separated, each `name`, `name:address` or `name:address:project-id` |
 
 install.json holds choices only, never a secret. The installer keeps its window's own files, its key, launch files,
 browser profile and log, in `${XDG_STATE_HOME:-~/.local/state}/brain-installer`, never in the data repo, which may not
@@ -168,29 +171,51 @@ first install.
 
 The Gmail section sets up each read-only connection, a [brain-gmail](../src/plugins/gmail/README.md) server for one
 account. A connection has a local name of your choosing, in lowercase and hyphens: `work` becomes the scheme
-`gmail-work` and the server `brain-gmail-work`. The section lists each connection with its name, its address and
-whether it works, and the one next step it needs:
+`gmail-work` and the server `brain-gmail-work`. It is for one Google account, by its address, and its OAuth client
+lives in one Google Cloud project, by its ID, such as `brain-work-518511`: the ID, not the project's name. The form
+that adds a connection asks for all three; the project ID can follow when you have no project yet.
 
-1. No OAuth client yet: it opens each Cloud console page in turn and says what to click there, then takes the client
-   JSON you downloaded. The client is your own, in your own Google Cloud project.
-2. No token: it runs the login, opening Google's consent page itself, and waits for Google to send the browser back to
-   it on 127.0.0.1. It asks for `gmail.readonly` only, and refuses a login that Google granted more.
-3. It reads the account's address from Gmail's profile and stores it beside the token. A second local name for an
-   address another connection holds is refused, and its token removed.
-4. It makes one test call. When Google refuses it, the step names why and fixes it. The Gmail API not enabled opens the
-   enable page Google's error names, and you press done once it is on. A scope not granted runs the consent again. A
-   revoked or expired token logs in again.
+Every Cloud console page the section opens carries `authuser=<address>&project=<project id>`, so the browser opens it
+as that account on that project, whichever account it signed in first and whichever project was selected last. The
+address is used, not the account's number, because the number changes as accounts sign in and out.
 
-Only a connection that works is registered, each step skipped when it is registered the same already:
-`claude mcp add --scope user brain-gmail-<name> -- <checkout>/cache/plugins/gmail/brain-gmail serve <name>`, and
-`brain connector add gmail-<name> brain-gmail-<name>`. A connection that works before brain is built is registered by
-the install.
+Each connection lists its stages, each done, failed, next or still to come, says in words what to do now, and shows
+the controls of each stage not done yet:
+
+1. **Google account and Cloud project.** No project yet: the section opens the page that creates one, as the account.
+2. **OAuth client.** It opens each console page in turn and says what to click there: enable the Gmail API, set up the
+   consent screen, allow `gmail.readonly`, create a Desktop app client. It takes the client as the JSON Google lets you
+   download, or as the client ID and secret pasted into two fields. It refuses a client ID that is not a Google client
+   ID, digits, a dash and more ending in `.apps.googleusercontent.com`, and an empty or placeholder secret, before any
+   login. When the JSON names its project, it must be the connection's.
+3. **Log in.** It opens Google's consent page with `prompt=select_account consent` and `login_hint=<address>`: Google's
+   account chooser shows with the account picked, and you can still switch. It asks for `gmail.readonly` only and
+   refuses a login that Google granted more. Before storing the token it reads Gmail's profile: a login as another
+   account, or as an address another connection holds, stores nothing and says which account Google used and how to
+   pick the other. When Gmail cannot say yet, such as with its API not enabled, the token is stored and the check
+   refuses and removes it once Gmail names another address.
+4. **Gmail reads.** It makes one test call. The Gmail API not enabled opens the enable page Google's error names, as
+   the account, and you press done once it is on. A scope not granted runs the consent again. A revoked or expired
+   token logs in again.
+5. **Registered.** Only a connection that works is registered, each step skipped when it is registered the same already:
+   `claude mcp add --scope user brain-gmail-<name> -- <checkout>/cache/plugins/gmail/brain-gmail serve <name>`, and
+   `brain connector add gmail-<name> brain-gmail-<name>`. A connection that works before brain is built is registered
+   by the install.
+
+When Google refuses a login on its redirect, the section says what the error means and opens the page that fixes it:
+`access_denied`, you pressed Cancel or the app is in Testing without the account as a test user; `org_internal`, an
+Internal consent screen and an account outside its organisation; `admin_policy_enforced`, a Workspace admin that does
+not let apps read mail; `invalid_client`, a client ID Google does not know. Google shows some of these on its own error
+page and never sends the browser back. While a login waits, the section lists them with the page that fixes each, and
+the login can be cancelled, which frees the section and names `invalid_client` as the likeliest cause. A login that does
+not come back within ten minutes ends the same way.
 
 The installer opens each Google page in your own browser, with `xdg-open`, or `open` on macOS, or the program
 `BRAIN_OPEN` names.
 
 The secrets stay in `${XDG_CONFIG_HOME:-~/.config}/brain-gmail/<name>.json`, mode 0600: the client id and secret, the
-refresh token and the address. They are never in install.json and never in git.
+refresh token and the address. They are never in install.json and never in git. install.json keeps each connection's
+name, address and project ID, which are not secrets.
 
 ## Uninstall
 

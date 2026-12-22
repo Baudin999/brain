@@ -13,7 +13,7 @@ public sealed class OptionsTests : IDisposable
         var options = InstallerOptions.Parse(
         [
             "--settings", Path.Combine(temp.Root, "other.json"), "--publish", "--development", "--harness-parts", "CLAUDE.md,hooks",
-            "--permission-mode", "plan", "--data", temp.Data, "--keep-claude-md", "--replace-settings", "--jit", "--gmail", "work,private",
+            "--permission-mode", "plan", "--data", temp.Data, "--keep-claude-md", "--replace-settings", "--jit", "--gmail", "work:me@example.com:brain-work-518511,private",
         ], temp.Home);
 
         Assert.Equal(Path.Combine(temp.Root, "other.json"), options.Settings);
@@ -26,7 +26,7 @@ public sealed class OptionsTests : IDisposable
         Assert.True(presets.KeepClaudeMd);
         Assert.False(presets.KeepSettings);
         Assert.False(presets.Aot);
-        Assert.Equal(["work", "private"], presets.Gmail);
+        Assert.Equal([new GmailChoice("work", "me@example.com", "brain-work-518511"), new GmailChoice("private")], presets.Gmail);
     }
 
     [Theory]
@@ -34,6 +34,8 @@ public sealed class OptionsTests : IDisposable
     [InlineData("--permission-mode", "yolo")]
     [InlineData("--harness-parts", "settings")]
     [InlineData("--gmail", "Work")]
+    [InlineData("--gmail", "work:not-an-address")]
+    [InlineData("--gmail", "work:me@example.com:Brain Work")]
     [InlineData("--data")]
     [InlineData("--data", "relative/brain")]
     public void AFlagItDoesNotKnowOrAValueOutOfRangeIsRefused(params string[] args) =>
@@ -56,7 +58,7 @@ public sealed class OptionsTests : IDisposable
     public void TheChoicesRoundTripAndAPresetTakesThePlaceOfOne()
     {
         var file = new ChoicesFile(temp.Choices);
-        var stored = new InstallChoices { Development = false, Mode = "plan", Data = temp.Data, KeepSettings = true, Aot = true, Gmail = ["work"] };
+        var stored = new InstallChoices { Development = false, Mode = "plan", Data = temp.Data, KeepSettings = true, Aot = true, Gmail = [new GmailChoice("work", "me@example.com", "brain-work-518511")] };
 
         file.Save(stored);
         var loaded = file.Load().With(new InstallChoices { Mode = "acceptEdits" });
@@ -66,7 +68,7 @@ public sealed class OptionsTests : IDisposable
         Assert.Equal(temp.Data, loaded.Data);
         Assert.True(loaded.KeepSettings);
         Assert.Null(loaded.KeepClaudeMd);
-        Assert.Equal(["work"], loaded.Gmail);
+        Assert.Equal([new GmailChoice("work", "me@example.com", "brain-work-518511")], loaded.Gmail);
         Assert.DoesNotContain("keepClaudeMd", File.ReadAllText(temp.Choices), StringComparison.Ordinal);
     }
 

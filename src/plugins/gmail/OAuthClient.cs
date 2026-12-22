@@ -1,9 +1,13 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Brain.Gmail;
 
-/// <summary>The OAuth client the user created in Google Cloud: a Desktop app client, read from the JSON Google lets him download.</summary>
-internal sealed record OAuthClient(string Id, string Secret)
+/// <summary>
+/// The OAuth client the user created in Google Cloud: a Desktop app client, read from the JSON Google lets him download
+/// or from its ID and secret as he copied them. <see cref="Project"/> is the Cloud project the JSON names, or null.
+/// </summary>
+internal sealed partial record OAuthClient(string Id, string Secret, string? Project = null)
 {
     public static OAuthClient Read(string path)
     {
@@ -24,14 +28,57 @@ internal sealed record OAuthClient(string Id, string Secret)
             throw new GmailException($"{source} is not a Desktop app OAuth client: create one of type Desktop app and download its JSON");
         }
 
-        var id = installed.Value.TryGetProperty("client_id", out var idValue) ? idValue.GetString() : null;
-        var secret = installed.Value.TryGetProperty("client_secret", out var secretValue) ? secretValue.GetString() : null;
-        if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(secret))
+        var id = Text(installed.Value, "client_id");
+        var secret = Text(installed.Value, "client_secret");
+        var project = Text(installed.Value, "project_id");
+        if (string.IsNullOrEmpty(project))
         {
-            throw new GmailException($"{source} has no client_id or client_secret");
+            project = null;
         }
 
-        return new OAuthClient(id, secret);
+        return Checked(id, secret, project, source);
+    }
+
+    /// <summary>The client of <paramref name="id"/> and <paramref name="secret"/>, as the user copied them from the Clients page.</summary>
+    public static OAuthClient Pasted(string id, string secret)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        ArgumentNullException.ThrowIfNull(secret);
+        return Checked(id.Trim(), secret.Trim(), null, "the client you pasted");
+    }
+
+    /// <summary>
+    /// The client, refused before any login when its ID is not a Google client ID or its secret is empty or a
+    /// placeholder, such as the <c>&lt;your client id&gt;</c> of a template: Google would only answer invalid_client.
+    /// </summary>
+    private static OAuthClient Checked(string? id, string? secret, string? project, string source)
+    {
+        if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(secret))
+        {
+            throw new GmailException($"{source} has no client ID or client secret");
+        }
+
+        if (!ClientIdShape().IsMatch(id))
+        {
+            throw new GmailException($"{source} has the client ID \"{id}\", which is not a Google client ID: copy the one on the Clients page of your project, digits, a dash and more, ending in .apps.googleusercontent.com");
+        }
+
+        if (!SecretShape().IsMatch(secret))
+        {
+            throw new GmailException($"{source} has a client secret that is a placeholder or holds spaces: copy the secret on the Clients page of your project");
+        }
+
+        return new OAuthClient(id, secret, project);
+    }
+
+    private static string? Text(JsonElement installed, string name)
+    {
+        if (!installed.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String)
+        {
+            return null;
+        }
+
+        return value.GetString();
     }
 
     /// <summary>The <c>installed</c> object a Desktop app client's JSON holds, or null when it holds none.</summary>
@@ -57,4 +104,10 @@ internal sealed record OAuthClient(string Id, string Secret)
             return null;
         }
     }
+
+    [GeneratedRegex(@"^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$")]
+    private static partial Regex ClientIdShape();
+
+    [GeneratedRegex(@"^[^\s<>]+$")]
+    private static partial Regex SecretShape();
 }

@@ -11,6 +11,9 @@ namespace Brain.Gmail;
 /// <summary>An access token and the moment it stops working.</summary>
 internal sealed record AccessToken(string Value, DateTimeOffset Expires);
 
+/// <summary>What a login brings back: the refresh token to store, and the access token Google gave with it.</summary>
+internal sealed record Grant(string Refresh, AccessToken Access);
+
 /// <summary>
 /// Google's OAuth for an installed app: a login through the browser with a loopback redirect and PKCE, and the refresh of
 /// an access token. It asks for <see cref="Scope"/> and nothing else, so Google itself refuses every write.
@@ -24,9 +27,12 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
 
     /// <summary>
     /// Runs the login for one account: <paramref name="open"/> is handed the consent URL, Google redirects the browser to a
-    /// listener on 127.0.0.1, and the code it carries is traded for a refresh token, which is returned.
+    /// listener on 127.0.0.1, and the code it carries is traded for the tokens, which are returned. The consent page
+    /// always shows Google's account chooser; <paramref name="hint"/>, the address the login is for, preselects it there.
+    /// A refusal Google sends back on the redirect throws, carrying Google's error code.
     /// </summary>
-    public async Task<string> Login(Account account, OAuthClient client, Func<Uri, Task> open, CancellationToken cancel)
+    // navarone: 0000284
+    public async Task<Grant> Login(Account account, OAuthClient client, string? hint, Func<Uri, Task> open, CancellationToken cancel)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(open);
@@ -37,7 +43,7 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
         using var listener = new HttpListener();
         listener.Prefixes.Add(redirect.ToString());
         listener.Start();
-        await open(ConsentUri(client, redirect, verifier, state)).ConfigureAwait(false);
+        await open(ConsentUri(client, hint, redirect, verifier, state)).ConfigureAwait(false);
         var code = await AwaitCode(listener, state, cancel).ConfigureAwait(false);
 
         using var token = await Token(
@@ -53,7 +59,7 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
             },
             cancel).ConfigureAwait(false);
 
-        return Granted(token.RootElement);
+        return Granted(token.RootElement, clock.GetUtcNow());
     }
 
     /// <summary>A fresh access token for <paramref name="account"/>, from the refresh token of its <paramref name="login"/>.</summary>
@@ -73,10 +79,7 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
                     ["client_secret"] = login.ClientSecret,
                 },
                 cancel).ConfigureAwait(false);
-            var root = token.RootElement;
-            var value = root.GetProperty("access_token").GetString() ?? string.Empty;
-            var seconds = root.GetProperty("expires_in").GetInt32();
-            return new AccessToken(value, clock.GetUtcNow().AddSeconds(seconds));
+            return Access(token.RootElement, clock.GetUtcNow());
         }
         catch (GmailException refused) when (refused.GoogleError == "invalid_grant")
         {
@@ -84,7 +87,11 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
         }
     }
 
-    private static Uri ConsentUri(OAuthClient client, Uri redirect, string verifier, string state)
+    /// <summary>
+    /// The consent page: <c>prompt</c> is a space-delimited list, so Google shows its account chooser and then the
+    /// consent, and <c>login_hint</c> preselects the account the login is for.
+    /// </summary>
+    private static Uri ConsentUri(OAuthClient client, string? hint, Uri redirect, string verifier, string state)
     {
         var challenge = Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
         var query = HttpUtility.ParseQueryString(string.Empty);
@@ -96,7 +103,12 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
         query["code_challenge_method"] = "S256";
         query["state"] = state;
         query["access_type"] = "offline";
-        query["prompt"] = "consent";
+        query["prompt"] = "select_account consent";
+        if (!string.IsNullOrEmpty(hint))
+        {
+            query["login_hint"] = hint;
+        }
+
         return new UriBuilder(AuthEndpoint) { Query = query.ToString() }.Uri;
     }
 
@@ -110,8 +122,10 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
             var error = query["error"];
             if (error is not null)
             {
-                await Answer(context, HttpStatusCode.OK, "The login was refused. You can close this tab.").ConfigureAwait(false);
-                throw new GmailException($"Google refused the login: {error}");
+                await Answer(context, HttpStatusCode.OK, $"Google refused the login: {error}. Go back to where you started the login: it says why and what fixes it. You can close this tab.").ConfigureAwait(false);
+                var description = query["error_description"];
+                var said = string.IsNullOrEmpty(description) ? error : $"{error}: {description}";
+                throw new GmailException($"Google refused the login: {said}") { GoogleError = error };
             }
 
             var code = query["code"];
@@ -142,8 +156,8 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
         context.Response.Close();
     }
 
-    /// <summary>The refresh token of Google's answer, refused when Google granted more than read-only mail or gave none.</summary>
-    private static string Granted(JsonElement token)
+    /// <summary>The tokens of Google's answer, refused when Google granted more than read-only mail or gave no refresh token.</summary>
+    private static Grant Granted(JsonElement token, DateTimeOffset now)
     {
         var scope = token.TryGetProperty("scope", out var granted) ? granted.GetString() : null;
         if (scope != Scope)
@@ -157,7 +171,14 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
             throw new GmailException("Google gave no refresh token; remove brain-gmail's access at myaccount.google.com/permissions and log in again");
         }
 
-        return refresh;
+        return new Grant(refresh, Access(token, now));
+    }
+
+    private static AccessToken Access(JsonElement token, DateTimeOffset now)
+    {
+        var value = token.GetProperty("access_token").GetString() ?? string.Empty;
+        var seconds = token.GetProperty("expires_in").GetInt32();
+        return new AccessToken(value, now.AddSeconds(seconds));
     }
 
     /// <summary>

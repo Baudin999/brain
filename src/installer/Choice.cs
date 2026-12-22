@@ -47,7 +47,7 @@ internal static class Choice
             KeepClaudeMd => choices with { KeepClaudeMd = Bool(value) },
             KeepSettings => choices with { KeepSettings = Bool(value) },
             Aot => choices with { Aot = Bool(value) },
-            Gmail => choices with { Gmail = NamesOf(value) },
+            Gmail => choices with { Gmail = ConnectionsOf(value) },
             _ => throw new InstallerException($"there is no choice {field}"),
         };
     }
@@ -110,15 +110,27 @@ internal static class Choice
         return Path.GetFullPath(path);
     }
 
-    /// <summary>The connections' local names, each lowercase-hyphenated.</summary>
-    private static string[] NamesOf(string list)
+    /// <summary>
+    /// The connections, comma-separated, each its local name, lowercase-hyphenated, then optionally a colon and the
+    /// account's address, and another colon and the Cloud project ID: <c>work:me@example.com:brain-work-518511</c>.
+    /// </summary>
+    private static List<GmailChoice> ConnectionsOf(string list)
     {
-        var names = list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        foreach (var name in names)
+        var connections = new List<GmailChoice>();
+        foreach (var each in list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            GmailConnections.Named(name);
+            var parts = each.Split(':', StringSplitOptions.TrimEntries);
+            if (parts.Length > 3)
+            {
+                throw new InstallerException($"{each} is not name, name:address or name:address:project");
+            }
+
+            var name = GmailConnections.Named(parts[0]).Name;
+            var email = GmailConnections.EmailOf(parts.ElementAtOrDefault(1));
+            var project = GmailConnections.ProjectOf(parts.ElementAtOrDefault(2));
+            connections.Add(new GmailChoice(name, email, project));
         }
 
-        return names;
+        return connections;
     }
 }

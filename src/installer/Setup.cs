@@ -148,16 +148,25 @@ internal sealed class Setup
                 StartInstall(cancel);
                 break;
             case "gmail-add":
-                gmail.Add(Arg(args, "name"));
+                gmail.Add(Arg(args, "name"), Arg(args, "email"), Arg(args, "project"));
+                break;
+            case "gmail-account":
+                gmail.ChangeAccount(Arg(args, "name"), Arg(args, "email"), Arg(args, "project"));
                 break;
             case "gmail-console":
-                gmail.OpenConsole(Arg(args, "step"));
+                gmail.OpenConsole(Arg(args, "name"), Arg(args, "page"));
                 break;
             case "gmail-client":
                 gmail.Client(Arg(args, "name"), Arg(args, "json"));
                 break;
+            case "gmail-client-id":
+                gmail.Client(Arg(args, "name"), Arg(args, "id"), Arg(args, "secret"));
+                break;
             case "gmail-login":
                 StartConnect(Arg(args, "name"), gmail.Login, cancel);
+                break;
+            case "gmail-cancel":
+                gmail.Cancel(Arg(args, "name"));
                 break;
             case "gmail-fix":
                 gmail.OpenFix(Arg(args, "name"));
@@ -518,8 +527,8 @@ internal sealed class Setup
     {
         lock (gate)
         {
-            var names = (choices.Gmail ?? []).Append(name).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
-            choices = choices with { Gmail = names };
+            var names = Remembered().Append(name).Distinct(StringComparer.Ordinal);
+            choices = choices with { Gmail = Connections(names) };
         }
     }
 
@@ -530,7 +539,7 @@ internal sealed class Setup
         lock (gate)
         {
             var chosen = Chosen();
-            var names = gmail.Names().Where(gmail.Works).Union(choices.Gmail ?? []).Order(StringComparer.Ordinal).ToList();
+            var names = gmail.Names().Where(gmail.Works).Union(Remembered(), StringComparer.Ordinal);
             stored = new InstallChoices
             {
                 Development = chosen.Development,
@@ -540,7 +549,7 @@ internal sealed class Setup
                 KeepClaudeMd = chosen.KeepClaudeMd,
                 KeepSettings = chosen.KeepSettings,
                 Aot = chosen.Aot,
-                Gmail = names,
+                Gmail = Connections(names),
             };
             choices = stored;
         }
@@ -548,6 +557,13 @@ internal sealed class Setup
         file.Save(stored);
         Say("stored     every choice in " + file.Path);
     }
+
+    /// <summary>The names of the connections install.json keeps.</summary>
+    private IEnumerable<string> Remembered() => (choices.Gmail ?? []).Select(connection => connection.Name);
+
+    /// <summary>The connections <paramref name="names"/> names, each as install.json keeps it, in the order of their names.</summary>
+    private List<GmailChoice> Connections(IEnumerable<string> names) =>
+        [.. names.Order(StringComparer.Ordinal).Select(gmail.Remembered)];
 
     private void Finish(string to)
     {

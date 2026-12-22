@@ -5,7 +5,8 @@ namespace BrainInstaller.Tests;
 /// <summary>
 /// The machine in a test: every program run is recorded and answered as it says, and every page opened is recorded.
 /// A build writes the binary its project names into the folder it publishes to; the stamp is stamp-1. A consent page
-/// opened is answered as the browser would once the user allows the access, unless the test says it is not.
+/// opened is answered as the browser would once the user allows the access, unless the test says it is not or that
+/// Google refuses it.
 /// </summary>
 internal sealed class FakeMachine : IMachine, IDisposable
 {
@@ -20,6 +21,9 @@ internal sealed class FakeMachine : IMachine, IDisposable
 
     /// <summary>The code the browser brings back from Google's consent page; null leaves the consent unanswered.</summary>
     public string? ConsentCode { get; set; } = "code-1";
+
+    /// <summary>The error Google sends the browser back with in place of a code, such as access_denied; null sends the code.</summary>
+    public string? ConsentError { get; set; }
 
     public List<Task<HttpResponseMessage>> Redirects { get; } = [];
 
@@ -66,7 +70,13 @@ internal sealed class FakeMachine : IMachine, IDisposable
         }
 
         var asked = HttpUtility.ParseQueryString(page.Query);
-        var answer = new UriBuilder(asked["redirect_uri"]!) { Query = $"code={ConsentCode}&state={asked["state"]}" }.Uri;
+        var said = $"code={ConsentCode}";
+        if (ConsentError is not null)
+        {
+            said = $"error={ConsentError}";
+        }
+
+        var answer = new UriBuilder(asked["redirect_uri"]!) { Query = $"{said}&state={asked["state"]}" }.Uri;
         Redirects.Add(browser.GetAsync(answer));
     }
 

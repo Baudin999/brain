@@ -14,7 +14,8 @@ const SESSION_KEY = 'installer.session';
 const SECTIONS = ['build', 'settings', 'gmail'];
 
 // The window's state: the installer's, as the last query returned it, and the window's own: the section the keys are
-// in, the command the server refused last, and why the window shut.
+// in, the command the server refused last with its arguments and why, shown beside the control that ran it, and why
+// the window shut.
 const installer = {
   session: null,
   view: null,
@@ -43,9 +44,12 @@ serverCommand('build', 'Build brain and its plugins');
 serverCommand('install', 'Continue: install brain');
 serverCommand('choose', 'Make a choice');
 serverCommand('gmail-add', 'Add a Gmail connection');
-serverCommand('gmail-console', 'Open a step of the Google Cloud console');
-serverCommand('gmail-client', 'Take the OAuth client');
+serverCommand('gmail-account', 'Say which Google account and Cloud project a connection is for');
+serverCommand('gmail-console', 'Open a page of the Google Cloud console as the connection\'s account');
+serverCommand('gmail-client', 'Take the OAuth client from its JSON');
+serverCommand('gmail-client-id', 'Take the OAuth client from its ID and secret');
 serverCommand('gmail-login', 'Log a connection in');
+serverCommand('gmail-cancel', 'Cancel a login that waits on Google');
 serverCommand('gmail-fix', 'Open the page that fixes a connection');
 serverCommand('gmail-done', 'Done: check the connection again');
 serverCommand('gmail-check', 'Check a connection');
@@ -62,7 +66,7 @@ const keymap = [
   { key: 'm', command: 'choose', args: (state) => ({ field: 'mode', value: nextMode(state) }) },
   { key: 'r', command: 'choose', args: (state) => ({ field: firstAsk(state), value: 'false' }), when: (state) => firstAsk(state) !== null },
   { key: 'k', command: 'choose', args: (state) => ({ field: firstAsk(state), value: 'true' }), when: (state) => firstAsk(state) !== null },
-  { key: 'Enter', command: 'install', args: () => ({}), when: (state) => canContinue(state) },
+  { key: 'Enter', command: 'install', args: () => ({}), when: (state) => !busy(state) },
   { key: 'l', command: 'gmail-login', args: (state) => ({ name: current(state, 'login').name }), when: (state) => current(state, 'login') !== null },
   { key: 'o', command: 'gmail-fix', args: (state) => ({ name: current(state, 'api').name }), when: (state) => current(state, 'api') !== null },
   { key: 'Shift+D', command: 'gmail-done', args: (state) => ({ name: current(state, 'api').name }), when: (state) => current(state, 'api') !== null },
@@ -94,12 +98,6 @@ function busy(state) {
   return state.view.status === 'installing' || state.view.build.running;
 }
 
-function canContinue(state) {
-  if (busy(state)) return false;
-  if (state.view.settings.refusal) return false;
-  return chosen(state).asks.length === 0;
-}
-
 // ---- Executing ----
 
 async function execute(name, args = {}) {
@@ -109,9 +107,15 @@ async function execute(name, args = {}) {
   try {
     await found.run(installer, args);
   } catch (error) {
-    installer.refused = error.message;
+    installer.refused = { name, args, message: error.message };
   }
   draw();
+  if (installer.refused?.name === 'install') showAsk();
+}
+
+// A refused continue waits on an answer: the first replace or keep the user must still give is brought into view.
+function showAsk() {
+  document.querySelector('.installer-own')?.scrollIntoView({ block: 'center' });
 }
 
 async function post(name, args) {
@@ -138,10 +142,19 @@ function keyName(event) {
   return parts.join('+');
 }
 
+// True when the key belongs to the element it was typed in: text typed in a field, or Enter and space on a button,
+// which press it. A file field takes no typing, so the keys go on to the keymap.
+function ownKey(event) {
+  const target = event.target;
+  if (target instanceof HTMLTextAreaElement) return true;
+  if (target instanceof HTMLInputElement) return target.type !== 'file';
+  if (target instanceof HTMLButtonElement) return event.key === 'Enter' || event.key === ' ';
+  return false;
+}
+
 function onKey(event) {
   if (!installer.view || installer.shut) return;
-  const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
-  if (typing) return;
+  if (ownKey(event)) return;
   const key = keyName(event);
   const binding = keymap.find((each) => each.key === key && (!each.when || each.when(installer)));
   if (!binding) return;
@@ -173,17 +186,30 @@ function page(state) {
               <kbd>${at + 1}</kbd> ${sectionTitle(section)}</button>`)}
         </nav>
       </header>
-      ${state.refused ? html`<p class="installer-problem" role="alert">${state.refused}</p>` : nothing}
+      ${state.refused && !placed(state.refused) ? html`<p class="installer-problem" role="alert">${state.refused.message}</p>` : nothing}
       ${view.problem ? html`<p class="installer-problem" role="alert">${view.problem}</p>` : nothing}
       <main class="installer-main">
         ${aboutView(view)}
         ${buildView(view)}
         ${settingsView(view)}
-        ${gmailView(view)}
+        ${gmailView(state)}
         ${continueView(state)}
         ${logView(view)}
       </main>
     </div>`;
+}
+
+// True when the refused command has a place of its own to say why: the continue, and each Gmail connection or the
+// form that adds one.
+function placed(refused) {
+  return refused.name === 'install' || refused.name.startsWith('gmail-');
+}
+
+// Why the server refused the command, beside the control that ran it, when it says the refusal is that control's.
+function refusedHere(state, is) {
+  const refused = state.refused;
+  if (!refused || !is(refused)) return nothing;
+  return html`<p class="installer-problem" role="alert">${refused.message}</p>`;
 }
 
 function sectionTitle(section) {
@@ -340,63 +366,160 @@ function ownView(own, change) {
     </div>`;
 }
 
-function gmailView(view) {
-  const gmail = view.gmail;
+function gmailView(state) {
+  const gmail = state.view.gmail;
   return html`
     <section id="gmail" class="installer-section" aria-labelledby="gmail-title">
       <h2 id="gmail-title" class="installer-section-title">Gmail</h2>
-      <p class="installer-muted">A connection lets Claude read one Gmail account, read-only, through brain's own MCP server. Its local name, such as work, becomes the scheme gmail-work and the server brain-gmail-work. Its token stays in ${gmail.store}, readable by you only.</p>
+      <p class="installer-muted">A connection lets Claude read one Gmail account, read-only, through brain's own MCP server. Its local name, such as work, becomes the scheme gmail-work and the server brain-gmail-work. Its OAuth client and token stay in ${gmail.store}, readable by you only.</p>
       <ul class="installer-connections">
-        ${gmail.connections.map((connection) => connectionView(gmail, connection))}
+        ${gmail.connections.map((connection) => connectionView(state, connection))}
       </ul>
-      <div class="field-row">
-        <div class="field-row-label">
-          <span>New connection</span>
-          <span class="field-row-hint">A local name, lowercase and hyphens, then Enter.</span>
-        </div>
-        <div class="field-row-controls">
-          <input class="field mono installer-input" aria-label="New connection" placeholder="work"
-            @keydown=${(event) => { if (event.key === 'Enter') execute('gmail-add', { name: event.target.value.trim() }); }}>
-        </div>
-      </div>
+      ${addView(state)}
     </section>`;
 }
 
-function connectionView(gmail, connection) {
+// The values of a form's fields, by their names.
+function fields(event) {
+  event.preventDefault();
+  return Object.fromEntries(new FormData(event.target));
+}
+
+function addView(state) {
+  return html`
+    <form class="installer-form" aria-label="New connection" @submit=${(event) => addConnection(event)}>
+      <h3 class="installer-subtitle">New connection</h3>
+      <label class="installer-label">Local name <span class="installer-muted">lowercase and hyphens</span>
+        <input class="field mono installer-input" name="name" placeholder="work" required></label>
+      <label class="installer-label">Google account <span class="installer-muted">the address of the account whose mail Claude reads</span>
+        <input class="field mono installer-input" name="email" type="email" placeholder="you@example.com" required></label>
+      <label class="installer-label">Cloud project ID <span class="installer-muted">the ID, not the name, as the console's project picker shows it; leave it empty when you have no project yet</span>
+        <input class="field mono installer-input" name="project" placeholder="brain-work-518511"></label>
+      <div><button class="button highlight" type="submit">Add the connection</button></div>
+      ${refusedHere(state, (refused) => refused.name === 'gmail-add')}
+    </form>`;
+}
+
+// Adds the connection the form names, and empties the form once the server took it.
+async function addConnection(event) {
+  const form = event.target;
+  await execute('gmail-add', fields(event));
+  if (!installer.refused) form.reset();
+}
+
+function connectionView(state, connection) {
+  const mine = (refused) => refused.name.startsWith('gmail-') && refused.args.name === connection.name;
   return html`
     <li class="installer-connection" data-health=${connection.health}>
       <div class="installer-target-head">
         <span class="installer-target-name">${connection.name}</span>
-        <span class="installer-muted">${connection.address ?? 'no address yet'} · ${connection.scheme} · ${connection.server}</span>
+        <span class="installer-muted">${connection.email ?? 'no account yet'} · ${connection.project ?? 'no project yet'} · ${connection.scheme} · ${connection.server}</span>
         <span class="chip">${connection.health}${connection.registered ? ' · registered' : ''}</span>
       </div>
+      <ol class="installer-stages">
+        ${connection.stages.map((stage) => html`<li data-state=${stage.state}><span class="chip">${stage.state}</span> ${stage.title}</li>`)}
+      </ol>
       <p>${connection.detail}</p>
-      ${stepView(gmail, connection)}
+      ${refusedHere(state, mine)}
+      ${connection.stages.map((stage) => stageView(connection, stage))}
     </li>`;
 }
 
-function stepView(gmail, connection) {
+// A stage's controls: open while it is not done, and folded once it is, where the account and the client can change.
+function stageView(connection, stage) {
+  const body = stageBody(connection, stage.id);
+  if (body === nothing) return nothing;
+  if (stage.state !== 'done') return html`<div class="installer-stage"><h4 class="installer-subtitle">${stage.title}</h4>${body}</div>`;
+  if (stage.id !== 'account' && stage.id !== 'client') return nothing;
+  return html`<details class="installer-stage"><summary class="fold">${stage.title}: change it</summary>${body}</details>`;
+}
+
+function stageBody(connection, id) {
+  if (id === 'account') return accountView(connection);
+  if (id === 'client') return clientView(connection);
+  if (id === 'login') return loginView(connection);
+  if (id === 'check') return checkView(connection);
+  return nothing;
+}
+
+function accountView(connection) {
   const name = connection.name;
-  if (connection.step === 'client') {
-    return html`
-      <ol class="installer-steps">
-        ${gmail.console.map((step) => html`
-          <li><button class="button" @click=${() => execute('gmail-console', { step: step.id })}>Open</button>
-            <strong>${step.title}.</strong> ${step.click}</li>`)}
-      </ol>
-      <input class="field" type="file" aria-label="The client JSON Google downloaded" accept=".json,application/json"
-        @change=${(event) => pickClient(name, event)}>`;
+  return html`
+    <form class="installer-form" aria-label="Google account and Cloud project" @submit=${(event) => execute('gmail-account', { name, ...fields(event) })}>
+      <label class="installer-label">Google account
+        <input class="field mono installer-input" name="email" type="email" .value=${connection.email ?? ''} required></label>
+      <label class="installer-label">Cloud project ID
+        <input class="field mono installer-input" name="project" .value=${connection.project ?? ''} placeholder="brain-work-518511"></label>
+      <div><button class="button" type="submit">Save</button></div>
+    </form>
+    <p class="installer-muted">No Cloud project yet: <button class="button" @click=${() => execute('gmail-console', { name, page: 'project' })}>Open</button>
+      the console as ${connection.email ?? 'your account'}, name the project brain and press Create. Its ID shows under the name; give it above.</p>
+    <p class="installer-muted mono">${connection.projectPage}</p>`;
+}
+
+function clientView(connection) {
+  const name = connection.name;
+  if (connection.console.length === 0) {
+    return html`<p class="installer-muted">Give the Cloud project ID first: the steps open the console on it.</p>`;
   }
-  if (connection.step === 'login') {
-    return html`<button class="button highlight" @click=${() => execute('gmail-login', { name })}><kbd>l</kbd> Log in with Google</button>`;
-  }
+  return html`
+    <ol class="installer-steps">
+      ${connection.console.map((step) => html`
+        <li><button class="button" @click=${() => execute('gmail-console', { name, page: step.id })}>Open</button>
+          <strong>${step.title}.</strong> ${step.click}
+          <span class="installer-muted mono">${step.page}</span></li>`)}
+    </ol>
+    ${connection.clientId ? html`<p class="installer-muted">The client now: ${connection.clientId}</p>` : nothing}
+    <label class="installer-label">The client JSON you downloaded
+      <input class="field" type="file" accept=".json,application/json" @change=${(event) => pickClient(name, event)}></label>
+    <form class="installer-form" aria-label="The client ID and secret" @submit=${(event) => execute('gmail-client-id', { name, ...fields(event) })}>
+      <span class="installer-muted">Or paste the client ID and secret from the Clients page.</span>
+      <label class="installer-label">Client ID
+        <input class="field mono installer-input" name="id" placeholder="123456789012-abc.apps.googleusercontent.com" required></label>
+      <label class="installer-label">Client secret
+        <input class="field mono installer-input" name="secret" type="password" required></label>
+      <div><button class="button" type="submit">Take the client</button></div>
+    </form>`;
+}
+
+function loginView(connection) {
+  const name = connection.name;
+  const controls = connection.waiting
+    ? html`<button class="button" @click=${() => execute('gmail-cancel', { name })}>Cancel the login</button>`
+    : html`<button class="button highlight" ?disabled=${connection.busy || !connection.clientId} @click=${() => execute('gmail-login', { name })}><kbd>l</kbd> Log in with Google</button>`;
+  return html`
+    <div class="installer-controls">
+      ${controls}
+      ${connection.fixPage && connection.step === 'login' ? html`<button class="button" @click=${() => execute('gmail-fix', { name })}>Open the page that fixes it</button>` : nothing}
+    </div>
+    ${troublesView(connection)}`;
+}
+
+// The errors Google shows on its own page, where the login never comes back from, each with the page that fixes it.
+function troublesView(connection) {
+  if (connection.troubles.length === 0) return nothing;
+  return html`
+    <details class="installer-stage" ?open=${connection.waiting}>
+      <summary class="fold">Google shows an error page instead</summary>
+      <ul class="installer-steps">
+        ${connection.troubles.map((trouble) => html`
+          <li><button class="button" @click=${() => execute('gmail-console', { name: connection.name, page: trouble.pageId })}>Open</button>
+            <strong>${trouble.code}.</strong> ${trouble.says}</li>`)}
+      </ul>
+    </details>`;
+}
+
+function checkView(connection) {
+  const name = connection.name;
   if (connection.step === 'api') {
     return html`
-      <button class="button" @click=${() => execute('gmail-fix', { name })}><kbd>o</kbd> Open the page again</button>
-      <button class="button highlight" @click=${() => execute('gmail-done', { name })}><kbd>D</kbd> Done</button>`;
+      <div class="installer-controls">
+        <button class="button" @click=${() => execute('gmail-fix', { name })}><kbd>o</kbd> Open the page again</button>
+        <button class="button highlight" @click=${() => execute('gmail-done', { name })}><kbd>D</kbd> Done</button>
+      </div>`;
   }
   if (connection.step === 'check') {
-    return html`<button class="button" @click=${() => execute('gmail-check', { name })}>Check it</button>`;
+    return html`<button class="button" ?disabled=${connection.busy} @click=${() => execute('gmail-check', { name })}>Check it</button>`;
   }
   return nothing;
 }
@@ -411,14 +534,31 @@ async function pickClient(name, event) {
 function continueView(state) {
   const view = state.view;
   const preview = view.settings.preview;
+  const running = busy(state);
+  const asks = chosen(state).asks.length;
   return html`
-    <section class="installer-section installer-continue" aria-label="Continue">
+    <section id="continue" class="installer-section installer-continue" aria-label="Continue">
       ${preview ? html`<pre class="installer-summary">${preview.continue}</pre>` : nothing}
-      ${chosen(state).asks.length > 0 ? html`<p class="installer-problem">Choose to replace or keep your own file above first.</p>` : nothing}
-      <button class="button yes" ?disabled=${!canContinue(state)} @click=${() => execute('install')}><kbd>Enter</kbd> Continue: install brain</button>
-      <span class="chip">${view.status}</span>
+      ${asks > 0 ? html`<p class="installer-problem">Choose to replace or keep your own file above first. <button class="button" @click=${showAsk}>Show it</button></p>` : nothing}
+      <div class="installer-controls">
+        <button class="button yes" ?disabled=${running} @click=${() => execute('install')}><kbd>Enter</kbd> Continue: install brain</button>
+        <span class="chip">${view.status}</span>
+      </div>
+      ${refusedHere(state, (refused) => refused.name === 'install')}
+      ${view.status === 'failed' && view.problem ? html`<p class="installer-problem" role="alert">${view.problem}</p>` : nothing}
+      ${running ? progressView(view) : nothing}
       <p class="installer-muted">brain uninstall puts everything back the way it was.</p>
     </section>`;
+}
+
+// What the install or build does now: its last line, and where each target of the build stands.
+function progressView(view) {
+  const now = view.log.at(-1) ?? 'starting';
+  return html`
+    <p class="installer-change-head" role="status">Now: ${now}</p>
+    <ul class="installer-progress">
+      ${view.build.targets.map((target) => html`<li><span class="chip">${target.status}</span> ${target.name}</li>`)}
+    </ul>`;
 }
 
 function logView(view) {

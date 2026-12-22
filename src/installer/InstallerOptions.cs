@@ -20,7 +20,7 @@ internal sealed record InstallerOptions(string? Settings, bool Publish, InstallC
           --replace-claude-md | --keep-claude-md
           --replace-settings | --keep-settings
           --aot | --jit              build brain and its plugins with Native AOT, or JIT
-          --gmail <names>            the Gmail connections, comma-separated local names
+          --gmail <list>             the Gmail connections, comma-separated, each name[:address[:project id]]
         """;
 
     /// <summary>

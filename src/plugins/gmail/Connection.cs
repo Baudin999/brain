@@ -21,6 +21,9 @@ internal enum Health
     /// <summary>The address is another account's already: one address has one local name.</summary>
     Duplicate,
 
+    /// <summary>Google logged in another account than the address the connection is for.</summary>
+    WrongAccount,
+
     /// <summary>Anything else, such as Google out of reach; the detail says what.</summary>
     Failed,
 }
@@ -32,6 +35,7 @@ internal sealed record ConnectionCheck(Health Health, string? Address, string De
 /// Checks one account the way the server will use it: the token refreshes, Gmail's profile names the account's
 /// address, which is stored beside the token, and one read of the mailbox goes through. Each refusal Google gives is
 /// told as the <see cref="Health"/> that names its fix. One address has one local name: a second name for it is refused.
+/// A connection made for one address is refused when its token reads another.
 /// </summary>
 internal static class Connection
 {
@@ -41,8 +45,9 @@ internal static class Connection
     private const string InsufficientPermissions = "insufficientPermissions";
     private const string InvalidGrant = "invalid_grant";
 
+    /// <param name="expected">The address the connection is for, or null when it names none.</param>
     // navarone: 0000255
-    public static async Task<ConnectionCheck> Check(Account account, AccountStore store, HttpClient http, TimeProvider clock, CancellationToken cancel)
+    public static async Task<ConnectionCheck> Check(Account account, AccountStore store, string? expected, HttpClient http, TimeProvider clock, CancellationToken cancel)
     {
         ArgumentNullException.ThrowIfNull(account);
         ArgumentNullException.ThrowIfNull(store);
@@ -56,14 +61,15 @@ internal static class Connection
         var address = store.AddressOf(account);
         try
         {
-            if (address is null)
+            var read = address is null;
+            address ??= await gmail.Address(cancel).ConfigureAwait(false);
+            if (Mismatch(account, store, address, expected) is { } mismatch)
             {
-                address = await gmail.Address(cancel).ConfigureAwait(false);
-                if (Owner(store, account, address) is { } owner)
-                {
-                    return new ConnectionCheck(Health.Duplicate, address, $"{address} is connected as {owner} already; one address has one name");
-                }
+                return mismatch;
+            }
 
+            if (read)
+            {
                 store.Save(account, store.Load(account) with { Address = address });
             }
 
@@ -74,6 +80,26 @@ internal static class Connection
         {
             return Refusal(refused, address);
         }
+    }
+
+    /// <summary>
+    /// Why a token that reads <paramref name="address"/> cannot be <paramref name="account"/>'s: Google logged in another
+    /// account than the <paramref name="expected"/> one, or another name holds the address already. Null when it can.
+    /// </summary>
+    public static ConnectionCheck? Mismatch(Account account, AccountStore store, string address, string? expected)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        if (expected is not null && !string.Equals(address, expected, StringComparison.OrdinalIgnoreCase))
+        {
+            return new ConnectionCheck(Health.WrongAccount, address, $"Google logged in {address}, not {expected}");
+        }
+
+        if (Owner(store, account, address) is { } owner)
+        {
+            return new ConnectionCheck(Health.Duplicate, address, $"{address} is connected as {owner} already; one address has one name");
+        }
+
+        return null;
     }
 
     /// <summary>The other account that has <paramref name="address"/> stored, or null when none has.</summary>

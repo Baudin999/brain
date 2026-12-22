@@ -23,9 +23,11 @@ The thread id is Gmail's stable id for a thread, and it is the id a brain edge c
 
 ## Set it up through the installer
 
-brain's installer sets up every connection in its Gmail section, the guided way: `./install.sh`, then `3`. It opens
-each Cloud console page below and says what to click, takes the client JSON, runs the login, checks that the account
-works, and registers the server and its scheme, as [install.md](../../../docs/install.md#gmail) says. The installer
+brain's installer sets up every connection in its Gmail section, the guided way: `./install.sh`, then `3`. It asks for
+the Google account's address and the Cloud project ID, opens each Cloud console page below as that account on that
+project, says what to click, takes the client as its JSON or its ID and secret, runs the login with the account
+preselected, refuses a login as another account, checks that the account works, and registers the server and its
+scheme, as [install.md](../../../docs/install.md#gmail) says. The installer
 builds the server into `cache/plugins/gmail/brain-gmail`. The steps below do the same by hand.
 
 ## Build
@@ -55,6 +57,9 @@ You create the OAuth client yourself, in your own Google Cloud project. No one e
 5. Under [Clients](https://console.cloud.google.com/auth/clients/create), create a client of type Desktop app and
    download its JSON.
 
+With several Google accounts signed in to your browser, add `?authuser=<your address>&project=<project id>` to each
+link, so it opens as the account and on the project you mean.
+
 ## Log in an account
 
 Run the login once for each account, with a name of your choosing in lowercase and hyphens:
@@ -63,7 +68,9 @@ Run the login once for each account, with a name of your choosing in lowercase a
 brain-gmail login work ~/Downloads/client_secret_XXXX.json
 ```
 
-It prints a URL. Open it in a browser signed in to that Google account and allow the read-only access. Google sends the
+It refuses a client JSON whose client ID is not a Google client ID or whose secret is a placeholder. It prints a URL.
+Open it in a browser signed in to that Google account, pick the account on Google's chooser and allow the read-only
+access. Google sends the
 browser back to a listener on `127.0.0.1`, and the login stores the account's refresh token in
 `${XDG_CONFIG_HOME:-~/.config}/brain-gmail/work.json`, outside every git repo. The file is mode 0600 in a directory of
 mode 0700, so only you can read it. It holds the client id and secret too, so the JSON you downloaded is no longer
