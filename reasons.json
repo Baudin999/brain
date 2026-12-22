@@ -1077,11 +1077,11 @@
       "id": "0000139",
       "check": "control-coupling",
       "symbol": "brain::Brain.Serving.ReviewServer.Serve(bool, CancellationToken)",
-      "fingerprint": "8428e22c51ab20edfc25f8f4bf4ff678b7dde3fe92bb69a55bad223b3dec3516",
+      "fingerprint": "25420c2b18ecceba13971637eb2e5ad674c07fbc2198714fa775829766580d43",
       "value": 1,
       "resolution": {
-        "reason": "window is false only in the tests, whose stand-in browser records each window a test opens itself; brain serve always passes true. Taking it away changes how every ReviewServer test starts, not this server.",
-        "fingerprint": "8428e22c51ab20edfc25f8f4bf4ff678b7dde3fe92bb69a55bad223b3dec3516",
+        "reason": "window is false only in the tests, whose stand-in browser records each window a test opens itself; brain serve always passes true. Taking it away changes how every ReviewServer test starts, not this server. This change adds no path: Serve only starts the record of sessions beside the listening.",
+        "fingerprint": "25420c2b18ecceba13971637eb2e5ad674c07fbc2198714fa775829766580d43",
         "value": 1
       }
     },
@@ -1673,11 +1673,11 @@
       "id": "0000216",
       "check": "cyclomatic",
       "symbol": "brain::Brain.Serving.ReviewServer.Serve(bool, CancellationToken)",
-      "fingerprint": "8428e22c51ab20edfc25f8f4bf4ff678b7dde3fe92bb69a55bad223b3dec3516",
+      "fingerprint": "25420c2b18ecceba13971637eb2e5ad674c07fbc2198714fa775829766580d43",
       "value": 11,
       "resolution": {
-        "reason": "Serve is the server\u0027s life read top to bottom: take a handed code, start the listener or say the port is taken, open the window unless one moves here, accept until stopped, then land an answer in flight, stop every agent and start the successor. The eleventh path is the handed code, which stands beside the window it replaces; a helper for it would hide one if and add a name.",
-        "fingerprint": "8428e22c51ab20edfc25f8f4bf4ff678b7dde3fe92bb69a55bad223b3dec3516",
+        "reason": "Serve is the server\u0027s life read top to bottom: take a handed code, start the listener or say the port is taken, start the record of sessions beside the listening, open the window unless one moves here, accept until stopped, then land an answer in flight, stop every agent and start the successor. The record\u0027s start adds no path, its guard is in RecordSessions. The eleventh path is the handed code, which stands beside the window it replaces; a helper for it would hide one if and add a name.",
+        "fingerprint": "25420c2b18ecceba13971637eb2e5ad674c07fbc2198714fa775829766580d43",
         "value": 11
       }
     },

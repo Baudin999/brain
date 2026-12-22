@@ -148,10 +148,11 @@ Anthropic login, and a project worked under two logins shows under each. The log
 the email `~/.claude.json` gives under `oauthAccount`, and every other login by the first 8 characters of its account
 id. No money is shown: no price of a token.
 
-The tab reads the record of sessions in the data repo's `usage/` (see [costs.md](costs.md#the-record-of-sessions))
-each time it is shown, never before. brain serve first brings the record up to date with the transcripts, so the first
-read goes through every transcript Claude Code keeps and takes a while. Each level is drawn with the usage components of
-the stylebook that brain code's statistics panel draws with: the totals, the composition bar and the per-agent rows.
+The tab reads the record of sessions in the data repo's `usage/` (see [costs.md](costs.md#the-record-of-sessions)) each
+time it is shown, never before. brain serve first brings the record up to date with the transcripts, as it does when it
+starts; the first pass goes through every transcript Claude Code keeps and takes a while, and a read during it waits for
+it. Each level is drawn with the usage components of the stylebook that brain code's statistics panel draws with: the
+totals, the composition bar and the per-agent rows.
 
 ## Home
 

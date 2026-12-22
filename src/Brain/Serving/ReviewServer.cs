@@ -127,6 +127,11 @@ internal sealed class ReviewServer(
 
         key = files.WriteKey();
         perf.Prune();
+
+        // The record of sessions is brought up to date at the start too, so a transcript Claude Code prunes before the
+        // Usage tab is read is not lost to it. Its first read goes through every transcript, so it runs beside the
+        // listening instead of before it.
+        _ = Task.Run(RecordSessions, CancellationToken.None);
         using var watching = theme.Watch(time);
         await env.Err.WriteLineAsync($"brain serve: listening on {Origin}").ConfigureAwait(false);
         if (window && handed is null)
@@ -524,6 +529,19 @@ internal sealed class ReviewServer(
         var login = ClaudeLogin.Of(ClaudeFiles.StateFile(env.UserHome, ProcessEnv.ClaudeHome()));
         var overview = UsageOverview.Of(sessions.Refresh(), account, login);
         Send(response, overview, OverviewJson.Default.UsageOverview);
+    }
+
+    /// <summary>Brings the record of sessions up to date, and says so on stderr when the data repo refused the write.</summary>
+    private void RecordSessions()
+    {
+        try
+        {
+            sessions.Refresh();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            env.Err.WriteLine($"brain serve: the record of sessions is not up to date: {error.Message}");
+        }
     }
 
     /// <summary>A field of the request's query, empty when it names none.</summary>

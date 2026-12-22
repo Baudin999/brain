@@ -26,13 +26,14 @@ id, when it started and when its transcripts were last written, and per agent it
 usage is the input tokens, the output tokens, the cache writes, the cache reads, the turns, how long they ran and the
 compactions, counted as brain code's statistics panel counts them (see [brain-code.md](brain-code.md#statistics)).
 
-brain serve brings the record up to date when the window's Usage tab reads it: it reads again each session whose
-transcripts were written since its line, and its new line takes the old one's place, so a session is one line and its
-latest totals win. A session whose transcripts Claude Code pruned keeps its line, so the overviews keep the history the
-transcripts lose, as long as the tab was read while they still existed. A line that does not read stays as it is when
-its month is written again. The usage log never reads these files. They are plain text, committed with the data repo;
-the totals cannot be rebuilt once the transcripts are gone, so they are truth, not a cache. Should summing them grow
-slow, an index belongs in `cache`, rebuilt from the lines.
+brain serve brings the record up to date when it starts, beside its listening so the window does not wait for it, and
+again each time the window's Usage tab reads it: it reads again each session whose transcripts were written since its
+line, and its new line takes the old one's place, so a session is one line and its latest totals win. A session whose
+transcripts Claude Code pruned keeps its line, so the overviews keep the history the transcripts lose, as long as brain
+serve started or the tab was read while they still existed. A line that does not read stays as it is when its month is
+written again. The usage log never reads these files. They are plain text, committed with the data repo; the totals
+cannot be rebuilt once the transcripts are gone, so they are truth, not a cache. Should summing them grow slow, an index
+belongs in `cache`, rebuilt from the lines.
 
 ## Events
 

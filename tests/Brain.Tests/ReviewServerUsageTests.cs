@@ -45,6 +45,25 @@ public sealed partial class ReviewServerTests
         Assert.True(File.Exists(Path.Combine(brain.Home, "usage", "sessions-2026-12.jsonl")));
     }
 
+    /// <summary>brain serve writes the record at its start, before the Usage tab reads it, so a pruned transcript is kept.</summary>
+    [Fact]
+    public async Task BrainServeBringsTheRecordUpToDateWhenItStarts()
+    {
+        UsageSession("77777777-0000-4000-8000-000000000001", UsageAccount, "/home/u/lens");
+        var record = Path.Combine(brain.Home, "usage", "sessions-2026-12.jsonl");
+
+        Stop();
+        Start();
+        var waited = 0;
+        while (!File.Exists(record) && waited < 100)
+        {
+            await Task.Delay(50);
+            waited++;
+        }
+
+        Assert.Contains("77777777-0000-4000-8000-000000000001", await File.ReadAllTextAsync(record), StringComparison.Ordinal);
+    }
+
     [WindowFact]
     public async Task TheUsageTabDrawsMeAndMyAIAndOpensAProjectToItsSessions()
     {
