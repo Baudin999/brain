@@ -49,12 +49,12 @@ esac
 # The stamp is taken before the publish, so a file edited during it makes the next build differ.
 source_stamp="$(stamp)"
 rm -f cache/publish/source.stamp
-# A JIT build has brain.dll beside it and an AOT build has none. A JIT build over an AOT one empties the folder first,
-# so nothing of it stays; the folder itself stays, for a server watching it.
-if [[ -e cache/publish/brain && ! -f cache/publish/brain.dll ]]; then
+# build.kind says which kind of build the folder holds, as the installer reads it too. A build over another kind, or
+# over one that names none, empties the folder first, so nothing of it stays; the folder itself stays, for a server
+# watching it.
+if [[ -d cache/publish && "$(cat cache/publish/build.kind 2>/dev/null || true)" != jit ]]; then
     find cache/publish -mindepth 1 -delete
 fi
 scripts/dotnet-guard.sh publish src/Brain/Brain.csproj -c Release -o cache/publish --use-current-runtime --self-contained false --nologo -v:q
-# The installer reads the kind of the build in the folder, so its own build of the other kind empties it first.
 echo jit >cache/publish/build.kind
 printf '%s\n' "$source_stamp" >cache/publish/source.stamp

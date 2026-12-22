@@ -308,7 +308,7 @@ function changesView(settings) {
       ${preview.changes.map((change) => html`
         <li class="installer-change">
           <p class="installer-change-head">${change.heading}</p>
-          ${change.loss ? ownView(settings, change) : nothing}
+          ${change.loss ? ownView(settings.own.find((own) => own.target === change.target), change) : nothing}
           ${change.diff.length > 0 ? html`<details class="installer-diff"><summary class="fold">diff, ${change.diff.length} lines</summary><pre>${change.diff.map(diffLine)}</pre></details>` : nothing}
         </li>`)}
     </ul>
@@ -326,9 +326,10 @@ function diffLine(line) {
 }
 
 // The clear choice on a CLAUDE.md or settings.json of the user's own: replace it, or keep it and lack what brain needs.
-function ownView(settings, change) {
-  const field = change.target.endsWith('CLAUDE.md') ? 'keepClaudeMd' : 'keepSettings';
-  const keep = settings.choices[field];
+function ownView(own, change) {
+  if (!own) return nothing;
+  const field = own.field;
+  const keep = own.kept;
   return html`
     <div class="installer-own" role="group" aria-label="Replace or keep">
       <p>${change.loss}</p>

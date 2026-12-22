@@ -9,15 +9,13 @@ internal static class Places
     /// </summary>
     public static string Checkout(string from)
     {
-        for (var dir = Path.GetFullPath(from); dir is not null; dir = Path.GetDirectoryName(dir))
+        var checkout = Brain.CheckoutLayout.Above(from);
+        if (checkout is null)
         {
-            if (File.Exists(Path.Combine(dir, "harness", "settings.json")) && File.Exists(Path.Combine(dir, "bin", "brain")))
-            {
-                return Path.TrimEndingDirectorySeparator(dir);
-            }
+            throw new InstallerException($"{from} lies in no checkout of brain; run ./install.sh from one");
         }
 
-        throw new InstallerException($"{from} lies in no checkout of brain; run ./install.sh from one");
+        return checkout;
     }
 
     /// <summary>

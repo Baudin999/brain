@@ -10,7 +10,7 @@ namespace Brain.Commands;
 /// <c>brain ui</c>: opens brain's window, and starts <c>brain serve</c> in the background first when it is not running.
 /// There is one window: the new one closes every window open before it. Bind it to a key of your own. <c>--restart</c>
 /// has a running brain serve of this brain start its successor on the build now published beside it, and says which
-/// build that is; brain install runs it. The window already open moves onto the successor in place, and one opens only
+/// build that is; the installer runs it. The window already open moves onto the successor in place, and one opens only
 /// when none was open.
 /// </summary>
 internal static class UiCommand

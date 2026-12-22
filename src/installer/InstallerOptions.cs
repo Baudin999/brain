@@ -23,11 +23,12 @@ internal sealed record InstallerOptions(string? Settings, bool Publish, InstallC
           --gmail <names>            the Gmail connections, comma-separated local names
         """;
 
-    private const string None = "none";
-
-    /// <summary>The options <paramref name="args"/> give; a flag the installer does not know is refused with the usage.</summary>
+    /// <summary>
+    /// The options <paramref name="args"/> give, each preset made as the window's choose makes it; a flag the installer
+    /// does not know is refused with the usage.
+    /// </summary>
     // navarone: 0000245
-    public static InstallerOptions Parse(IReadOnlyList<string> args)
+    public static InstallerOptions Parse(IReadOnlyList<string> args, string userHome)
     {
         ArgumentNullException.ThrowIfNull(args);
         string? settings = null;
@@ -45,40 +46,40 @@ internal sealed record InstallerOptions(string? Settings, bool Publish, InstallC
                     publish = true;
                     break;
                 case "--user":
-                    presets = presets with { Development = false };
+                    presets = Choice.Make(presets, Choice.Development, "false", userHome);
                     break;
                 case "--development":
-                    presets = presets with { Development = true };
+                    presets = Choice.Make(presets, Choice.Development, "true", userHome);
                     break;
                 case "--harness-parts":
-                    presets = presets with { Parts = Parts(Value(args, ref at)) };
+                    presets = Choice.Make(presets, Choice.Parts, Value(args, ref at), userHome);
                     break;
                 case "--permission-mode":
-                    presets = presets with { Mode = Mode(Value(args, ref at)) };
+                    presets = Choice.Make(presets, Choice.Mode, Value(args, ref at), userHome);
                     break;
                 case "--data":
-                    presets = presets with { Data = Path.GetFullPath(Value(args, ref at)) };
+                    presets = Choice.Make(presets, Choice.Data, Value(args, ref at), userHome);
                     break;
                 case "--replace-claude-md":
-                    presets = presets with { KeepClaudeMd = false };
+                    presets = Choice.Make(presets, Choice.KeepClaudeMd, "false", userHome);
                     break;
                 case "--keep-claude-md":
-                    presets = presets with { KeepClaudeMd = true };
+                    presets = Choice.Make(presets, Choice.KeepClaudeMd, "true", userHome);
                     break;
                 case "--replace-settings":
-                    presets = presets with { KeepSettings = false };
+                    presets = Choice.Make(presets, Choice.KeepSettings, "false", userHome);
                     break;
                 case "--keep-settings":
-                    presets = presets with { KeepSettings = true };
+                    presets = Choice.Make(presets, Choice.KeepSettings, "true", userHome);
                     break;
                 case "--aot":
-                    presets = presets with { Aot = true };
+                    presets = Choice.Make(presets, Choice.Aot, "true", userHome);
                     break;
                 case "--jit":
-                    presets = presets with { Aot = false };
+                    presets = Choice.Make(presets, Choice.Aot, "false", userHome);
                     break;
                 case "--gmail":
-                    presets = presets with { Gmail = Names(Value(args, ref at)) };
+                    presets = Choice.Make(presets, Choice.Gmail, Value(args, ref at), userHome);
                     break;
                 default:
                     throw new InstallerException($"brain-installer does not know {flag}\n{Usage}");
@@ -98,51 +99,5 @@ internal sealed record InstallerOptions(string? Settings, bool Publish, InstallC
         }
 
         return args[at];
-    }
-
-    /// <summary>The parts named, each one of the harness's; none names no part.</summary>
-    // navarone: 0000264
-    public static IReadOnlyList<string> Parts(string list)
-    {
-        ArgumentNullException.ThrowIfNull(list);
-        if (list == None)
-        {
-            return [];
-        }
-
-        var parts = list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        foreach (var part in parts)
-        {
-            if (!Brain.Installing.InstallPlan.Parts.Contains(part, StringComparer.Ordinal))
-            {
-                throw new InstallerException($"{part} is no part of the harness; the parts are {string.Join(", ", Brain.Installing.InstallPlan.Parts)}, or none");
-            }
-        }
-
-        return parts;
-    }
-
-    /// <summary>The mode named, when Claude Code knows it.</summary>
-    public static string Mode(string mode)
-    {
-        if (!Brain.Installing.PermissionModes.Known(mode))
-        {
-            throw new InstallerException($"{mode} is no permission mode of Claude Code's");
-        }
-
-        return mode;
-    }
-
-    /// <summary>The connections' local names, each lowercase-hyphenated.</summary>
-    public static IReadOnlyList<string> Names(string list)
-    {
-        ArgumentNullException.ThrowIfNull(list);
-        var names = list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        foreach (var name in names)
-        {
-            GmailConnections.Named(name);
-        }
-
-        return names;
     }
 }

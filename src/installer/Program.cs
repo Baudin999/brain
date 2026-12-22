@@ -6,6 +6,7 @@ using BrainInstaller;
 
 // brain's installer: one window that builds brain and its plugins, makes every change the install shows and sets up
 // the Gmail connections. ./install.sh and scripts/publish.sh build it and start it.
+// navarone: 0000271
 if (args is ["--help"])
 {
     await Console.Out.WriteLineAsync(InstallerOptions.Usage).ConfigureAwait(false);
@@ -14,8 +15,8 @@ if (args is ["--help"])
 
 try
 {
-    var options = InstallerOptions.Parse(args);
     var userHome = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    var options = InstallerOptions.Parse(args, userHome);
     var checkout = Places.Checkout(AppContext.BaseDirectory);
     var browser = Browser.Find();
     if (browser is null)
@@ -52,8 +53,16 @@ try
 
     await serving.ConfigureAwait(false);
 
-    // A window closed while the installer builds or installs leaves no half install: the work runs to its end.
+    // A window closed while the installer builds or installs leaves no half install: the work runs to its end. An
+    // install that failed, or was stopped, ends the installer with its problem and a failure.
     await setup.Running.ConfigureAwait(false);
+    var ended = setup.View();
+    if (ended.Status == Setup.Failed || stop.IsCancellationRequested)
+    {
+        await Console.Error.WriteLineAsync("brain-installer: " + (ended.Problem ?? "the installer was stopped before it was done")).ConfigureAwait(false);
+        return 1;
+    }
+
     return 0;
 }
 catch (InstallerException refused)

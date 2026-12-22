@@ -4,7 +4,7 @@ namespace Brain.Installing;
 
 /// <summary>
 /// A harness that Claude Code's config directory links into: its root on disk and its files, keyed by their path under
-/// the root. <see cref="Unpacks"/> holds for the harness a bare binary carries, which brain install writes to its root
+/// the root. <see cref="Unpacks"/> holds for the harness a bare binary carries, which the install writes to its root
 /// before it links to it, so its files come from the binary rather than from disk.
 /// </summary>
 internal sealed record HarnessRoot(string Root, IReadOnlyDictionary<string, byte[]> Files, bool Unpacks)

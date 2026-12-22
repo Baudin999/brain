@@ -39,7 +39,7 @@ internal sealed class Builds(string checkout, IMachine machine, TimeProvider tim
     /// <summary>Brain, then every plugin under src/plugins that has a project, by folder name.</summary>
     public static IReadOnlyList<BuildTarget> Targets(string checkout)
     {
-        var targets = new List<BuildTarget> { new("brain", Path.Combine("src", "Brain", "Brain.csproj"), Path.Combine("cache", "publish"), Stamped: true) };
+        var targets = new List<BuildTarget> { new("brain", Path.Combine("src", "Brain", "Brain.csproj"), Brain.CheckoutLayout.Publish, Stamped: true) };
         var plugins = Path.Combine(checkout, "src", "plugins");
         if (!Directory.Exists(plugins))
         {
@@ -56,7 +56,7 @@ internal sealed class Builds(string checkout, IMachine machine, TimeProvider tim
 
             var name = Path.GetFileName(folder);
             var project = Path.GetRelativePath(checkout, projects[0]);
-            targets.Add(new BuildTarget(name, project, Path.Combine("cache", "plugins", name), Stamped: false));
+            targets.Add(new BuildTarget(name, project, Path.Combine(Brain.CheckoutLayout.Plugins, name), Stamped: false));
         }
 
         return targets;

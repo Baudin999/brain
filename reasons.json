@@ -1,5 +1,5 @@
 {
-  "granted": 270,
+  "granted": 276,
   "problems": [
     {
       "id": "0000001",
@@ -473,11 +473,11 @@
       "id": "0000065",
       "check": "lcom4",
       "symbol": "brain::Brain.ProcessEnv",
-      "fingerprint": "aac460da266853ff83991d259905b78064ab8d3bdd22ced64ee6e98f043f5c06",
+      "fingerprint": "a3d8d9664877d19a90ec0023f3c1c2a5e43ed439b12d711297e0fbe78caa1b1a",
       "value": 2,
       "resolution": {
-        "reason": "ProcessEnv is what this process runs in, read once at its start: its environment variables, and where its binary lies, from which the packaged harness, the model folder and the checkout are found. Both pieces are static reads of the process\u0027s own surroundings with no state; this change only adds the reading of BRAIN_CODE_PROJECT beside BRAIN_CODE_SESSION and rewraps its summary.",
-        "fingerprint": "aac460da266853ff83991d259905b78064ab8d3bdd22ced64ee6e98f043f5c06",
+        "reason": "ProcessEnv is the running process\u0027s environment: piece 1 reads its variables, piece 2 the places the binary\u0027s own location gives, the packaged harness, the models and the checkout, which the variables fall back on. What a checkout is now lives in CheckoutLayout; this change only made Checkout ask it.",
+        "fingerprint": "a3d8d9664877d19a90ec0023f3c1c2a5e43ed439b12d711297e0fbe78caa1b1a",
         "value": 2
       }
     },
@@ -1896,12 +1896,12 @@
     {
       "id": "0000245",
       "check": "cyclomatic",
-      "symbol": "brain-installer::BrainInstaller.InstallerOptions.Parse(IReadOnlyList\u003Cstring\u003E)",
-      "fingerprint": "5c9a99f3068c441b5b17a7ac8445bd95c32f3b17aed6340f1ddc83e76c493565",
+      "symbol": "brain-installer::BrainInstaller.InstallerOptions.Parse(IReadOnlyList\u003Cstring\u003E, string)",
+      "fingerprint": "bf7e7eddbafefc2237ab3a4175b648d18e49c6be52182d6c4b5ef57cbba781a5",
       "value": 16,
       "resolution": {
-        "reason": "Parse is one case per flag the installer takes, each the same shape: read the value, preset one choice. The paths are the flags, and a table of delegates would read worse.",
-        "fingerprint": "5c9a99f3068c441b5b17a7ac8445bd95c32f3b17aed6340f1ddc83e76c493565",
+        "reason": "Parse is one case per flag the installer takes, each the same shape: preset one choice through Choice.Make, the parser the window\u0027s choose uses too. The paths are the flags.",
+        "fingerprint": "bf7e7eddbafefc2237ab3a4175b648d18e49c6be52182d6c4b5ef57cbba781a5",
         "value": 16
       }
     },
@@ -1921,11 +1921,11 @@
       "id": "0000247",
       "check": "cyclomatic",
       "symbol": "brain-installer::BrainInstaller.Setup.Execute(InstallerCommand, CancellationToken)",
-      "fingerprint": "a4c58631582c0ebba695b3c5e316bf62710a3bcdc4032ab8fbdc5600c3a6a346",
+      "fingerprint": "238b504ee46a437a4b0e442f81c52e348671c6511ce9168328c2bb9b17a335df",
       "value": 12,
       "resolution": {
-        "reason": "Execute is the window\u0027s one door: one case per command, each a single call into the step that runs it.",
-        "fingerprint": "a4c58631582c0ebba695b3c5e316bf62710a3bcdc4032ab8fbdc5600c3a6a346",
+        "reason": "Execute is the window\u0027s one door: one case per command, each a single call into the step that runs it, its arguments read before anything starts.",
+        "fingerprint": "238b504ee46a437a4b0e442f81c52e348671c6511ce9168328c2bb9b17a335df",
         "value": 12
       }
     },
@@ -1977,11 +1977,11 @@
       "id": "0000252",
       "check": "split-complexity",
       "symbol": "brain-installer::BrainInstaller.GmailConnections.View()",
-      "fingerprint": "2446bbc3b6625225c2f95da9d8ca48abf785e7650615a17bbe2ccff4a8f0ecb9",
+      "fingerprint": "494346e0fe18fdefe48fd3d94a1be6943013ab1b138e1b1ffa10de28d0269ae9",
       "value": 13,
       "resolution": {
-        "reason": "HealthName is a name table, one arm per health, and ViewOf assembles one connection\u0027s view; View itself only walks the connections.",
-        "fingerprint": "2446bbc3b6625225c2f95da9d8ca48abf785e7650615a17bbe2ccff4a8f0ecb9",
+        "reason": "View walks the connections; HealthName maps each health to the name the window shows, one arm each, and ViewOf assembles one connection\u0027s view. The health names now read Health.X like the rest of the class.",
+        "fingerprint": "494346e0fe18fdefe48fd3d94a1be6943013ab1b138e1b1ffa10de28d0269ae9",
         "value": 13
       }
     },
@@ -2085,21 +2085,9 @@
       "id": "0000263",
       "check": "control-coupling",
       "symbol": "brain-installer::BrainInstaller.GmailConnections.HealthName(Health)",
-      "fingerprint": "49df00a4255efedd8257c3f9464cfe986f2f397c5b881ba21c65b106ffaa603e",
+      "fingerprint": "98ac50a7f824f72be7da18150989342474b07f65b6fe919ef1f8bf89a97dd3e6",
       "value": 1,
       "resolution": null
-    },
-    {
-      "id": "0000264",
-      "check": "control-coupling",
-      "symbol": "brain-installer::BrainInstaller.InstallerOptions.Parts(string)",
-      "fingerprint": "d8e120e0f9c704bb33af1f150b31d16bacd9ac1d2cb68689f8910cf7cee81a81",
-      "value": 1,
-      "resolution": {
-        "reason": "list is the value the user typed; none is one of its values, the empty list, and the method parses it.",
-        "fingerprint": "d8e120e0f9c704bb33af1f150b31d16bacd9ac1d2cb68689f8910cf7cee81a81",
-        "value": 1
-      }
     },
     {
       "id": "0000265",
@@ -2138,31 +2126,83 @@
       }
     },
     {
-      "id": "0000268",
-      "check": "control-coupling",
-      "symbol": "brain-installer::BrainInstaller.Setup.Bool(string)",
-      "fingerprint": "1997f2daa390b8788e628a5ca4ae006484c6982076082514a3e7de2dae032e59",
-      "value": 1,
-      "resolution": null
-    },
-    {
-      "id": "0000269",
-      "check": "control-coupling",
-      "symbol": "brain-installer::BrainInstaller.Setup.Named(string)",
-      "fingerprint": "2f142afd557f8f45610ed827cfbf0aee6f23d60db3f6b59ecef5bd417671b829",
-      "value": 1,
-      "resolution": null
-    },
-    {
       "id": "0000270",
       "check": "cyclomatic",
       "symbol": "brain-installer::BrainInstaller.GmailConnections.Step(Account, State)",
-      "fingerprint": "9eb1f8cd14017370982780707c33b6ae691507426514665dfec3a1915d2909d8",
+      "fingerprint": "9a2cc06189bad36cf31a55e46244845f0b92a072f510d52c9902cad6b49b711e",
       "value": 12,
       "resolution": {
-        "reason": "Step is the connection\u0027s one next step read off its state: busy, a problem, a duplicate, no token, unchecked, then each health. Each guard returns one step, top to bottom, and splitting the ladder would hide the order that decides it.",
-        "fingerprint": "9eb1f8cd14017370982780707c33b6ae691507426514665dfec3a1915d2909d8",
+        "reason": "Step reads the connection\u0027s one next step off its state, a guard ladder in its order: busy, a problem, a duplicate, no token, unchecked, then one arm per health. Only the spelling of Health changed; the ladder is the decision.",
+        "fingerprint": "9a2cc06189bad36cf31a55e46244845f0b92a072f510d52c9902cad6b49b711e",
         "value": 12
+      }
+    },
+    {
+      "id": "0000271",
+      "check": "cyclomatic",
+      "symbol": "brain-installer::Program.\u003Ctop-level-statements-entry-point\u003E",
+      "fingerprint": "b4932f8238c921e4b63bdfd38dcee5f416e75cc1ea385bbeea9a8f54b0f58cf8",
+      "value": 11,
+      "resolution": {
+        "reason": "the program\u0027s paths are its guards in order: help, the browser, then serving, and at the end the one verdict, failed or stopped, that sets the exit code. Each is a plain if that returns.",
+        "fingerprint": "b4932f8238c921e4b63bdfd38dcee5f416e75cc1ea385bbeea9a8f54b0f58cf8",
+        "value": 11
+      }
+    },
+    {
+      "id": "0000272",
+      "check": "split-complexity",
+      "symbol": "brain-installer::BrainInstaller.Choice.Make(InstallChoices, string, string, string)",
+      "fingerprint": "7768975a0b9364103de93e8a9303161c9c9169e641a8d6f6f52666d7db391012",
+      "value": 19,
+      "resolution": {
+        "reason": "Make is the one table of the choices, one arm per field; Bool, DataOf, ModeOf, NamesOf and PartsOf each parse one kind of value, a bool, a full path with ~, a permission mode, the connections\u0027 names and the harness parts, and each is the single place that kind is checked.",
+        "fingerprint": "7768975a0b9364103de93e8a9303161c9c9169e641a8d6f6f52666d7db391012",
+        "value": 19
+      }
+    },
+    {
+      "id": "0000273",
+      "check": "split-complexity",
+      "symbol": "brain-installer::BrainInstaller.Setup.StartInstall(CancellationToken)",
+      "fingerprint": "b8f3f5b29247c7be5f1acc9e6739676b4c494fbe352f4fc72157cc8fa789a5a2",
+      "value": 14,
+      "resolution": {
+        "reason": "StartInstall admits and starts under one lock and runs none of the work itself. Install is the work it starts; Apply, Register, Restart and Store are that work\u0027s steps in order, and Shown, now with a branch for whose each change is, turns a preview into the text Apply compares, leaving out the timed backup name.",
+        "fingerprint": "b8f3f5b29247c7be5f1acc9e6739676b4c494fbe352f4fc72157cc8fa789a5a2",
+        "value": 14
+      }
+    },
+    {
+      "id": "0000274",
+      "check": "control-coupling",
+      "symbol": "brain-installer::BrainInstaller.Choice.Make(InstallChoices, string, string, string)",
+      "fingerprint": "66542caad9ac21965d6b3ed29c394451aa024b5781629b070b5aa4be152da380",
+      "value": 1,
+      "resolution": {
+        "reason": "field is the name of the choice the window\u0027s command or a flag carries, one arm per choice, which is what install.json and the window\u0027s commands name.",
+        "fingerprint": "66542caad9ac21965d6b3ed29c394451aa024b5781629b070b5aa4be152da380",
+        "value": 1
+      }
+    },
+    {
+      "id": "0000275",
+      "check": "control-coupling",
+      "symbol": "brain-installer::BrainInstaller.Choice.Bool(string)",
+      "fingerprint": "356f045c10a053dfb3bfc22e481d8f03d5a616508e091a1ac0a5bfcc992fd18f",
+      "value": 1,
+      "resolution": null
+    },
+    {
+      "id": "0000276",
+      "check": "control-coupling",
+      "symbol": "brain-installer::BrainInstaller.Choice.PartsOf(string)",
+      "fingerprint": "f15edd30e22f01ed9fdf4108d94fd0d164e7ead0acb329a886f8be420dc37acc",
+      "value": 1,
+      "resolution": {
+        "reason": "list is the value the user typed; none is one of its values, the empty list, and the method parses it.",
+        "fingerprint": "f15edd30e22f01ed9fdf4108d94fd0d164e7ead0acb329a886f8be420dc37acc",
+        "value": 1
       }
     }
   ]

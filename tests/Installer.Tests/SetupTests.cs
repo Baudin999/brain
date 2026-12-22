@@ -141,7 +141,7 @@ public sealed class SetupTests : IDisposable
 
         Assert.Equal(Setup.Choosing, setup.View().Status);
         Assert.Empty(machine.Runs);
-        Assert.Contains(setup.View().Log, line => line.StartsWith("publish: some choice is still yours", StringComparison.Ordinal));
+        Assert.Contains(setup.View().Log, line => line == "publish: choose to replace or keep your own CLAUDE.md first; nothing runs until you press continue");
     }
 
     [Fact]
@@ -168,6 +168,51 @@ public sealed class SetupTests : IDisposable
         Assert.False(Directory.Exists(temp.At.ClaudeHome));
         Assert.False(File.Exists(temp.Choices));
     }
+
+    [Fact]
+    public void AChoiceWhileTheInstallRunsIsRefusedAndTheInstallRunsOnTheChoicesItWasGiven()
+    {
+        var setup = NewSetup();
+        string? refused = null;
+        machine.WhileBuilding = () =>
+        {
+            refused ??= Assert.Throws<InstallerException>(() => setup.Execute(Command("choose", ("field", "mode"), ("value", "plan")), CancellationToken.None)).Message;
+        };
+
+        Execute(setup, "install");
+
+        Assert.Equal("the installer is busy; choose once it is done", refused);
+        Assert.Equal(Setup.Installed, setup.View().Status);
+        Assert.Equal("default", setup.View().Settings.Choices.Mode);
+    }
+
+    [Fact]
+    public void ChangesThatMovedSinceContinueAreNotMadeAndShowAgain()
+    {
+        var setup = NewSetup();
+        machine.WhileBuilding = () =>
+        {
+            Directory.CreateDirectory(temp.At.ClaudeHome);
+            File.WriteAllText(ClaudeMd, "# mine, made during the build\n");
+        };
+
+        Execute(setup, "install");
+
+        var view = setup.View();
+        Assert.Equal(Setup.Failed, view.Status);
+        Assert.StartsWith("the changes moved since you pressed continue", view.Problem, StringComparison.Ordinal);
+        Assert.Equal("# mine, made during the build\n", File.ReadAllText(ClaudeMd));
+        Assert.Equal(["keepClaudeMd"], view.Settings.Choices.Asks);
+        Assert.Equal(ClaudeMd, Assert.Single(view.Settings.Own).Target);
+        Assert.False(File.Exists(temp.Choices));
+    }
+
+    [Fact]
+    public void AGmailStepWithoutItsNameIsRefusedAtOnce() =>
+        Assert.Throws<InstallerException>(() => NewSetup().Execute(Command("gmail-login"), CancellationToken.None));
+
+    private static InstallerCommand Command(string name, params (string Name, string Value)[] args) =>
+        new(name, args.ToDictionary(arg => arg.Name, arg => arg.Value));
 
     private Setup NewSetup(InstallChoices? presets = null, bool publish = false)
     {

@@ -11,8 +11,14 @@ internal sealed record ModeView(string Mode, string Meaning);
 /// </summary>
 internal sealed record ChoicesView(bool Development, IReadOnlyList<string> Parts, string Mode, string Data, bool? KeepClaudeMd, bool? KeepSettings, bool Aot, IReadOnlyList<string> Asks);
 
-/// <summary>The settings section: the choices, what each can be, why brain cannot install when it cannot, and every change with its diff.</summary>
-internal sealed record SettingsView(ChoicesView Choices, IReadOnlyList<ModeView> Modes, IReadOnlyList<string> Parts, string? Refusal, InstallPreview? Preview);
+/// <summary>A file of the user's own the install would replace: where it stands, and the choice that keeps or replaces it.</summary>
+internal sealed record OwnView(string Target, string Name, string Field, bool? Kept);
+
+/// <summary>
+/// The settings section: the choices, what each can be, why brain cannot install when it cannot, every change with its
+/// diff, and each file of the user's own among them with its choice.
+/// </summary>
+internal sealed record SettingsView(ChoicesView Choices, IReadOnlyList<ModeView> Modes, IReadOnlyList<string> Parts, string? Refusal, InstallPreview? Preview, IReadOnlyList<OwnView> Own);
 
 /// <summary>
 /// Everything the window shows, from one query: whether this run publishes, what brain is, where the install stands and
@@ -47,8 +53,6 @@ internal sealed class Setup
     public const string Installing = "installing";
     public const string Installed = "installed";
     public const string Failed = "failed";
-    private const string ClaudeMd = "CLAUDE.md";
-    private const string Settings = "settings.json";
     private const int LogLines = 400;
 
     private readonly Lock gate = new();
@@ -66,6 +70,7 @@ internal sealed class Setup
     private readonly Action changed;
     private InstallChoices choices;
     private InstallPreview? preview;
+    private string? admitted;
     private string? refusal;
     private string status = Choosing;
     private string? problem;
@@ -91,18 +96,6 @@ internal sealed class Setup
         Plan();
     }
 
-    /// <summary>True when the install can run without asking: every choice is made and brain can install here.</summary>
-    public bool Answered
-    {
-        get
-        {
-            lock (gate)
-            {
-                return refusal is null && Asks().Count == 0;
-            }
-        }
-    }
-
     /// <summary>The work a command started, which a test or a publish waits on.</summary>
     public Task Running
     {
@@ -121,7 +114,7 @@ internal sealed class Setup
         lock (gate)
         {
             var modes = PermissionModes.All.Select(each => new ModeView(each.Mode, each.Meaning)).ToList();
-            var settings = new SettingsView(Chosen(), modes, InstallPlan.Parts, refusal, preview);
+            var settings = new SettingsView(Chosen(), modes, InstallPlan.Parts, refusal, preview, Own());
             return new InstallerView(publish, checkout, file.Path, firstInstall, InstallText.About, status, problem, [.. log], builds.View(Aot), settings, gmailView);
         }
     }
@@ -153,8 +146,7 @@ internal sealed class Setup
                 Start(() => Build(cancel));
                 break;
             case "install":
-                Admit();
-                Start(() => Install(cancel));
+                StartInstall(cancel);
                 break;
             case "gmail-add":
                 gmail.Add(Arg(args, "name"));
@@ -166,16 +158,16 @@ internal sealed class Setup
                 gmail.Client(Arg(args, "name"), Arg(args, "json"));
                 break;
             case "gmail-login":
-                Start(() => Connect(Arg(args, "name"), gmail.Login, cancel));
+                StartConnect(Arg(args, "name"), gmail.Login, cancel);
                 break;
             case "gmail-fix":
                 gmail.OpenFix(Arg(args, "name"));
                 break;
             case "gmail-done":
-                Start(() => Connect(Arg(args, "name"), gmail.Done, cancel));
+                StartConnect(Arg(args, "name"), gmail.Done, cancel);
                 break;
             case "gmail-check":
-                Start(() => Connect(Arg(args, "name"), gmail.Try, cancel));
+                StartConnect(Arg(args, "name"), gmail.Try, cancel);
                 break;
             default:
                 throw new InstallerException($"the installer has no command {command.Name}");
@@ -187,13 +179,14 @@ internal sealed class Setup
     /// <summary>Builds, installs and registers on the stored choices, as a publish does, once every one of them is made.</summary>
     public void Publish(CancellationToken cancel)
     {
-        if (!Answered)
+        try
         {
-            Say("publish: some choice is still yours to make, so nothing runs until you press continue");
-            return;
+            StartInstall(cancel);
         }
-
-        Start(() => Install(cancel));
+        catch (InstallerException waiting)
+        {
+            Say($"publish: {waiting.Message}; nothing runs until you press continue");
+        }
     }
 
     private bool Aot => choices.Aot ?? true;
@@ -208,55 +201,24 @@ internal sealed class Setup
         return value;
     }
 
-    /// <summary>Makes one choice; the settings' changes are worked out again for it.</summary>
-    // navarone: 0000254
-    // navarone: 0000267
+    /// <summary>
+    /// Makes one choice, and works out the settings' changes again for it. While a build or an install runs, the choices
+    /// it runs on stay as they are, so a choice is refused.
+    /// </summary>
     private void Choose(string field, string value)
     {
         lock (gate)
         {
-            Idle();
-            choices = field switch
+            if (!running.IsCompleted)
             {
-                "development" => choices with { Development = Bool(value) },
-                "parts" => choices with { Parts = InstallerOptions.Parts(value) },
-                "mode" => choices with { Mode = InstallerOptions.Mode(value) },
-                "data" => choices with { Data = Data(value) },
-                "keepClaudeMd" => choices with { KeepClaudeMd = Bool(value) },
-                "keepSettings" => choices with { KeepSettings = Bool(value) },
-                "aot" => choices with { Aot = Bool(value) },
-                _ => throw new InstallerException($"there is no choice {field}"),
-            };
+                throw new InstallerException("the installer is busy; choose once it is done");
+            }
+
+            Idle();
+            choices = Choice.Make(choices, field, value, userHome);
         }
 
         Plan();
-    }
-
-    private static bool Bool(string value)
-    {
-        if (value is not ("true" or "false"))
-        {
-            throw new InstallerException($"{value} is neither true nor false");
-        }
-
-        return value == "true";
-    }
-
-    /// <summary>A data repo's folder, ~ at its start the user's home; a relative path is refused, as it would move with the shell.</summary>
-    private string Data(string value)
-    {
-        var path = value.Trim();
-        if (path == "~" || path.StartsWith("~/", StringComparison.Ordinal))
-        {
-            path = Path.Combine(userHome, path.TrimStart('~').TrimStart('/'));
-        }
-
-        if (!Path.IsPathFullyQualified(path))
-        {
-            throw new InstallerException($"{value} is not a full path; give one such as ~/brain or /home/you/brain");
-        }
-
-        return Path.GetFullPath(path);
     }
 
     /// <summary>The choices as made, each one not made yet taking what this machine suggests.</summary>
@@ -270,10 +232,10 @@ internal sealed class Setup
 
     private string Home() => choices.Data ?? Brain.ProcessEnv.Home();
 
-    /// <summary>The choices the user must still make: replace or keep a CLAUDE.md or settings.json of his own, the one the plan asks about.</summary>
-    private List<string> Asks()
+    /// <summary>Each file of the user's own the plan would replace, with the choice that keeps or replaces it.</summary>
+    private List<OwnView> Own()
     {
-        var asks = new List<string>();
+        var own = new List<OwnView>();
         foreach (var change in preview?.Changes ?? [])
         {
             if (change.Loss is null)
@@ -282,31 +244,30 @@ internal sealed class Setup
             }
 
             var name = Path.GetFileName(change.Target);
-            if (name == ClaudeMd && choices.KeepClaudeMd is null)
+            foreach (var file in Choice.OwnFiles)
             {
-                asks.Add("keepClaudeMd");
-            }
-
-            if (name == Settings && choices.KeepSettings is null)
-            {
-                asks.Add("keepSettings");
+                if (file.Name == name)
+                {
+                    own.Add(new OwnView(change.Target, file.Name, file.Field, file.Kept(choices)));
+                }
             }
         }
 
-        return asks;
+        return own;
     }
+
+    /// <summary>The choices the user must still make: replace or keep each file of his own the plan asks about.</summary>
+    private List<string> Asks() => [.. Own().Where(file => file.Kept is null).Select(file => file.Field)];
 
     private InstallRequest Request()
     {
         var kept = new List<string>();
-        if (choices.KeepClaudeMd == true)
+        foreach (var file in Choice.OwnFiles)
         {
-            kept.Add(ClaudeMd);
-        }
-
-        if (choices.KeepSettings == true)
-        {
-            kept.Add(Settings);
+            if (file.Kept(choices) == true)
+            {
+                kept.Add(file.Name);
+            }
         }
 
         var parts = choices.Parts ?? InstallPlan.Parts;
@@ -349,15 +310,80 @@ internal sealed class Setup
                 }
                 catch (Exception failed) when (failed is InstallerException or IOException or UnauthorizedAccessException or Brain.BrainException)
                 {
-                    lock (gate)
-                    {
-                        problem = failed.Message;
-                    }
-
-                    changed();
+                    Fail(failed.Message);
+                }
+                catch (OperationCanceledException)
+                {
+                    Fail("the installer was stopped before it was done");
                 }
             });
         }
+    }
+
+    private void Fail(string why)
+    {
+        lock (gate)
+        {
+            problem = why;
+        }
+
+        changed();
+    }
+
+    /// <summary>
+    /// Admits the install and starts it in one step, so no choice slips in between: it is refused while brain cannot
+    /// install here, while a choice is still the user's to make, or while other work runs. The changes it was admitted
+    /// on are kept, so the install makes those or none.
+    /// </summary>
+    // navarone: 0000273
+    private void StartInstall(CancellationToken cancel)
+    {
+        lock (gate)
+        {
+            if (refusal is not null)
+            {
+                throw new InstallerException(refusal);
+            }
+
+            var waiting = Own().Where(file => file.Kept is null).Select(file => file.Name).ToList();
+            if (waiting.Count > 0)
+            {
+                throw new InstallerException("choose to replace or keep your own " + string.Join(" and ", waiting) + " first");
+            }
+
+            Start(() => Install(cancel));
+            admitted = Shown(preview);
+        }
+    }
+
+    /// <summary>Starts a Gmail step for the connection <paramref name="name"/>, read before it starts.</summary>
+    private void StartConnect(string name, Func<string, CancellationToken, Task> step, CancellationToken cancel) =>
+        Start(() => Connect(name, step, cancel));
+
+    /// <summary>
+    /// Every change a preview shows, as one text, to tell whether two previews show the same: each target with its
+    /// heading, its diff and whether it is the user's own, the data repo and the model. The words around them name the
+    /// backup folder by the time they were written, so they are left out.
+    /// </summary>
+    private static string Shown(InstallPreview? shown)
+    {
+        if (shown is null)
+        {
+            return string.Empty;
+        }
+
+        var text = new System.Text.StringBuilder();
+        foreach (var change in shown.Changes)
+        {
+            text.AppendLine(change.Target);
+            text.AppendLine(change.Heading);
+            text.AppendLine(string.Join('\n', change.Diff));
+            text.AppendLine(change.Loss is null ? "brain's" : "own");
+        }
+
+        text.AppendLine(shown.Data);
+        text.AppendLine(string.Join('\n', shown.Model));
+        return text.ToString();
     }
 
     private async Task Build(CancellationToken cancel)
@@ -403,27 +429,21 @@ internal sealed class Setup
         }
     }
 
-    /// <summary>Refuses the install while brain cannot install here, or while a choice is still the user's to make.</summary>
-    private void Admit()
-    {
-        lock (gate)
-        {
-            if (refusal is not null)
-            {
-                throw new InstallerException(refusal);
-            }
-
-            if (Asks().Count > 0)
-            {
-                throw new InstallerException("choose to replace or keep your own " + string.Join(" and ", Asks().Select(Named)) + " first");
-            }
-        }
-    }
-
-    private static string Named(string ask) => ask == "keepClaudeMd" ? ClaudeMd : Settings;
-
+    /// <summary>
+    /// Makes every change the user continued on. When the changes moved since, such as a file of his that appeared
+    /// during the build, it changes nothing and shows them again.
+    /// </summary>
     private void Apply()
     {
+        Plan();
+        lock (gate)
+        {
+            if (Shown(preview) != admitted)
+            {
+                throw new InstallerException("the changes moved since you pressed continue; look at them again, then press continue");
+            }
+        }
+
         using var lines = new LineWriter(Say);
         if (!new Installer(at, userHome, Request()).Apply(lines))
         {

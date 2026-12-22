@@ -107,7 +107,7 @@ internal static class ProcessEnv
         return Directory.Exists(harness) ? harness : null;
     }
 
-    /// <summary>Where brain install puts the embedding models, a directory for each: cache/model, beside the binary's cache/publish.</summary>
+    /// <summary>Where the install puts the embedding models, a directory for each: cache/model, beside the binary's cache/publish.</summary>
     public static string ModelDirectory() => FromBinary(ModelFromBinary);
 
     /// <summary>The brain root when BRAIN_HOME is unset: brain under XDG_DATA_HOME, or under ~/.local/share.</summary>
@@ -120,7 +120,7 @@ internal static class ProcessEnv
     public static string? Checkout()
     {
         var checkout = Path.TrimEndingDirectorySeparator(FromBinary(CheckoutFromBinary));
-        return Directory.Exists(Path.Combine(checkout, "harness")) && File.Exists(Path.Combine(checkout, "bin", "brain")) ? checkout : null;
+        return CheckoutLayout.Holds(checkout) ? checkout : null;
     }
 
     /// <summary>

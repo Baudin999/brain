@@ -599,7 +599,7 @@ public sealed class InstallTests : IDisposable
         return root;
     }
 
-    /// <summary>The harness of a checkout: harness/ beside the bin/brain launcher, as ./link.sh links to.</summary>
+    /// <summary>The harness of a checkout: harness/ beside the bin/brain launcher, as a development install links to.</summary>
     private string Checkout()
     {
         var harness = Harness("checkout");

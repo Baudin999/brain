@@ -23,6 +23,9 @@ internal sealed class FakeMachine : IMachine, IDisposable
 
     public List<Task<HttpResponseMessage>> Redirects { get; } = [];
 
+    /// <summary>What happens on the machine while a build runs, before it publishes.</summary>
+    public Action? WhileBuilding { get; set; }
+
     public IEnumerable<string> Commands => Runs.Select(run => Path.GetFileName(run.Program) + " " + string.Join(' ', run.Args));
 
     public Task<int> Run(string program, IReadOnlyList<string> args, string directory, IReadOnlyDictionary<string, string> variables, Action<string> line, CancellationToken cancel)
@@ -45,6 +48,7 @@ internal sealed class FakeMachine : IMachine, IDisposable
 
         if (program.EndsWith("dotnet-guard.sh", StringComparison.Ordinal))
         {
+            WhileBuilding?.Invoke();
             Publish(directory, args, line);
         }
 

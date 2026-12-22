@@ -14,7 +14,7 @@ public sealed class OptionsTests : IDisposable
         [
             "--settings", Path.Combine(temp.Root, "other.json"), "--publish", "--development", "--harness-parts", "CLAUDE.md,hooks",
             "--permission-mode", "plan", "--data", temp.Data, "--keep-claude-md", "--replace-settings", "--jit", "--gmail", "work,private",
-        ]);
+        ], temp.Home);
 
         Assert.Equal(Path.Combine(temp.Root, "other.json"), options.Settings);
         Assert.True(options.Publish);
@@ -35,11 +35,22 @@ public sealed class OptionsTests : IDisposable
     [InlineData("--harness-parts", "settings")]
     [InlineData("--gmail", "Work")]
     [InlineData("--data")]
+    [InlineData("--data", "relative/brain")]
     public void AFlagItDoesNotKnowOrAValueOutOfRangeIsRefused(params string[] args) =>
-        Assert.Throws<InstallerException>(() => InstallerOptions.Parse(args));
+        Assert.Throws<InstallerException>(() => InstallerOptions.Parse(args, temp.Home));
 
     [Fact]
-    public void NoneLinksNoPart() => Assert.Empty(InstallerOptions.Parts("none"));
+    public void NoneLinksNoPart() => Assert.Empty(InstallerOptions.Parse(["--harness-parts", "none"], temp.Home).Presets.Parts!);
+
+    [Fact]
+    public void AFlagAndTheWindowMakeAChoiceAlike()
+    {
+        var flagged = InstallerOptions.Parse(["--data", "~/brain"], temp.Home).Presets;
+        var chosen = Choice.Make(new InstallChoices(), Choice.Data, "~/brain", temp.Home);
+
+        Assert.Equal(Path.Combine(temp.Home, "brain"), flagged.Data);
+        Assert.Equal(flagged, chosen);
+    }
 
     [Fact]
     public void TheChoicesRoundTripAndAPresetTakesThePlaceOfOne()

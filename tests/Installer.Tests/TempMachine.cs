@@ -49,6 +49,9 @@ internal sealed class TempMachine : IDisposable
 
     public Installation At { get; }
 
+    /// <summary>The user's home folder, where ~ in a choice points.</summary>
+    public string Home => Root;
+
     public string Data => Path.Combine(Root, "data");
 
     public string Choices => Path.Combine(Root, "config", "brain", "install.json");

@@ -78,7 +78,7 @@ internal sealed record Installation(
     /// cache/model, beside the cache/publish its build goes to, and no package's harness.
     /// </summary>
     public static Installation OfCheckout(string userHome, string checkout) =>
-        Of(userHome, Path.Combine(checkout, "cache", "model"), checkout, null);
+        Of(userHome, CheckoutLayout.ModelsOf(checkout), checkout, null);
 
     private static Installation Of(string userHome, string modelDirectory, string? checkout, string? packagedHarness) => new(
         ProcessEnv.ClaudeHome(),

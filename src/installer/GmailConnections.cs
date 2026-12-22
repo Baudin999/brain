@@ -207,13 +207,13 @@ internal sealed class GmailConnections(AccountStore store, HttpClient http, Time
     public async Task Done(string name, CancellationToken cancel)
     {
         var account = Named(name);
-        string? health;
+        Health? health;
         lock (gate)
         {
-            health = StateOf(account).Check?.Health.ToString();
+            health = StateOf(account).Check?.Health;
         }
 
-        if (health is nameof(Health.TokenRevoked) or nameof(Health.ScopeMissing))
+        if (health is Health.TokenRevoked or Health.ScopeMissing)
         {
             await Login(name, cancel).ConfigureAwait(false);
             return;
@@ -337,7 +337,7 @@ internal sealed class GmailConnections(AccountStore store, HttpClient http, Time
         }
 
         var check = state.Check;
-        if (check?.Health == Brain.Gmail.Health.Duplicate)
+        if (check?.Health == Health.Duplicate)
         {
             return ("login", check.Detail + ". Log in with another account, or use the other name.");
         }
@@ -359,10 +359,10 @@ internal sealed class GmailConnections(AccountStore store, HttpClient http, Time
 
         return check.Health switch
         {
-            Brain.Gmail.Health.Working => ("none", check.Detail),
-            Brain.Gmail.Health.ApiDisabled => ("api", "The Gmail API is not enabled in your Google Cloud project. Enable it on the page that opened, then press Done."),
-            Brain.Gmail.Health.ScopeMissing => ("login", "The login did not grant read-only mail. Log in again and allow it."),
-            Brain.Gmail.Health.TokenRevoked => ("login", "Google refused the token: it was revoked or expired. Log in again."),
+            Health.Working => ("none", check.Detail),
+            Health.ApiDisabled => ("api", "The Gmail API is not enabled in your Google Cloud project. Enable it on the page that opened, then press Done."),
+            Health.ScopeMissing => ("login", "The login did not grant read-only mail. Log in again and allow it."),
+            Health.TokenRevoked => ("login", "Google refused the token: it was revoked or expired. Log in again."),
             _ => ("check", check.Detail),
         };
     }
@@ -371,12 +371,12 @@ internal sealed class GmailConnections(AccountStore store, HttpClient http, Time
 
     private static string HealthName(Health health) => health switch
     {
-        Brain.Gmail.Health.Working => Working,
-        Brain.Gmail.Health.NoToken => "no-token",
-        Brain.Gmail.Health.ApiDisabled => "api-disabled",
-        Brain.Gmail.Health.ScopeMissing => "scope-missing",
-        Brain.Gmail.Health.TokenRevoked => "token-revoked",
-        Brain.Gmail.Health.Duplicate => "duplicate",
+        Health.Working => Working,
+        Health.NoToken => "no-token",
+        Health.ApiDisabled => "api-disabled",
+        Health.ScopeMissing => "scope-missing",
+        Health.TokenRevoked => "token-revoked",
+        Health.Duplicate => "duplicate",
         _ => "failed",
     };
 
