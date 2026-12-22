@@ -4,8 +4,8 @@ namespace Brain.Tests;
 
 /// <summary>
 /// The statistics panel in brain code's window: a toggle of the views strip shows it over a session's conversation, it
-/// draws the totals of the open agent and the agents it sent, and its switch breaks them up by agent; the server keeps
-/// both choices and refuses a choice it does not know.
+/// draws the totals of the open agent and the agents it sent with the stylebook's usage components, and its switch breaks
+/// them up by agent; the server keeps both choices and refuses a choice it does not know.
 /// </summary>
 public sealed partial class CodeServerTests
 {
@@ -27,11 +27,11 @@ public sealed partial class CodeServerTests
             Assert.Equal("true", await window.Eval("String(document.querySelector('.stats') === null)").ConfigureAwait(false));
 
             await window.Eval("[...document.querySelectorAll('.strip button')].find((one) => one.textContent.trim() === 'Statistics').click()").ConfigureAwait(false);
-            await window.Until("document.querySelector('.stats-hit .stats-big')?.textContent", "89%").ConfigureAwait(false);
-            await window.Until("document.querySelector('.stats-composition .stats-part[data-part=\"cacheRead\"]').getBoundingClientRect().width > 0", "true").ConfigureAwait(false);
+            await window.Until("document.querySelector('.stats .usage-totals-big')?.textContent", "89%").ConfigureAwait(false);
+            await window.Until("document.querySelector('.stats .usage-bar-part[data-part=\"cacheRead\"]').getBoundingClientRect().width > 0", "true").ConfigureAwait(false);
 
             await window.Eval("[...document.querySelectorAll('.stats .segmented button')].find((one) => one.textContent === 'Apart').click()").ConfigureAwait(false);
-            await window.Until("document.querySelectorAll('.stats-agent').length", "2").ConfigureAwait(false);
+            await window.Until("document.querySelectorAll('.stats .usage-rows-row').length", "2").ConfigureAwait(false);
             Assert.True(window.Exceptions.Count == 0, string.Join('\n', window.Exceptions));
         }
         finally

@@ -116,8 +116,11 @@ output does: it sends a `rate_limit_event` with each turn, with the `utilization
 seven days, and when it resets. The panel shows the last one a session's claude reported, and nothing before the first
 turn, since the quota is never worked out. There is no money in the panel: no price of a token is shown.
 
-The usage is summed by one type that adds up, so a view of the whole account can later sum every session with the same
-code.
+The panel is drawn with the usage components of the shared stylebook: the totals, the composition bar, the per-agent
+rows and the quota, which brain's window's Usage tab draws its overviews with too (see
+[window.md](window.md#usage)). The usage is summed by one type that adds up, and the record of every session in the data
+repo's `usage/` keeps each agent's share as the panel counts it, so the overviews of a project and of every project sum
+the same figures (see [costs.md](costs.md#the-record-of-sessions)).
 
 ## A session's folder, its workspace
 

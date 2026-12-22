@@ -1,9 +1,9 @@
 # brain's window
 
 This file covers brain's window, the one place where you answer every graph write: how it is served and opened, how it
-closes, what it records about its own speed, node review and the project focus, Answered, Home and its constellation,
-the settings page, the chat, the registry of agents brain runs, the Omarchy theme and the Stylebook. What your answer
-does is in [the-yes.md](the-yes.md). Other tools' inboxes and the Navarone tab are in [sources.md](sources.md), and
+closes, what it records about its own speed, node review and the project focus, Answered, Usage, Home and its
+constellation, the settings page, the chat, the registry of agents brain runs, the Omarchy theme and the Stylebook.
+What your answer does is in [the-yes.md](the-yes.md). Other tools' inboxes and the Navarone tab are in [sources.md](sources.md), and
 conversations and dreams in [conversations.md](conversations.md).
 
 ## Serving and opening
@@ -68,13 +68,13 @@ node a forget or a merge touches. A node's change wraps at 120 characters.
 ### The inbox strip
 
 The window filters on two axes, each picked in one place. The inbox is the first. A thin strip down the window's left
-edge lists Home, node review, conversations, dreams, Answered, one inbox per source in `sources.tsv`, and Evidence at
-its far end, each label turned to read upward, each with how much waits in it. brain code's window draws its strip with
+edge lists Home, node review, conversations, dreams, Answered, one inbox per source in `sources.tsv`, and Evidence and
+Usage at its far end, each label turned to read upward, each with how much waits in it. brain code's window draws its strip with
 the same component. `Ctrl+P` shows node review, and `H` and `L` step through the inboxes.
 
 The window opens on the last inbox you opened, kept across a reload and a restart like the focus, and on Home when none
-is remembered; a write or a question arriving never changes it. Evidence, Settings and the Stylebook sit at the strip's
-far end, under Ask again.
+is remembered; a write or a question arriving never changes it. Evidence, Usage, Settings and the Stylebook sit at the
+strip's far end, under Ask again.
 
 ### The project focus
 
@@ -132,6 +132,26 @@ does, every node in full, an edit as a diff and each node a forget removed, with
 time. `U` or the undo button undoes the answer, and `J` and `K` step through the list. A yes whose nodes changed since
 shows each one as a diff from the text the yes left to the text now, and its undo refuses. What an undo does is in
 [the-yes.md](the-yes.md#answered-and-undo).
+
+## Usage
+
+Usage shows what brain costs, at two levels: me and my AI, every session of yours on this machine, and each project,
+the sessions that ran in one folder. A session that ran in a project's worktree counts in the project. The queue column
+lists me and my AI and then each project, the one with the newest session first, each with its tokens and its
+sessions. Me and my AI draws its totals, how its tokens split and its agents by kind, open agents, builders,
+validators, readiness checks and other agents, then a row per project with its share. A project draws the same for its
+own sessions and lists them, the newest first, each with its start, its login, its tokens and its models. A session's
+own level, each agent apart, is brain code's statistics panel (see [brain-code.md](brain-code.md#statistics)).
+
+The account is a filter over every level, not a level of its own: a switch above the levels shows all accounts or one
+Anthropic login, and a project worked under two logins shows under each. The login Claude Code runs on now is named by
+the email `~/.claude.json` gives under `oauthAccount`, and every other login by the first 8 characters of its account
+id. No money is shown: no price of a token.
+
+The tab reads the record of sessions in the data repo's `usage/` (see [costs.md](costs.md#the-record-of-sessions))
+each time it is shown, never before. brain serve first brings the record up to date with the transcripts, so the first
+read goes through every transcript Claude Code keeps and takes a while. Each level is drawn with the usage components of
+the stylebook that brain code's statistics panel draws with: the totals, the composition bar and the per-agent rows.
 
 ## Home
 
@@ -361,7 +381,9 @@ its states: the button, the chip, the segmented switch, the row, a tab of the st
 tree row and git file row among its variants, the pane head, the icon button, the link, the fold, the field, the code
 mark, a workspace's git change in the tree, in code and in markdown, and the palette, which is brain's command palette
 and a workspace's bar alike, of `components.css`; and the select, the toggle, the field row, the option list and the
-model selector, each drawn by its own sheet in brain's `web/components`.
+model selector, each drawn by its own sheet in brain's `web/components`; and the usage totals, the composition bar, the
+per-agent rows and the quota, each drawn by its own sheet in `shared/components`, which brain code's statistics panel
+and the Usage tab both draw with.
 
 Both shared sheets live in `src/Brain/Serving/shared`, which brain's window, brain code's and every workspace serve
 alike, with lit-html, mermaid, the markdown, the diagrams, the probe and the quiet page. Settings is a page in

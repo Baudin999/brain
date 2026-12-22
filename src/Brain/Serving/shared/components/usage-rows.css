@@ -1,0 +1,18 @@
+/* The per-agent rows of a stretch of usage, drawn by usage-rows.js: each row its name and what it is over its share bar,
+   then its figures in small print. Each kind of agent has its own hue in the dot and the share bar, none of them the
+   hues of the parts; a row of no kind of agent, a project or a session, takes the muted ink. */
+
+.usage-rows { display: grid; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.usage-rows-row { --kind: var(--muted); display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(5rem, 2fr); gap: var(--sp-1) var(--sp-3); align-items: center; }
+.usage-rows-row[data-kind="open"] { --kind: var(--ink); }
+.usage-rows-row[data-kind="builder"] { --kind: var(--focus); }
+.usage-rows-row[data-kind="validator"] { --kind: var(--code-number); }
+.usage-rows-row[data-kind="ready"] { --kind: var(--code-string); }
+.usage-rows-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); min-width: 0; color: var(--ink); font: 600 var(--text-2)/1.4 var(--sans); }
+.usage-rows-detail { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-weight: 400; font-size: var(--text-1); }
+.usage-rows-dot { align-self: center; width: 8px; height: 8px; margin-right: var(--sp-1); border-radius: var(--radius-pill); background: var(--kind); }
+.usage-rows-share { display: block; width: 100%; height: 8px; border-radius: var(--radius-pill); background: var(--rule); }
+.usage-rows-fill { fill: var(--kind); }
+.usage-rows-figures { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 var(--sp-3); color: var(--muted); font-size: var(--text-1); font-variant-numeric: tabular-nums; }
+.usage-rows-figures b { color: var(--ink); }
+.usage-rows-model { font-family: var(--mono); }

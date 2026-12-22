@@ -9,7 +9,8 @@ namespace Brain.Usage;
 /// <summary>
 /// The usage log: what brain costs and what it gives back, written by code as it happens and never by an agent. It
 /// lives in the data repo's <c>usage/</c>, one JSON line per event in a file per month such as <c>2026-11.jsonl</c>,
-/// outside <c>graph/</c>, so nothing reads it as knowledge, and it is committed with the data repo. Each line goes to
+/// outside <c>graph/</c>, so nothing reads it as knowledge, and it is committed with the data repo. The record of
+/// sessions, <see cref="SessionRecords"/>, keeps its own files beside it. Each line goes to
 /// the end of its file in one append, so sessions that write at once never mix their lines.
 /// </summary>
 internal static class UsageLog
@@ -73,7 +74,7 @@ internal static class UsageLog
         }
 
         var started = mine is null;
-        foreach (var path in Directory.EnumerateFiles(dir, Pattern).OrderDescending(StringComparer.Ordinal))
+        foreach (var path in Months(dir).OrderDescending(StringComparer.Ordinal))
         {
             foreach (var usage in Enumerable.Reverse(File.ReadAllLines(path)).Where(line => line.Length > 0).Select(Parse).OfType<UsageEvent>())
             {
@@ -109,7 +110,7 @@ internal static class UsageLog
 
         var events = new List<UsageEvent>();
         var unreadable = 0;
-        foreach (var path in Directory.EnumerateFiles(dir, Pattern).Order(StringComparer.Ordinal))
+        foreach (var path in Months(dir).Order(StringComparer.Ordinal))
         {
             foreach (var line in File.ReadLines(path).Where(line => line.Length > 0))
             {
@@ -126,6 +127,9 @@ internal static class UsageLog
 
         return (events, unreadable);
     }
+
+    /// <summary>The log's file of each month in <paramref name="dir"/>; the record of sessions beside them is no part of the log.</summary>
+    private static IEnumerable<string> Months(string dir) => Directory.EnumerateFiles(dir, Pattern).Where(path => !SessionRecords.Holds(path));
 
     private static UsageEvent? Parse(string line)
     {

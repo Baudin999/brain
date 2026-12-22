@@ -50,7 +50,8 @@ voices/              the user's own typed messages, synced from Claude Code tran
 harness/             optional, your own machine's harness: hooks/, skills/, agents/, rules/, settings.json, guard
 conversations/       personal/ and global/: each scope's conversations, one folder each, outside the graph
 dreams/              the dream log, one JSON file per dream, each committed by its dream
-usage/               the usage log, one JSON line per event in a file per month, outside the graph
+usage/               the usage log, one JSON line per event in a file per month, outside the graph, and the record
+                     of sessions, sessions-<yyyy-mm>.jsonl, one line of usage totals per session
 perf/                the window's perf log, CSV files of 1 MB at most, ignored by git and kept 14 days; workspace/,
                      each workspace's records, and code/, each project's brain code window's, a JSON line each in a
                      file per day, ignored by git and kept 14 days

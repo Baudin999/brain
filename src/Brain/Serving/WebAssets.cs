@@ -6,7 +6,7 @@ namespace Brain.Serving;
 /// <summary>
 /// What brain's window, brain code's and a workspace serve alike: the page's policy and the shared files under
 /// <c>Serving/shared</c>. The stylebook, its tokens and its components, is one for both, and so are lit-html, mermaid,
-/// markdown and its viewer, the diagrams and the probe. Each server adds the files of its own page to these.
+/// markdown and its viewer, the usage components, the diagrams and the probe. Each server adds the files of its own page to these.
 /// </summary>
 internal static class WebAssets
 {
@@ -68,6 +68,15 @@ internal static class WebAssets
         ("/components/tool-run.css", "shared/components/tool-run.css", Sheet),
         ("/components/info-panel.css", "shared/components/info-panel.css", Sheet),
         ("/components/tool-detail.css", "shared/components/tool-detail.css", Sheet),
+        ("/components/usage-totals.js", "shared/components/usage-totals.js", Script),
+        ("/components/usage-totals.css", "shared/components/usage-totals.css", Sheet),
+        ("/components/usage-bar.js", "shared/components/usage-bar.js", Script),
+        ("/components/usage-bar.css", "shared/components/usage-bar.css", Sheet),
+        ("/components/usage-rows.js", "shared/components/usage-rows.js", Script),
+        ("/components/usage-rows.css", "shared/components/usage-rows.css", Sheet),
+        ("/components/usage-quota.js", "shared/components/usage-quota.js", Script),
+        ("/components/usage-quota.css", "shared/components/usage-quota.css", Sheet),
+        ("/usage.js", "shared/usage.js", Script),
         ("/tokens.js", "shared/tokens.js", Script),
         ("/markdown.js", "shared/markdown.js", Script),
         ("/diagrams.js", "shared/diagrams.js", Script),

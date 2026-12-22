@@ -15,8 +15,8 @@ files next to it.
 
 - [the-yes.md](the-yes.md): how every write waits for you, the judge, `brain land`, undo, the desktop notification,
   and who can answer.
-- [window.md](window.md): brain's window: serving it, node review, the project focus, Answered, Home's constellation,
-  the settings page, the chat, the registry of agents and the theme.
+- [window.md](window.md): brain's window: serving it, node review, the project focus, Answered, Usage, Home's
+  constellation, the settings page, the chat, the registry of agents and the theme.
 - [sources.md](sources.md): other tools' questions in the window, the JSON they print, the bench and its keys, and the
   Navarone tab.
 - [conversations.md](conversations.md): conversations talked through over days, sittings, dreams and the deep dream.
@@ -29,7 +29,8 @@ files next to it.
 
 ## Running brain
 
-- [costs.md](costs.md): the usage log, `brain stats`, and the evidence of what brain gave back.
+- [costs.md](costs.md): the usage log, the record of every session's usage, `brain stats`, and the evidence of what
+  brain gave back.
 - [install.md](install.md): prerequisites, the installer's window, restore after a wipe, publish, the Gmail connections,
   uninstall, and developing brain.
 - [gates.md](gates.md): the gate, the dotnet guard, how a builder and a validator land work, and the immediate agent.

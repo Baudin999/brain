@@ -5,6 +5,7 @@ using Brain.Children;
 using Brain.Dreaming;
 using Brain.Staging;
 using Brain.Stats;
+using Brain.Usage;
 using static Brain.Serving.WebCalls;
 
 namespace Brain.Serving;
@@ -81,6 +82,7 @@ internal sealed class ReviewServer(
     private readonly ConversationRoom conversations = new(env, time);
     private readonly ChatRoom chats = new(env, time);
     private readonly PerfLog perf = new(env.Home, time);
+    private readonly SessionRecords sessions = new(env.Home, env.Transcripts);
     private string key = string.Empty;
     private CancellationTokenSource? serving;
     private bool stopped;
@@ -356,6 +358,9 @@ internal sealed class ReviewServer(
             case (Get, "/api/evidence"):
                 Evidence(request, response);
                 break;
+            case (Get, "/api/usage"):
+                Usage(request, response);
+                break;
             case (Get, "/api/dream"):
                 Reading(response, () => DreamView.Of(DreamLog.Find(env, Query(request, "id"))), ReviewJson.Default.DreamView);
                 break;
@@ -501,6 +506,22 @@ internal sealed class ReviewServer(
         }
 
         Send(response, Metrics.Measure(env.Home, since, until), StatsJson.Default.StatsReport);
+    }
+
+    /// <summary>
+    /// The usage overview, for the login the query's <c>account</c> names or for all of them: the record is brought up to
+    /// date with the transcripts first, so the first read after a long while reads every session that changed.
+    /// </summary>
+    private void Usage(HttpListenerRequest request, HttpListenerResponse response)
+    {
+        string? account = Query(request, "account");
+        if (account.Length == 0)
+        {
+            account = null;
+        }
+
+        var overview = UsageOverview.Of(sessions.Refresh(), account, ClaudeLogin.Of(env.UserHome));
+        Send(response, overview, OverviewJson.Default.UsageOverview);
     }
 
     /// <summary>A field of the request's query, empty when it names none.</summary>

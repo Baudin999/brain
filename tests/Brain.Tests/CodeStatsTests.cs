@@ -5,8 +5,8 @@ namespace Brain.Tests;
 
 /// <summary>
 /// The statistics of a brain code session as the transcripts say them: a message's usage counts once however many lines
-/// hold it, a session sums the open agent and every agent it sent, and the totals add up with the same code an account's
-/// sessions will use.
+/// hold it, a session sums the open agent and every agent it sent, and the totals add up with the same code the record's
+/// sessions are summed with.
 /// </summary>
 public sealed class CodeStatsTests : IDisposable
 {
@@ -24,7 +24,7 @@ public sealed class CodeStatsTests : IDisposable
         $$$"""{"type":"user","timestamp":"{{{at}}}","message":{"role":"user","content":"go on"}}""";
 
     [Fact]
-    public void AMessageHeldByTwoLinesCountsOnceAndTheCacheHitRateIsReadsOverAllInput()
+    public void AMessageHeldByTwoLinesCountsOnce()
     {
         var path = Path.Combine(brain.Root, "s.jsonl");
         var lines = new[]
@@ -39,7 +39,6 @@ public sealed class CodeStatsTests : IDisposable
         var tallied = new UsageTally(path).Read();
 
         Assert.Equal(new CodeUsage(10, 100, 200, 790, 1, 4000, 1), tallied.Usage);
-        Assert.Equal(0.79, tallied.Usage.HitRate);
         Assert.Equal(["claude-opus-5-5"], tallied.Models);
     }
 

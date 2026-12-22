@@ -1,0 +1,5 @@
+/* The Usage tab: the account filter over the levels in the queue column, and a level's components one under the other
+   in the main pane. Drawn by pages/usage.js. */
+
+.usage-filter { margin: 0 var(--sp-3) var(--sp-3); flex-wrap: wrap; }
+.usage-level { display: grid; gap: var(--sp-4); margin-top: var(--sp-4); }

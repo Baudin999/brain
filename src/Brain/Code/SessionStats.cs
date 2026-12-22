@@ -2,8 +2,8 @@ namespace Brain.Code;
 
 /// <summary>
 /// A session's statistics from its transcripts: the session's own and each agent it sent, every one tallied as it grows
-/// and kept between reads. The session is the open agent and every agent it sent; an account's sessions will sum the
-/// same <see cref="CodeUsage"/>.
+/// and kept between reads. The session is the open agent and every agent it sent; the record of every session,
+/// <see cref="Usage.SessionRecords"/>, keeps these shares and sums the same <see cref="CodeUsage"/>.
 /// </summary>
 internal sealed class SessionStats
 {

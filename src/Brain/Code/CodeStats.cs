@@ -5,7 +5,8 @@ namespace Brain.Code;
 /// <summary>
 /// What a stretch of work cost, as the transcripts say it: the tokens read and written, the turns and how long they
 /// ran, and how many times the conversation was compacted. It adds up with <see cref="Plus"/>, so an agent's share, a
-/// session's total and later every session of an account are summed by the same code.
+/// session's total and the totals of the record's sessions, per project and for every project, are summed by the same
+/// code. It holds figures only: the window works out the cache hit rate from them.
 /// </summary>
 /// <param name="Input">Input tokens the cache did not serve and did not store.</param>
 /// <param name="Output">Output tokens.</param>
@@ -18,22 +19,6 @@ internal sealed record CodeUsage(long Input, long Output, long CacheWrite, long 
 {
     /// <summary>No tokens, no turns, no compactions.</summary>
     public static CodeUsage None { get; } = new(0, 0, 0, 0, 0, 0, 0);
-
-    /// <summary>The share of all input read that the cache served, or null before any input was read.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public double? HitRate
-    {
-        get
-        {
-            var read = Input + CacheWrite + CacheRead;
-            if (read == 0)
-            {
-                return null;
-            }
-
-            return (double)CacheRead / read;
-        }
-    }
 
     /// <summary>This usage and <paramref name="other"/> together.</summary>
     public CodeUsage Plus(CodeUsage other) => new(

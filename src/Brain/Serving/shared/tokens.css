@@ -64,6 +64,12 @@
   /* The part of a changed line that differs, on a fix's before and after: a stronger shade of the no and yes washes. */
   --diff-removed-strong: color-mix(in srgb, var(--no) 32%, transparent);
   --diff-added-strong: color-mix(in srgb, var(--yes) 32%, transparent);
+  /* The parts of the tokens agents read and wrote, as the usage components draw them: what the cache served, what it
+     stored, what was new input and what the agents wrote. They take code's hues, so no part carries a verdict. */
+  --usage-read: var(--code-type);
+  --usage-write: var(--code-function);
+  --usage-input: var(--ink-soft);
+  --usage-output: var(--code-keyword);
   /* A project chip's saturation and lightness, the hue being the project's own: what OriginTone makes of the colors
      above, so every hue reads on paper, canvas and select, a highlighted queue row. /theme.css sets both to the
      Omarchy theme's. */

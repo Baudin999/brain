@@ -106,6 +106,7 @@ public sealed partial class ReviewServerTests
             await window.Until("[...['.agent-row', '.agent-message', '.trail-step', '.navarone-signal', '.verdict'].map((one) => document.querySelectorAll('#main ' + one).length)].join()", "8,2,5,8,2").ConfigureAwait(false);
             await window.Until("[...['.agent-flow', '.agent-flow-work', '.agent-flow-step', '.agent-flow-check'].map((one) => document.querySelectorAll('#main ' + one).length)].join()", "2,5,11,3").ConfigureAwait(false);
             await window.Until("[...document.querySelectorAll('#main .agent-flow-end')].map((end) => end.dataset.end).join()", "landed,review,building,waiting,review").ConfigureAwait(false);
+            await window.Until("[...['.usage-totals', '.usage-bar', '.usage-rows', '.usage-quota', '.usage-quota-none'].map((one) => document.querySelectorAll('#main ' + one).length)].join()", "2,1,2,1,1").ConfigureAwait(false);
 
             Assert.True(window.Exceptions.Count == 0, string.Join('\n', window.Exceptions));
         }).ConfigureAwait(false);

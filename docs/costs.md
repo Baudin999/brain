@@ -1,7 +1,7 @@
 # What brain costs and gives back
 
 This file covers how brain counts its own cost and worth: the usage log it writes as it runs, every kind of event in
-it, [`brain stats`](cli.md#brain-stats) that reads it, and the evidence lines that say what would have gone wrong without
+it, the record of every session's usage totals, [`brain stats`](cli.md#brain-stats) that reads it, and the evidence lines that say what would have gone wrong without
 each part of brain. The window's Evidence tab shows the same lines (see [window.md](window.md)). The Claude usage brain
 spends, its models and their defaults, is summed up in the [README](../README.md) and set on the settings page.
 
@@ -13,6 +13,25 @@ nothing reads it as knowledge, and it is committed with the data repo.
 
 Code writes every line: the CLI, the window's server and a hook. No agent writes one, and the graph door refuses a
 session's hand edit of `usage/`. A line is a fact, never a metric.
+
+## The record of sessions
+
+Beside the usage log, `usage/` keeps the record of sessions: one JSON line per session in a file for the month it
+started, in UTC, such as `usage/sessions-2026-12.jsonl`. It holds every session of yours on this machine, every
+transcript in Claude Code's `~/.claude/projects`, your terminal sessions and immediate sessions included, not only brain
+code's. A line holds numbers only, never a word of the session: the account and organization of the transcript's
+`session-owner` line, the project, which is the folder the session ran in or the project a worktree lies in, the
+session id, when it started and when its transcripts were last written, and per agent its kind, its models and its
+usage. A usage is the input tokens, the output tokens, the cache writes, the cache reads, the turns, how long they ran
+and the compactions, counted as brain code's statistics panel counts them (see [brain-code.md](brain-code.md#statistics)).
+
+brain serve brings the record up to date when the window's Usage tab reads it: it reads again each session whose
+transcripts were written since its line, and its new line takes the old one's place, so a session is one line and its
+latest totals win. A session whose transcripts Claude Code pruned keeps its line, so the overviews keep the history the
+transcripts lose, as long as the tab was read while they still existed. A line that does not read stays as it is when
+its month is written again. The usage log never reads these files. They are plain text, committed with the data repo;
+the totals cannot be rebuilt once the transcripts are gone, so they are truth, not a cache. Should summing them grow
+slow, an index belongs in `cache`, rebuilt from the lines.
 
 ## Events
 

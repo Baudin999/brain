@@ -6,7 +6,7 @@
 // picker are drawn here by their own functions, which their modules offer on window, and so are the markdown component,
 // the image viewer, and brain code's image thumbnail, file explorer, permission request, question, stop confirm,
 // process fold, agent row, agent flow, user message, agent message, trail step, Navarone signal, verdict, tool call, tool run, information panel
-// and tool detail. A component shown hovered carries data-hover and one shown focused data-focus, which its sheet draws
+// and tool detail, and the usage totals, composition bar, per-agent rows and quota both windows draw what brain costs with. A component shown hovered carries data-hover and one shown focused data-focus, which its sheet draws
 // as the pointer's hover and the keys' focus.
 'use strict';
 
@@ -584,6 +584,32 @@ function demoInfoPanel(call, result) {
   return h('div', { class: 'sb-pane sb-pane-wide sb-panel' }, templateNode(view));
 }
 
+// What brain cost, as the usage components draw it: a session of an open agent, a builder and a validator; one that has
+// read nothing yet; and the quota claude reported, one window nearly used up, an hour before the Stylebook's now.
+const DEMO_USAGE = { input: 18200, output: 96400, cacheWrite: 412000, cacheRead: 6830000, turns: 14, turnMs: 2460000, compactions: 1 };
+const DEMO_FRESH = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0, turns: 0, turnMs: 0, compactions: 0 };
+const DEMO_SHARES = [
+  { name: 'brain', kind: 'open', detail: 'the open agent', models: ['claude-opus-5-5'], usage: { input: 6100, output: 31000, cacheWrite: 160000, cacheRead: 2900000, turns: 6, turnMs: 900000, compactions: 1 } },
+  { name: 'builder', kind: 'builder', detail: 'Build the usage overview', models: ['claude-opus-5-5'], usage: { input: 9800, output: 52000, cacheWrite: 210000, cacheRead: 3300000, turns: 5, turnMs: 1260000, compactions: 0 } },
+  { name: 'validator', kind: 'validator', detail: 'Validate the usage overview', models: ['claude-sonnet-5-5'], usage: { input: 2300, output: 13400, cacheWrite: 42000, cacheRead: 630000, turns: 3, turnMs: 300000, compactions: 0 } },
+];
+const DEMO_SESSIONS = [
+  { name: 'Dec 22, 08:40', kind: 'session', detail: 'you@example.com', models: ['claude-opus-5-5'], usage: DEMO_USAGE },
+  { name: 'Dec 21, 14:02', kind: 'session', detail: 'c403f201', models: ['claude-sonnet-5-5'], usage: DEMO_SHARES[2].usage },
+];
+// The project those two sessions make up together.
+const DEMO_PROJECT = { input: 20500, output: 109800, cacheWrite: 454000, cacheRead: 7460000, turns: 17, turnMs: 2760000, compactions: 1 };
+const DEMO_QUOTA = {
+  windows: [
+    { name: 'five_hour', used: 0.41, resetsAt: (DEMO_NOW + 3600000) / 1000 },
+    { name: 'seven_day', used: 0.94, resetsAt: (DEMO_NOW + 86400000) / 1000 },
+  ],
+};
+
+function demoUsage(view) {
+  return h('div', { class: 'sb-pane sb-pane-wide sb-inset' }, templateNode(view));
+}
+
 const DEMO_COMMITS = [{ hash: '8124cb8', subject: 'brain code takes a folder, and a session that fails to start says why' }];
 const DEMO_REASON = 'Start reads guard, resolve, return; each helper is one rule of a moved session.';
 const DEMO_FINDING = 'Continued crams three lookups into one negated condition. Write them as named steps.';
@@ -941,6 +967,27 @@ function componentsView() {
         ['running', demoToolDetail(DEMO_CALLS.bash, null)],
         ['failed', demoToolDetail(DEMO_CALLS.failed, DEMO_RESULTS.failed)],
         ['a brain query that found nothing', demoToolDetail(DEMO_CALLS.brain, { text: '', failed: false, items: [] })],
+      ])),
+    h('section', { class: 'doc-section sb-group' },
+      h('h2', {}, 'Usage totals, .usage-totals, shared/components/usage-totals.css'),
+      stateRow('a session, a project or all of them', [
+        ['with the cache', demoUsage(usageTotalsView(DEMO_USAGE))],
+        ['nothing read yet', demoUsage(usageTotalsView(DEMO_FRESH))],
+      ])),
+    h('section', { class: 'doc-section sb-group' },
+      h('h2', {}, 'Composition bar, .usage-bar, shared/components/usage-bar.css'),
+      stateRow('how the tokens split', [['together', demoUsage(usageBarView(DEMO_USAGE))]])),
+    h('section', { class: 'doc-section sb-group' },
+      h('h2', {}, 'Per-agent rows, .usage-rows, shared/components/usage-rows.css'),
+      stateRow('a share of the whole each', [
+        ['the agents of a session', demoUsage(usageRowsView(DEMO_SHARES, DEMO_USAGE))],
+        ['the sessions of a project', demoUsage(usageRowsView(DEMO_SESSIONS, DEMO_PROJECT))],
+      ])),
+    h('section', { class: 'doc-section sb-group' },
+      h('h2', {}, 'Quota, .usage-quota, shared/components/usage-quota.css'),
+      stateRow('the usage limit left', [
+        ['reported', demoUsage(usageQuotaView(DEMO_QUOTA, DEMO_NOW))],
+        ['before the first turn', demoUsage(usageQuotaView(null, DEMO_NOW))],
       ])),
     h('section', { class: 'doc-section sb-group' },
       h('h2', {}, 'Toggle, .toggle, shared/components/toggle.css'),
