@@ -342,37 +342,41 @@ function fileOf(ws) {
   return ws.current?.file ?? null;
 }
 
-// Makes a buffer current, or none with null, keeping where the reader had the one it leaves, and lets the plugins know.
-async function showBuffer(ws, buffer) {
+// Keeps where the reader has the current buffer, for when it comes back: called as the reader leaves the page, whether
+// another buffer is shown or a screen opens over it. The reader is not on the page under a screen, so it keeps nothing.
+function keepScroll(ws) {
   const reader = document.getElementById('reader');
   if (ws.current && reader) ws.current.scroll = reader.scrollTop;
+}
+
+// Makes a buffer current, or none with null, closing the screen over the reader, and lets the plugins know. The buffer it
+// leaves goes into the history, unless the history is where the move comes from.
+async function showBuffer(ws, buffer, { remember = true } = {}) {
+  keepScroll(ws);
+  ws.screen = null;
+  if (remember && ws.current && ws.current !== buffer) ws.history.push(ws.current.path);
   ws.current = buffer;
   for (const opener of openers) await opener(ws);
 }
 
-// Loads a file into the buffer it already has, or into a new one after the others, and makes it current.
-async function openBuffer(ws, path) {
+// Reads a file into the buffer it already has, or into a new one after the others, and makes it current.
+async function openBuffer(ws, path, options) {
   const file = await ask(`/api/file?path=${encodeURIComponent(path)}`);
-  ws.screen = null;
-  let buffer = ws.buffers.find((one) => one.path === path);
-  if (!buffer) {
-    buffer = { path, file, scroll: 0 };
-    ws.buffers.push(buffer);
-  }
+  const known = ws.buffers.find((one) => one.path === path);
+  const buffer = known ?? { path, scroll: 0 };
   buffer.file = file;
-  await showBuffer(ws, buffer);
+  if (!known) ws.buffers.push(buffer);
+  await showBuffer(ws, buffer, options);
 }
 
-async function openFile(ws, { path }) {
-  const before = ws.current?.path;
-  await openBuffer(ws, path);
-  if (before && before !== path) ws.history.push(before);
+function openFile(ws, { path }) {
+  return openBuffer(ws, path);
 }
 
 async function back(ws) {
   const path = ws.history.pop();
   if (!path) throw new Refusal('nothing was open before');
-  await openBuffer(ws, path);
+  await openBuffer(ws, path, { remember: false });
 }
 
 // Files changed on disk, git moved, or a key asked: the open file reads again when it changed, and each plugin

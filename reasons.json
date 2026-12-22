@@ -1348,8 +1348,8 @@
       "fingerprint": "443e55b2defd0f13354b6bb7917b099e71e12970d6268ca294d5f701d7123204",
       "value": 2,
       "resolution": {
-        "reason": "Name and Title are pure functions of the root, by which the constructor names the workspace, its log and its WindowKind. They use no field because the fields are built from them; they belong with the workspace that names itself. The new Keyed and IsLocalOrigin join the first piece: the launch for brain code\u0027s frame is the workspace\u0027s own keyed call.",
-        "fingerprint": "6a58f4f0f6fb671ed601b53b848f06f4e8ad19542d1be9350a8ff40937b91181",
+        "reason": "Name and Title are pure functions of the root, by which the constructor names the workspace, its log and its WindowKind. They use no field because the fields are built from them; they belong with the workspace that names itself. The buffers add only a static asset line to the table both pieces share.",
+        "fingerprint": "443e55b2defd0f13354b6bb7917b099e71e12970d6268ca294d5f701d7123204",
         "value": 2
       }
     },

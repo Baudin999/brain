@@ -9,9 +9,10 @@
 const READER_STEP = 64;
 const READER_PAGE = 0.9;
 
-// The buffer the reader drew last, so a buffer newly shown starts where it was left: the view's own memory, not the
-// workspace's.
+// The buffer and the element the reader drew last, so a buffer newly shown, or a reader newly on the page, starts where
+// the buffer was left: the view's own memory, not the workspace's.
 let readerShown = null;
+let readerElement = null;
 // Each file's markdown element, and each file's runs of lines, made once per read of it and its marks.
 const readerHtml = new WeakMap();
 const readerLines = new WeakMap();
@@ -192,12 +193,13 @@ function readerView(ws) {
   `;
 }
 
-// A buffer newly shown starts where the reader left it, at its top when it is new.
+// A buffer newly shown, or a reader newly on the page, starts where the buffer was left, at its top when it is new.
 function readerPainted(host) {
   const reader = host.querySelector('#reader');
   if (!reader) return;
-  if (workspace.current !== readerShown) reader.scrollTop = workspace.current.scroll;
+  if (workspace.current !== readerShown || reader !== readerElement) reader.scrollTop = workspace.current.scroll;
   readerShown = workspace.current;
+  readerElement = reader;
 }
 
 function readerScroll(ws, by) {

@@ -199,11 +199,8 @@ async function gitScreen(ws) {
 
 async function gitEnter(ws) {
   ws.git.before = ws.focus === 'bar' ? 'tree' : ws.focus;
-  ws.git.scrolled = {
-    path: ws.current?.path ?? null,
-    reader: document.getElementById('reader')?.scrollTop ?? 0,
-    tree: document.querySelector('.ws-tree')?.scrollTop ?? 0,
-  };
+  keepScroll(ws);
+  ws.git.scrolled = document.querySelector('.ws-tree')?.scrollTop ?? 0;
   ws.screen = 'git';
   ws.focus = 'git';
   await gitReload(ws);
@@ -534,7 +531,7 @@ function gitScreenView(ws) {
 }
 
 // The keys type into the message while it has them and leave it once they go; the cursor's row stays in view; a diff
-// newly shown starts at its first change; and the tree and the reader come back where they were scrolled.
+// newly shown starts at its first change; and the tree comes back where it was scrolled.
 function gitPainted(host) {
   const input = host.querySelector('#git-message');
   if (input && workspace.focus === 'message' && document.activeElement !== input) input.focus();
@@ -564,12 +561,10 @@ function gitPaintedDiff(host) {
 
 function gitPaintedBack(host) {
   const back = workspace.git.restore;
-  if (!back || workspace.screen !== null) return;
+  if (back === null || workspace.screen !== null) return;
   workspace.git.restore = null;
-  const reader = host.querySelector('#reader');
-  if (reader && back.path === workspace.current?.path) reader.scrollTop = back.reader;
   const tree = host.querySelector('.ws-tree');
-  if (tree) tree.scrollTop = back.tree;
+  if (tree) tree.scrollTop = back;
 }
 
 plugin({
@@ -592,7 +587,7 @@ plugin({
     remote: { ahead: [], behind: [] },
     message: '',
     said: null,
-    // The focus the screen took over from, and how the tree and the reader were scrolled, to give back.
+    // The focus the screen took over from, and how the tree was scrolled, to give back.
     before: 'tree',
     scrolled: null,
     restore: null,

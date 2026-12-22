@@ -129,12 +129,12 @@ button.chip:is(:hover, [data-hover]):not(:disabled) { background: var(--select);
 .row.menu:is(:focus, [data-focus]) { background: var(--select); outline: none; }
 
 /* The tab: one of a row of choices where one is current, as an editor's tabs, the one component of every tab in the
-   app. Horizontal it sits in a row across the top of a pane; hovered, or focused by the keys through a data-focus
-   attribute, it takes the select color, and the current one is bold with a bar of the accent along its foot. A
+   app. Horizontal it sits in a row across the top of a pane; hovered it takes the select color, a data-focus attribute draws the focus ring the keys give so the Stylebook can show it,
+   and the current one is bold on the select color with a bar of the accent along its foot. A
    closable tab sits in a tab group with its close control, the tab's close, after it. Vertical it is a tab of a window's
    strip, its label turned a quarter left to read upward, its bar along its inner edge; on a narrow window the strip
-   lies flat and so does its tab. A tab that toggles, rather than picks, is pressed while it is on, and takes the
-   current look. A tab's label keeps to one line. */
+   lies flat and so does its tab. A tab that toggles, rather than picks, is pressed while it is on, and is bold with the
+   bar but has no select color. A tab's label keeps to one line. */
 
 .tab {
   display: flex;
@@ -153,15 +153,18 @@ button.chip:is(:hover, [data-hover]):not(:disabled) { background: var(--select);
   cursor: pointer;
 }
 
-.tab:is(:hover, :focus-visible, [data-hover], [data-focus]):not(:disabled) { background: var(--select); outline: none; }
-.tab:is([aria-current="true"], [aria-pressed="true"]) { background: var(--select); color: var(--ink); font-weight: 600; }
+.tab:is(:hover, [data-hover]):not(:disabled) { background: var(--select); }
+.tab[data-focus] { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tab[aria-current="true"] { background: var(--select); }
+.tab:is([aria-current="true"], [aria-pressed="true"]) { color: var(--ink); font-weight: 600; }
 .tab:is([aria-current="true"], [aria-pressed="true"])::before { content: ""; position: absolute; inset: auto var(--sp-2) 0; height: 2px; border-radius: var(--radius-1); background: var(--accent, var(--focus)); }
 .tab:disabled { opacity: .45; cursor: default; }
 .tabs { display: flex; flex: none; overflow-x: auto; border-bottom: 1px solid var(--rule); background: var(--canvas); }
 .tab-group { display: flex; align-items: center; flex: none; max-width: 16rem; }
 .tab-group > .tab { overflow: hidden; text-overflow: ellipsis; }
 .tab-close { border: 0; border-radius: var(--radius-2); background: none; padding: 0 var(--sp-2); color: var(--muted); font-size: var(--text-2); cursor: pointer; }
-.tab-close:is(:hover, :focus-visible, [data-hover], [data-focus]) { background: var(--select); color: var(--ink); outline: none; }
+.tab-close:is(:hover, [data-hover]) { background: var(--select); color: var(--ink); }
+.tab-close[data-focus] { outline: 2px solid var(--focus); outline-offset: 2px; }
 .tab.vertical { width: 100%; writing-mode: vertical-rl; transform: rotate(180deg); padding: var(--sp-3) 0; }
 .tab.vertical:is([aria-current="true"], [aria-pressed="true"])::before { inset: var(--sp-1) 0 var(--sp-1) auto; width: 3px; height: auto; }
 
