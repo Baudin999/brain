@@ -458,7 +458,11 @@ async function poll() {
     state.failing = ok ? null : body.error;
     if (ok && body.version !== state.version) {
       if (await loadPending()) {
-        for (const inbox of registered) inbox.changed?.();
+        // The first version read is no change: each inbox's start reads what it holds, and a second read racing it
+        // would draw over the pane once more.
+        if (state.version !== null) {
+          for (const inbox of registered) inbox.changed?.();
+        }
         state.version = body.version;
       }
     }
