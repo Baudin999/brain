@@ -93,6 +93,7 @@ internal sealed partial class Chain
     /// Reads <paramref name="bytes"/>, the next the terminal said, and gives the chain's end when they hold it; null
     /// while it runs, and for anything said once it ended.
     /// </summary>
+    // navarone: 0000289
     public ChainEnd? Read(ReadOnlySpan<byte> bytes)
     {
         if (End is not null)

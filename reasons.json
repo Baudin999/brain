@@ -1,5 +1,5 @@
 {
-  "granted": 288,
+  "granted": 290,
   "problems": [
     {
       "id": "0000001",
@@ -2302,6 +2302,30 @@
       "resolution": {
         "reason": "Of builds the overview in named steps, each a distinct part of what the window shows: Logins(IReadOnlyList\u003CSessionRecord\u003E, ClaudeLogin?) names each login, the one in use by its email, ShortName(string) names any other by its id or says none was named, NameOf(string) names a project by its folder, Sum(List\u003CSessionRecord\u003E) adds a level up by kind of agent with AgentSum, the one type that adds agents\u0027 shares up, and Row(string, string, AgentSum) words a kind\u0027s count. Inlined they would be one method of 15 paths mixing naming, summing and wording.",
         "fingerprint": "c3130523a31d9e7972fabe1a3b6e323c129330e14cadfdcf19c5995c328f29e0",
+        "value": 15
+      }
+    },
+    {
+      "id": "0000289",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Workspace.Chain.Read(ReadOnlySpan\u003Cbyte\u003E)",
+      "fingerprint": "c3a8fada67865d24c352b6db730690145c4670ef640dfb41106946e5af50c13e",
+      "value": 17,
+      "resolution": {
+        "reason": "Read is the chain\u0027s parser over a byte stream that arrives cut anywhere: Next finds one whole sequence of the chain\u0027s mark, Partial keeps what may be the start of one across a read, LetGoWhenTooLong lets go of output that only looks like one, Keep moves output into the tail under its cap, Heard reads the two sequences the runner writes, each one list pattern, and Number reads a number of them. Each is one named step of that parse; inlining them would give one method that mixes finding, buffering and reading.",
+        "fingerprint": "c3a8fada67865d24c352b6db730690145c4670ef640dfb41106946e5af50c13e",
+        "value": 17
+      }
+    },
+    {
+      "id": "0000290",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Workspace.Terminal.Start(string, int, int, IReadOnlyList\u003Cstring\u003E)",
+      "fingerprint": "429343de74731736db5938afa0a5a88a35791ea0bba337ccc86e4417ecf6b415",
+      "value": 15,
+      "resolution": {
+        "reason": "Start reads as guard, resolve, return: a chain only when there are commands, then the shell. Its helpers are the terminal\u0027s own lifetime, not Start\u0027s: Read is the reader thread, Publish and PublishOutput send what the shell says, Chained says how the chain ended, Finish ends the listeners, and Environment builds the shell\u0027s variables. They are counted under Start only because the thread starts there.",
+        "fingerprint": "429343de74731736db5938afa0a5a88a35791ea0bba337ccc86e4417ecf6b415",
         "value": 15
       }
     }

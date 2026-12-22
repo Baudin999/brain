@@ -46,6 +46,7 @@ internal sealed class Terminal
     /// Starts a login shell in <paramref name="folder"/> on a terminal of <paramref name="columns"/> by <paramref name="rows"/>,
     /// which first runs <paramref name="commands"/> as a chain when there are any.
     /// </summary>
+    // navarone: 0000290
     public static Terminal Start(string folder, int columns, int rows, IReadOnlyList<string> commands)
     {
         var environment = Environment(folder);
