@@ -98,11 +98,7 @@ internal sealed class Terminals(string root, Records records)
     /// <summary>Starts a new terminal of <paramref name="columns"/> by <paramref name="rows"/> and says its number.</summary>
     private string Open(int columns, int rows)
     {
-        if (!Fits(columns, rows))
-        {
-            throw new BrainException($"a terminal is 1 to {MaxSide} columns by 1 to {MaxSide} rows");
-        }
-
+        Fit(columns, rows);
         var terminal = records.Time("terminal.open", root, null, () => Terminal.Start(root, columns, rows));
         lock (gate)
         {
@@ -125,11 +121,7 @@ internal sealed class Terminals(string root, Records records)
 
     private void Resize(string? id, int columns, int rows)
     {
-        if (!Fits(columns, rows))
-        {
-            throw new BrainException($"a terminal is 1 to {MaxSide} columns by 1 to {MaxSide} rows");
-        }
-
+        Fit(columns, rows);
         Find(id).Resize(columns, rows);
     }
 
@@ -198,7 +190,14 @@ internal sealed class Terminals(string root, Records records)
         Parallel.ForEach(all, (terminal) => terminal.HangUp());
     }
 
-    private static bool Fits(int columns, int rows) => columns is >= 1 and <= MaxSide && rows is >= 1 and <= MaxSide;
+    /// <summary>Refuses a size a terminal cannot have.</summary>
+    private static void Fit(int columns, int rows)
+    {
+        if (columns is < 1 or > MaxSide || rows is < 1 or > MaxSide)
+        {
+            throw new BrainException($"a terminal is 1 to {MaxSide} columns by 1 to {MaxSide} rows");
+        }
+    }
 
     private Terminal Find(string? id)
     {

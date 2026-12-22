@@ -45,8 +45,8 @@
   --git-untracked: var(--stale);
   --git-untracked-wash: color-mix(in srgb, var(--stale) 16%, transparent);
   /* A terminal in a workspace: its ground, its text, its cursor and its selection, and the colours a shell asks for,
-     each the stylebook's colour of its kind, so a terminal follows the Omarchy theme as the window does. A bright colour
-     is its colour's own, but for black and white. */
+     each the stylebook's colour of its kind, so a terminal follows the Omarchy theme as the window does. A bright
+     colour is its colour's own, but for black and white. */
   --terminal-background: var(--paper);
   --terminal-foreground: var(--ink);
   --terminal-cursor: var(--focus);

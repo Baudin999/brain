@@ -2229,12 +2229,12 @@
       "id": "0000281",
       "check": "split-complexity",
       "symbol": "brain::Brain.Workspace.Terminals.Answer(HttpListenerRequest, HttpListenerResponse, string)",
-      "fingerprint": "3148af28dffe32329fa4ecac163a7429aabcd1fd594c62c04f6d34b6ff05e79f",
-      "value": 30,
+      "fingerprint": "566706a6af92a618c1ac12c555a115748cf178b17f6b4165cd54da22195f0c25",
+      "value": 29,
       "resolution": {
-        "reason": "Answer is the terminals\u0027 route: the guard against another page, the one GET, which streams, the guard that a POST names an origin, and Posted\u0027s table of four POSTs, each one call to the operation it names. Open, Write, Resize, Close and Stream are those operations, private because the route is the class\u0027s whole API; Find refuses a terminal that is not open and Fits a size out of range, each shared by two operations so the refusal reads the same. Inlining them into Answer would make one long method of five jobs, and splitting the route further would scatter a table that reads top to bottom.",
-        "fingerprint": "3148af28dffe32329fa4ecac163a7429aabcd1fd594c62c04f6d34b6ff05e79f",
-        "value": 30
+        "reason": "Answer is the terminals\u0027 route: the guard against another page, the one GET, which streams, the guard that a POST names an origin, and Posted\u0027s table of four POSTs, each one call to the operation it names. Open, Write, Resize, Close and Stream are those operations, private because the route is the class\u0027s whole API; Find refuses a terminal that is not open and Fit a size out of range, each shared by two operations so the refusal reads the same and lives in one place. Inlining them into Answer would make one long method of five jobs, and splitting the route further would scatter a table that reads top to bottom.",
+        "fingerprint": "566706a6af92a618c1ac12c555a115748cf178b17f6b4165cd54da22195f0c25",
+        "value": 29
       }
     }
   ]

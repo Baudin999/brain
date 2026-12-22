@@ -50,8 +50,9 @@ internal static partial class WindowResources
 
     /// <summary>
     /// The classic scripts a window's index.html loads with defer, in the order it loads them: its own, or else the shared
-    /// one served at that path, but a vendored one, as xterm.js, which the gates do not read. They share the page's one
-    /// global scope, and a module has its own.
+    /// one served at that path, but a vendored one, as xterm.js, built in as shared/vendor/, which the gates do not read.
+    /// A script brain does not serve still yields, so reading it fails the gate. They share the page's one global scope,
+    /// and a module has its own.
     /// </summary>
     public static IEnumerable<string> ClassicScripts(string surface)
     {
@@ -63,12 +64,16 @@ internal static partial class WindowResources
             {
                 yield return surface + file;
             }
-            else if (served.Contains(Shared + file))
+            else if (!IsVendored(file))
             {
                 yield return Shared + file;
             }
         }
     }
+
+    /// <summary>True when <paramref name="file"/> is built into a program as a vendored file of shared/vendor/.</summary>
+    private static bool IsVendored(string file) =>
+        Programs.Any((program) => program.GetManifestResourceNames().Contains(Shared + "vendor/" + file, StringComparer.Ordinal));
 
     public static string Read(string name)
     {

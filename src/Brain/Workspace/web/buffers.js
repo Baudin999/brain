@@ -1,10 +1,10 @@
-// The buffers: the files loaded into the workspace, and the buffers of other kinds, as a terminal, shown as a row of tabs
-// across the top of the main pane, one per buffer in the order they were opened, each named as its kind names it, a
-// file by its name. A file's buffer is read only and follows its file on disk, so it never has unsaved changes; a file
-// that is gone from disk keeps its tab and the reader says so. Opening a file that has a buffer makes that buffer
-// current. A click on a tab and the digits run buffer.show, ] and [ step to the next and the previous
-// tab, and x closes the current tab; closing the current tab makes its neighbour current, and closing a tab does what its
-// kind does on close.
+// The buffers: the files loaded into the workspace, and the buffers of other kinds, as a terminal, shown as a row of
+// tabs across the top of the main pane, one per buffer in the order they were opened, each named as its kind names it,
+// a file by its name. A file's buffer is read only and follows its file on disk, so it never has unsaved changes; a
+// file that is gone from disk keeps its tab and the reader says so. Opening a file that has a buffer makes that buffer
+// current. A click on a tab and the digits run buffer.show, ] and [ step to the next and the previous tab, and x closes
+// the current tab; closing the current tab makes its neighbour current, and closing a tab does what its kind does on
+// close.
 'use strict';
 
 // Shows the buffer of a path, as a click on its tab or a digit names it; the buffer follows its file on disk already, so
@@ -30,9 +30,9 @@ async function buffersClose(ws, { path }) {
   const wanted = path ?? ws.current?.path;
   const buffer = ws.buffers.find((one) => one.path === wanted);
   if (!buffer) throw new Refusal('no file is open');
+  await kindOf(buffer).close?.(ws, buffer);
   const at = ws.buffers.indexOf(buffer);
   ws.buffers.splice(at, 1);
-  await kindOf(buffer).close?.(ws, buffer);
   if (buffer !== ws.current) return;
   const neighbour = ws.buffers[Math.min(at, ws.buffers.length - 1)] ?? null;
   ws.current = null;

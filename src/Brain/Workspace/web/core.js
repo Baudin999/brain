@@ -5,15 +5,16 @@
 // to it; so does word that the workspace ended.
 //
 // The core is five things, and everything else is a plugin on them. The workspace holds all state: the root, the file
-// open, the focus, the layout and each plugin's own part. A command has a name, a title, a budget and a run against
-// the workspace; a key, the bar, a click, a link in a file and a change on disk all end in executing one, and nothing
+// open, the focus, the layout and each plugin's own part. A command has a name, a title, a budget and a run against the
+// workspace; a key, the bar, a click, a link in a file and a change on disk all end in executing one, and nothing
 // changes the workspace another way. The keymap is data: a key, the focus it applies in, a command, and the arguments
 // and the condition it takes from the workspace. A view draws from the workspace's state with lit-html and never
 // changes it; a click in a view executes a command. A plugin registers commands, keys, views and renderers, which turn
-// a file into a view, buffer kinds, such as a file or a terminal, and what it knows of a path: its tone, such as changed, entries the folder lists not, such as a
-// deleted file, and the marks of the file the current buffer holds. A plugin may also own a screen: while the workspace shows it, it fills
-// the window and the tree and the reader are not drawn. The tree, the reader, the bar, the probe and git are plugins on
-// this same API, all from this codebase.
+// a file into a view, buffer kinds, such as a file or a terminal, and what it knows of a path: its tone, such as
+// changed, entries the folder lists not, such as a deleted file, and the marks of the file the current buffer holds. A
+// plugin may also own a screen: while the workspace shows it, it fills the window and the tree and the reader are not
+// drawn. The tree, the reader, the bar, the probe, git and the terminals are plugins on this same API, all from this
+// codebase.
 //
 // Every command executed is a record: its name, its arguments, its source, how long it took until the change was on
 // screen, its outcome, and whether it went over its budget. A key paints within one frame; a file opens within 100 ms;
@@ -77,21 +78,21 @@ class Refusal extends Error {}
 
 // ---- Plugins ----
 
-// plugin({ name, state, commands, keys, holds, views, renderers, kinds, refresh, start, opened, tone, entries, marks }) adds
-// a plugin. state becomes the workspace's part under name. A command is { name, title, budget, run(workspace, args) };
-// budget is in milliseconds, one frame unless it says, and Infinity for one that waits on the network. A key is { key,
-// focus, command, args(workspace), when(workspace) }; focus is tree, reader, bar, a plugin's own or * for any. holds
-// lists the plugin's own foci that hold every key, as a page over the whole window does: in one, only its keys apply.
-// A view is { slot, name, draw(workspace), painted(host) }, its slot side, main, overlay, status or screen; a screen
-// view is drawn while the workspace's screen is its name, instead of the side and the main slot. A renderer is { name,
-// rank, test(file, workspace), draw(file, workspace) }; of those that take a file the highest rank draws it. A kind of
-// buffer is { name, focus, label(buffer), close(ws, buffer) }: the focus the main pane has while one is current, the
-// name its tab shows, and what closing its tab does past dropping it, such as ending a terminal's shell.
+// plugin({ name, state, commands, keys, holds, views, renderers, kinds, refresh, start, opened, tone, entries, marks })
+// adds a plugin. state becomes the workspace's part under name. A command is { name, title, budget, run(workspace,
+// args) }; budget is in milliseconds, one frame unless it says, and Infinity for one that waits on the network. A key
+// is { key, focus, command, args(workspace), when(workspace) }; focus is tree, reader, bar, a plugin's own or * for
+// any. holds lists the plugin's own foci that hold every key, as a page over the whole window does: in one, only its
+// keys apply. A view is { slot, name, draw(workspace), painted(host) }, its slot side, main, overlay, status or screen;
+// a screen view is drawn while the workspace's screen is its name, instead of the side and the main slot. A renderer is
+// { name, rank, test(file, workspace), draw(file, workspace) }; of those that take a file the highest rank draws it. A
+// kind of buffer is { name, focus, label(buffer), close(ws, buffer) }: the focus the main pane has while one is
+// current, the name its tab shows, and what closing its tab does past dropping it, such as ending a terminal's shell.
 // refresh(workspace, changes) runs when files changed on disk or git moved, start(workspace) once the window has its
-// session and opened(workspace) once a file opened. tone(workspace, path) says what a path is, such as changed, or null;
-// entries(workspace, folder) lists entries a folder no longer holds on disk, such as a deleted file; marks(workspace,
-// file) gives the current file's marked lines, { lines: [{ from, to, tone }], gaps: [line] }, lines counted from 0 and a gap
-// before the line it names, or null.
+// session and opened(workspace) once a file opened. tone(workspace, path) says what a path is, such as changed, or
+// null; entries(workspace, folder) lists entries a folder no longer holds on disk, such as a deleted file;
+// marks(workspace, file) gives the current file's marked lines, { lines: [{ from, to, tone }], gaps: [line] }, lines
+// counted from 0 and a gap before the line it names, or null.
 function plugin(added) {
   if (added.state) workspace[added.name] = added.state;
   for (const command of added.commands || []) commands.set(command.name, command);

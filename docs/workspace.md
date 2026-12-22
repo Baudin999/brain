@@ -1,8 +1,8 @@
 # A workspace
 
-This file covers a workspace: one project folder, with its file tree, a reader that follows the disk live, git's
-changes drawn in place, a git pane to stage, commit and push, and terminals. A workspace is a brain code session's folder, shown in
-brain code's window. It says how a workspace is served, what it reads and writes, its keys, how it is built from
+This file covers a workspace: one project folder, with its file tree, a reader that follows the disk live, git's changes
+drawn in place, a git pane to stage, commit and push, and terminals. A workspace is a brain code session's folder, shown
+in brain code's window. It says how a workspace is served, what it reads and writes, its keys, how it is built from
 commands and plugins, and what it records about its own speed. brain's own window is in [window.md](window.md), and
 brain code's in [brain-code.md](brain-code.md).
 
@@ -48,10 +48,11 @@ its tab ends its shell, and every shell ends when the server does; a terminal do
 agent never types into one, and it is the user's own: it takes no build slot.
 
 A shell wants every key, so while a terminal is current it has the keys: everything goes to the shell but `Alt+Escape`,
-which leaves it for the tree, and `Alt+]` and `Alt+[`, which step to the next and the previous tab. brain code's own
-Alt keys, as `Alt+C`, go to the shell too. `Tab` from the tree goes back in. The window draws it with xterm.js, mounted once per terminal and kept with its scrollback as its tab comes
-and goes, in the `--terminal-*` tokens of `tokens.css`. It draws with xterm's WebGL renderer, since its DOM renderer
-writes inline styles the page's policy refuses; without WebGL the text shows without its colours.
+which leaves it for the tree, and `Alt+]` and `Alt+[`, which step to the next and the previous tab. brain code's own Alt
+keys, as `Alt+C`, go to the shell too. `Tab` from the tree goes back in. The window draws it with xterm.js, mounted once
+per terminal and kept with its scrollback as its tab comes and goes, in the `--terminal-*` tokens of `tokens.css`. It
+draws with xterm's WebGL renderer, since its DOM renderer writes inline styles the page's policy refuses; without WebGL
+the text shows without its colours.
 
 A terminal runs a shell, so its calls answer only the workspace's own page: they need the page's session, a POST names
 the page's origin, and a call the browser marks as coming from any other page, brain code's window included, is
@@ -126,9 +127,9 @@ The workspace is built of five things:
 - plugins, which register commands, keys, views, renderers and kinds of buffer, as a file and a terminal.
 
 A key, the bar, a click, a link and a change on disk all end in executing a command. The tree, the reader, the bar, the
-probe, git and the terminals are plugins, and plugins come only from this codebase. A plugin can also say what a path is, as git says
-changed, add entries a folder no longer holds, as git adds a deleted file, and mark the open file's lines.
-
+probe, git and the terminals are plugins, and plugins come only from this codebase. A plugin can also say what a path
+is, as git says changed, add entries a folder no longer holds, as git adds a deleted file, and mark the open file's
+lines.
 ## Records and budgets
 
 Every command executed is a record: its name, its arguments, its source, how long it took until the change was on

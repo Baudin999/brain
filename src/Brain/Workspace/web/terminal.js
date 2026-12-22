@@ -1,6 +1,6 @@
 // Terminals: a buffer of the terminal kind is a shell of the opened project, the user's login shell started in its
-// folder on a real terminal the workspace's server holds. terminal.open, t in the tree or the reader, opens a new one as
-// a tab beside the files every time, and the tabs' commands reach it as they reach a file. Closing its tab ends its
+// folder on a real terminal the workspace's server holds. terminal.open, t in the tree or the reader, opens a new one
+// as a tab beside the files every time, and the tabs' commands reach it as they reach a file. Closing its tab ends its
 // shell, and every shell ends with the server.
 //
 // A shell wants every key, so while a terminal is current the main pane's focus is the terminal's own, which holds the

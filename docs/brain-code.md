@@ -138,7 +138,8 @@ Each tab gives the keys to what it shows, side by side as well: `Alt+C` to the c
 workspace. The workspace's keys work while it has the focus, and brain code's while the conversation has it. Side by
 side, the pane with the focus carries a line of the focus color along its top, and the workspace's own panes carry
 theirs only while it has the focus. The workspace hands brain code the Alt keys it does not bind, so `Alt+C`, `Alt+W`
-and `Alt+V` work from it too. Nothing an agent does switches a tab or opens a file.
+and `Alt+V` work from it too, but not while a terminal has the keys: a shell takes every key, and `Alt+Escape` leaves
+the terminal first (see [workspace.md](workspace.md#terminals)). Nothing an agent does switches a tab or opens a file.
 
 ## Live text
 
