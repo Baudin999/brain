@@ -82,6 +82,12 @@ internal sealed record WorkspaceFrame(string? Frame);
 /// <summary>The page's URL with a fresh launch code, for a frame to open.</summary>
 internal sealed record WorkspaceLaunch(string Url);
 
+/// <summary>The number of a terminal the window opened.</summary>
+internal sealed record TerminalOpened(string Id);
+
+/// <summary>A terminal by its number, and what the window types into it, or the size it opens or resizes it to.</summary>
+internal sealed record TerminalCall(string? Id, string? Data, int Columns, int Rows);
+
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(TreeListing))]
 [JsonSerializable(typeof(FileView))]
@@ -96,4 +102,6 @@ internal sealed record WorkspaceLaunch(string Url);
 [JsonSerializable(typeof(GitDone))]
 [JsonSerializable(typeof(WorkspaceFrame))]
 [JsonSerializable(typeof(WorkspaceLaunch))]
+[JsonSerializable(typeof(TerminalOpened))]
+[JsonSerializable(typeof(TerminalCall))]
 internal sealed partial class WorkspaceJson : JsonSerializerContext;

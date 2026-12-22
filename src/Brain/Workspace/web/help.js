@@ -14,6 +14,7 @@ const HELP_FOCUS = {
   git: 'The git view',
   message: 'The commit message',
   viewer: 'The image viewer',
+  terminal: 'A terminal',
   help: 'Help',
 };
 

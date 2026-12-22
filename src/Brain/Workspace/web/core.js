@@ -10,7 +10,7 @@
 // changes the workspace another way. The keymap is data: a key, the focus it applies in, a command, and the arguments
 // and the condition it takes from the workspace. A view draws from the workspace's state with lit-html and never
 // changes it; a click in a view executes a command. A plugin registers commands, keys, views and renderers, which turn
-// a file into a view, and what it knows of a path: its tone, such as changed, entries the folder lists not, such as a
+// a file into a view, buffer kinds, such as a file or a terminal, and what it knows of a path: its tone, such as changed, entries the folder lists not, such as a
 // deleted file, and the marks of the file the current buffer holds. A plugin may also own a screen: while the workspace shows it, it fills
 // the window and the tree and the reader are not drawn. The tree, the reader, the bar, the probe and git are plugins on
 // this same API, all from this codebase.
@@ -38,8 +38,9 @@ const workspace = {
   session: null,
   root: '',
   name: '',
-  // The buffers: each a file loaded into the workspace, { path, file, scroll }, in the order they were opened, and the
-  // one the reader draws, or null with none. A file is the server's read of it; scroll is where the reader left it.
+  // The buffers, each { kind, path } and what its kind keeps, in the order they were opened, and the one the main pane
+  // draws, or null with none. A file's buffer is { kind: 'file', path, file, scroll }: file is the server's read of it
+  // and scroll is where the reader left it. path names a buffer of any kind; a file's is its path from the root.
   buffers: [],
   current: null,
   focus: 'tree',
@@ -66,6 +67,8 @@ const openers = [];
 const toners = [];
 const entriers = [];
 const markers = [];
+// The kinds of buffer, by name: each { name, focus, label(buffer), close(ws, buffer) }.
+const kinds = new Map();
 // The window's records not yet sent to the server.
 const unsent = [];
 
@@ -74,14 +77,16 @@ class Refusal extends Error {}
 
 // ---- Plugins ----
 
-// plugin({ name, state, commands, keys, holds, views, renderers, refresh, start, opened, tone, entries, marks }) adds
+// plugin({ name, state, commands, keys, holds, views, renderers, kinds, refresh, start, opened, tone, entries, marks }) adds
 // a plugin. state becomes the workspace's part under name. A command is { name, title, budget, run(workspace, args) };
 // budget is in milliseconds, one frame unless it says, and Infinity for one that waits on the network. A key is { key,
 // focus, command, args(workspace), when(workspace) }; focus is tree, reader, bar, a plugin's own or * for any. holds
 // lists the plugin's own foci that hold every key, as a page over the whole window does: in one, only its keys apply.
 // A view is { slot, name, draw(workspace), painted(host) }, its slot side, main, overlay, status or screen; a screen
 // view is drawn while the workspace's screen is its name, instead of the side and the main slot. A renderer is { name,
-// rank, test(file, workspace), draw(file, workspace) }; of those that take a file the highest rank draws it.
+// rank, test(file, workspace), draw(file, workspace) }; of those that take a file the highest rank draws it. A kind of
+// buffer is { name, focus, label(buffer), close(ws, buffer) }: the focus the main pane has while one is current, the
+// name its tab shows, and what closing its tab does past dropping it, such as ending a terminal's shell.
 // refresh(workspace, changes) runs when files changed on disk or git moved, start(workspace) once the window has its
 // session and opened(workspace) once a file opened. tone(workspace, path) says what a path is, such as changed, or null;
 // entries(workspace, folder) lists entries a folder no longer holds on disk, such as a deleted file; marks(workspace,
@@ -94,6 +99,7 @@ function plugin(added) {
   for (const focus of added.holds || []) holding.add(focus);
   views.push(...(added.views || []));
   renderers.push(...(added.renderers || []));
+  for (const kind of added.kinds || []) kinds.set(kind.name, kind);
   if (added.refresh) refreshers.push(added.refresh);
   if (added.start) starters.push(added.start);
   if (added.opened) openers.push(added.opened);
@@ -123,6 +129,17 @@ function marksOf(ws, file) {
     if (marks) return marks;
   }
   return null;
+}
+
+// The kind of a buffer, or null for none.
+function kindOf(buffer) {
+  if (!buffer) return null;
+  return kinds.get(buffer.kind) ?? null;
+}
+
+// The focus of the main pane: the reader's, or that of the current buffer's kind, as a terminal's.
+function mainFocus(ws) {
+  return kindOf(ws.current)?.focus ?? 'reader';
 }
 
 // Every command has a key: the names of those that have none.
@@ -219,7 +236,7 @@ function page(ws) {
   return html`
     <div class="ws" ?data-tree=${ws.layout.tree}>
       <nav class="ws-side" aria-label="Files" ?hidden=${!ws.layout.tree} ?data-focus=${!ws.away && ws.focus === 'tree'}>${slot('side', ws)}</nav>
-      <main class="ws-main" ?data-focus=${!ws.away && ws.focus === 'reader'}>${slot('main', ws)}</main>
+      <main class="ws-main" ?data-focus=${!ws.away && ws.focus === mainFocus(ws)}>${slot('main', ws)}</main>
       <footer class="ws-status">${slot('status', ws)}</footer>
     </div>
     ${slot('overlay', ws)}
@@ -337,10 +354,13 @@ function shut(message) {
 
 // ---- The core's own commands ----
 
-// The file the reader draws, or null when no buffer is current.
+// The file the reader draws, or null when the current buffer holds none.
 function fileOf(ws) {
   return ws.current?.file ?? null;
 }
+
+// A file's buffer is a buffer of the file kind.
+const isFile = (buffer) => buffer?.kind === 'file';
 
 // Keeps where the reader has the current buffer, for when it comes back: called as the reader leaves the page, whether
 // another buffer is shown or a screen opens over it. The reader is not on the page under a screen, so it keeps nothing.
@@ -349,13 +369,16 @@ function keepScroll(ws) {
   if (ws.current && reader) ws.current.scroll = reader.scrollTop;
 }
 
-// Makes a buffer current, or none with null, closing the screen over the reader, and lets the plugins know. The buffer it
-// leaves goes into the history, unless the history is where the move comes from.
+// Makes a buffer current, or none with null, closing the screen over the reader, and lets the plugins know. The file it
+// leaves goes into the history, unless the history is where the move comes from. Keys in the main pane stay there,
+// with the focus of the buffer now current.
 async function showBuffer(ws, buffer, { remember = true } = {}) {
   keepScroll(ws);
   ws.screen = null;
-  if (remember && ws.current && ws.current !== buffer) ws.history.push(ws.current.path);
+  if (remember && isFile(ws.current) && ws.current !== buffer) ws.history.push(ws.current.path);
+  const inMain = ws.focus === mainFocus(ws);
   ws.current = buffer;
+  if (inMain) ws.focus = mainFocus(ws);
   for (const opener of openers) await opener(ws);
 }
 
@@ -363,7 +386,7 @@ async function showBuffer(ws, buffer, { remember = true } = {}) {
 async function openBuffer(ws, path, options) {
   const file = await ask(`/api/file?path=${encodeURIComponent(path)}`);
   const known = ws.buffers.find((one) => one.path === path);
-  const buffer = known ?? { path, scroll: 0 };
+  const buffer = known ?? { kind: 'file', path, scroll: 0 };
   buffer.file = file;
   if (!known) ws.buffers.push(buffer);
   await showBuffer(ws, buffer, options);
@@ -386,6 +409,7 @@ async function refresh(ws, changes) {
   const paths = changes.paths || [];
   const git = changes.git === true;
   for (const buffer of ws.buffers) {
+    if (!isFile(buffer)) continue;
     if (all || paths.includes(buffer.path)) buffer.file = await ask(`/api/file?path=${encodeURIComponent(buffer.path)}`);
   }
   for (const refresher of refreshers) await refresher(ws, { all, paths, git });
@@ -393,7 +417,7 @@ async function refresh(ws, changes) {
 
 function nextFocus(ws) {
   if (ws.focus === 'tree' || !ws.layout.tree) {
-    ws.focus = 'reader';
+    ws.focus = mainFocus(ws);
     return;
   }
   ws.focus = 'tree';
@@ -404,12 +428,19 @@ function nextFocus(ws) {
 function toggleTree(ws) {
   ws.layout.tree = !ws.layout.tree;
   if (ws.layout.tree) return;
-  if (ws.focus === 'reader' || ws.focus === 'bar') return;
-  ws.focus = 'reader';
+  if (ws.focus === mainFocus(ws) || ws.focus === 'bar') return;
+  ws.focus = mainFocus(ws);
+}
+
+// What the status line says is open: a file's path, or the name of a buffer of another kind.
+function openName(ws) {
+  if (!ws.current) return 'no file open';
+  if (isFile(ws.current)) return ws.current.path;
+  return kindOf(ws.current).label(ws.current);
 }
 
 function statusView(ws) {
-  const open = ws.current ? ws.current.path : 'no file open';
+  const open = openName(ws);
   return html`
     <span class="ws-name">${ws.name}</span>
     <span class="ws-path">${open}</span>
@@ -437,6 +468,7 @@ plugin({
     { key: 'Ctrl+b', focus: '*', command: 'layout.tree', when: onWindow },
   ],
   views: [{ slot: 'status', draw: statusView }],
+  kinds: [{ name: 'file', focus: 'reader', label: (buffer) => buffer.path.slice(buffer.path.lastIndexOf('/') + 1) }],
 });
 
 // ---- Start ----

@@ -1,5 +1,5 @@
 {
-  "granted": 276,
+  "granted": 281,
   "problems": [
     {
       "id": "0000001",
@@ -1241,12 +1241,12 @@
       "id": "0000158",
       "check": "cyclomatic",
       "symbol": "brain::Brain.Workspace.WorkspaceServer.Api(HttpListenerRequest, HttpListenerResponse, string)",
-      "fingerprint": "b6250645a1650e409ad7b524eddcdfe1e1502ed7cba44c5b73f482f33c56b84f",
-      "value": 44,
+      "fingerprint": "51821ac1b224a1a0d28513baf443b78019920ed5abc58504d6db0012e8b06cef",
+      "value": 46,
       "resolution": {
-        "reason": "Api is the workspace\u0027s route table: one arm per call, each one line that hands to ProjectFiles or WorkspaceGit, and the when guards that keep a write to the window\u0027s origin. It is unchanged by this change but for the plumbing calls that left it for WindowServer. Splitting the table would hide it, not simplify it.",
-        "fingerprint": "b6250645a1650e409ad7b524eddcdfe1e1502ed7cba44c5b73f482f33c56b84f",
-        "value": 44
+        "reason": "Api is the workspace\u0027s route table: one arm per call, each one line that hands to ProjectFiles, WorkspaceGit or now Terminals, and the when guards that keep a write to the window\u0027s origin. The terminals add one arm that hands every call under /api/terminal/ to Terminals, which answers them itself; splitting the table would hide it, not simplify it.",
+        "fingerprint": "51821ac1b224a1a0d28513baf443b78019920ed5abc58504d6db0012e8b06cef",
+        "value": 46
       }
     },
     {
@@ -1269,12 +1269,12 @@
       "id": "0000161",
       "check": "cognitive",
       "symbol": "brain::Brain.Workspace.WorkspaceServer.Api(HttpListenerRequest, HttpListenerResponse, string)",
-      "fingerprint": "b6250645a1650e409ad7b524eddcdfe1e1502ed7cba44c5b73f482f33c56b84f",
-      "value": 27,
+      "fingerprint": "51821ac1b224a1a0d28513baf443b78019920ed5abc58504d6db0012e8b06cef",
+      "value": 28,
       "resolution": {
-        "reason": "Api is the workspace\u0027s route table: one arm per call, each one line that hands to ProjectFiles or WorkspaceGit. It reads top to bottom as a list of calls; its cognitive weight is the arms\u0027 count, which dropped as the plumbing calls left for WindowServer.",
-        "fingerprint": "b6250645a1650e409ad7b524eddcdfe1e1502ed7cba44c5b73f482f33c56b84f",
-        "value": 27
+        "reason": "Api is the workspace\u0027s route table: one arm per call, each one line that hands to ProjectFiles, WorkspaceGit or Terminals. It reads top to bottom as a list of calls; its cognitive weight is the arms\u0027 count, and the terminals add one arm, not one per call, since Terminals answers its own calls.",
+        "fingerprint": "51821ac1b224a1a0d28513baf443b78019920ed5abc58504d6db0012e8b06cef",
+        "value": 28
       }
     },
     {
@@ -1297,11 +1297,11 @@
       "id": "0000164",
       "check": "lcom4",
       "symbol": "brain::Brain.Workspace.WorkspaceServer",
-      "fingerprint": "443e55b2defd0f13354b6bb7917b099e71e12970d6268ca294d5f701d7123204",
+      "fingerprint": "144dbf12c4ea603907da39d11c18dadbea48ed506e9d7641654ca3047f29ca15",
       "value": 2,
       "resolution": {
-        "reason": "Name and Title are pure functions of the root, by which the constructor names the workspace, its log and its WindowKind. They use no field because the fields are built from them; they belong with the workspace that names itself. The buffers add only a static asset line to the table both pieces share.",
-        "fingerprint": "443e55b2defd0f13354b6bb7917b099e71e12970d6268ca294d5f701d7123204",
+        "reason": "Name and Title are pure functions of the root, by which the constructor names the workspace, its log and its WindowKind. They use no field because the fields are built from them; they belong with the workspace that names itself. The terminals join the first piece through one field, handed every terminal call and ended as the server ends.",
+        "fingerprint": "144dbf12c4ea603907da39d11c18dadbea48ed506e9d7641654ca3047f29ca15",
         "value": 2
       }
     },
@@ -2203,6 +2203,38 @@
         "reason": "list is the value the user typed; none is one of its values, the empty list, and the method parses it.",
         "fingerprint": "f15edd30e22f01ed9fdf4108d94fd0d164e7ead0acb329a886f8be420dc37acc",
         "value": 1
+      }
+    },
+    {
+      "id": "0000279",
+      "check": "lcom4",
+      "symbol": "brain::Brain.Workspace.Pty",
+      "fingerprint": "a414c84fe5467be41ef4a925f18b4ff5db597fbca653df997483e7bbaccfd021",
+      "value": 5,
+      "resolution": {
+        "reason": "Pty is the few libc calls .NET lacks for a pseudo-terminal: posix_openpt, ptsname_r, ioctl, posix_spawn, read, write, kill and waitpid, each a static wrapper over one master fd or one pid. It holds no state, so lcom4 counts each call that shares no private helper as a job; they are one job, the terminal\u0027s system interface, as Children.Posix is the keeper\u0027s. Spreading the calls into Terminal would mix libc with the shell\u0027s lifetime.",
+        "fingerprint": "a414c84fe5467be41ef4a925f18b4ff5db597fbca653df997483e7bbaccfd021",
+        "value": 5
+      }
+    },
+    {
+      "id": "0000280",
+      "check": "cyclomatic",
+      "symbol": "brain::Brain.Workspace.Terminals.Posted(TerminalCall, HttpListenerResponse, string)",
+      "fingerprint": "646a6763844b8692583a157f6cc04b5a525d99d350a5ff8ea29a71d12dba216a",
+      "value": 11,
+      "resolution": null
+    },
+    {
+      "id": "0000281",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Workspace.Terminals.Answer(HttpListenerRequest, HttpListenerResponse, string)",
+      "fingerprint": "3148af28dffe32329fa4ecac163a7429aabcd1fd594c62c04f6d34b6ff05e79f",
+      "value": 30,
+      "resolution": {
+        "reason": "Answer is the terminals\u0027 route: the guard against another page, the one GET, which streams, the guard that a POST names an origin, and Posted\u0027s table of four POSTs, each one call to the operation it names. Open, Write, Resize, Close and Stream are those operations, private because the route is the class\u0027s whole API; Find refuses a terminal that is not open and Fits a size out of range, each shared by two operations so the refusal reads the same. Inlining them into Answer would make one long method of five jobs, and splitting the route further would scatter a table that reads top to bottom.",
+        "fingerprint": "3148af28dffe32329fa4ecac163a7429aabcd1fd594c62c04f6d34b6ff05e79f",
+        "value": 30
       }
     }
   ]

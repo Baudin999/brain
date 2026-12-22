@@ -179,7 +179,9 @@ function readerProblem(file) {
   return 'This file is gone from disk.';
 }
 
+// The reader draws a file's buffer, or says none is open; a buffer of another kind its own plugin draws.
 function readerView(ws) {
+  if (ws.current && !isFile(ws.current)) return nothing;
   const file = fileOf(ws);
   if (!file) {
     return html`<p class="ws-empty">No file is open.</p>`;

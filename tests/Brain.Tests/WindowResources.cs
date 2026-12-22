@@ -50,7 +50,8 @@ internal static partial class WindowResources
 
     /// <summary>
     /// The classic scripts a window's index.html loads with defer, in the order it loads them: its own, or else the shared
-    /// one served at that path. They share the page's one global scope, and a module has its own.
+    /// one served at that path, but a vendored one, as xterm.js, which the gates do not read. They share the page's one
+    /// global scope, and a module has its own.
     /// </summary>
     public static IEnumerable<string> ClassicScripts(string surface)
     {
@@ -58,7 +59,14 @@ internal static partial class WindowResources
         foreach (Match script in ClassicScript().Matches(Read(surface + "index.html")))
         {
             var file = script.Groups["file"].Value;
-            yield return served.Contains(surface + file) ? surface + file : Shared + file;
+            if (served.Contains(surface + file))
+            {
+                yield return surface + file;
+            }
+            else if (served.Contains(Shared + file))
+            {
+                yield return Shared + file;
+            }
         }
     }
 

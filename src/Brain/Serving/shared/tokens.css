@@ -44,6 +44,23 @@
   --git-deleted-wash: color-mix(in srgb, var(--no) 16%, transparent);
   --git-untracked: var(--stale);
   --git-untracked-wash: color-mix(in srgb, var(--stale) 16%, transparent);
+  /* A terminal in a workspace: its ground, its text, its cursor and its selection, and the colours a shell asks for,
+     each the stylebook's colour of its kind, so a terminal follows the Omarchy theme as the window does. A bright colour
+     is its colour's own, but for black and white. */
+  --terminal-background: var(--paper);
+  --terminal-foreground: var(--ink);
+  --terminal-cursor: var(--focus);
+  --terminal-selection: var(--select);
+  --terminal-black: var(--ink-soft);
+  --terminal-red: var(--no);
+  --terminal-green: var(--yes);
+  --terminal-yellow: var(--stale);
+  --terminal-blue: var(--focus);
+  --terminal-magenta: var(--code-keyword);
+  --terminal-cyan: var(--code-type);
+  --terminal-white: var(--muted);
+  --terminal-bright-black: var(--muted);
+  --terminal-bright-white: var(--ink);
   /* The part of a changed line that differs, on a fix's before and after: a stronger shade of the no and yes washes. */
   --diff-removed-strong: color-mix(in srgb, var(--no) 32%, transparent);
   --diff-added-strong: color-mix(in srgb, var(--yes) 32%, transparent);

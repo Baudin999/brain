@@ -18,6 +18,10 @@
     <EmbeddedResource Include="Serving/shared/vendor/mermaid.min.js" LogicalName="shared/vendor/mermaid.min.js" />
     <EmbeddedResource Include="Serving/shared/vendor/lit-html.js" LogicalName="shared/vendor/lit-html.js" />
     <EmbeddedResource Include="Serving/shared/vendor/prism.js" LogicalName="shared/vendor/prism.js" />
+    <EmbeddedResource Include="Serving/shared/vendor/xterm.js" LogicalName="shared/vendor/xterm.js" />
+    <EmbeddedResource Include="Serving/shared/vendor/xterm.css" LogicalName="shared/vendor/xterm.css" />
+    <EmbeddedResource Include="Serving/shared/vendor/xterm-addon-fit.js" LogicalName="shared/vendor/xterm-addon-fit.js" />
+    <EmbeddedResource Include="Serving/shared/vendor/xterm-addon-webgl.js" LogicalName="shared/vendor/xterm-addon-webgl.js" />
     <EmbeddedResource Include="Workspace/web/*" LogicalName="workspace/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Serving/web/components/*" LogicalName="web/components/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Serving/web/pages/*" LogicalName="web/pages/%(Filename)%(Extension)" />

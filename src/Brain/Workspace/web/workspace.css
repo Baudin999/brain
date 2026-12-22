@@ -110,3 +110,10 @@
 .ws-help-keys { list-style: none; margin: 0; padding: 0; }
 .ws-help-key { display: flex; align-items: baseline; gap: var(--sp-3); padding: 1px 0; color: var(--ink-soft); font-size: var(--text-2); }
 .ws-help-key kbd { flex: none; min-width: 7rem; }
+
+/* A terminal: its xterm fills the main pane under the tabs, on the terminal's ground, in the monospace font, which the
+   terminal reads from here. The scrollbar's thumb is the rule's, since xterm's own sheet for it is inline and refused. */
+
+.ws-terminal { flex: 1; min-height: 0; padding: var(--sp-2) var(--sp-3); background: var(--terminal-background); font: 400 var(--text-2)/1.4 var(--mono); }
+.ws-terminal-screen { height: 100%; }
+.ws-terminal .xterm .xterm-scrollable-element > .scrollbar > .slider { background: var(--rule-strong); }

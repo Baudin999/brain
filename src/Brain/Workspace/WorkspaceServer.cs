@@ -17,7 +17,8 @@ namespace Brain.Workspace;
 /// frame of its window, which only that origin may frame. It asks git through <see cref="WorkspaceGit"/> what is
 /// uncommitted, and stages, unstages, commits and pushes when the window asks; a POST that writes must come from the
 /// window's origin. Its window hears on its event stream what changed on disk and whether git moved, which
-/// <see cref="RootWatch"/> sees. It sends the window's records and its own to the <see cref="WindowLog"/> of
+/// <see cref="RootWatch"/> sees. It hands the calls about the project's <see cref="Terminals"/> to them, and ends them as
+/// it ends. It sends the window's records and its own to the <see cref="WindowLog"/> of
 /// <c>perf/workspace</c>.
 /// </summary>
 // navarone: 0000164
@@ -37,12 +38,18 @@ internal sealed class WorkspaceServer
         ("/help.js", "workspace/help.js", WebAssets.Script),
         ("/records.js", "workspace/records.js", WebAssets.Script),
         ("/git.js", "workspace/git.js", WebAssets.Script),
-        ("/viewer.js", "workspace/viewer.js", WebAssets.Script));
+        ("/viewer.js", "workspace/viewer.js", WebAssets.Script),
+        ("/terminal.js", "workspace/terminal.js", WebAssets.Script),
+        ("/xterm.js", "shared/vendor/xterm.js", WebAssets.Script),
+        ("/xterm.css", "shared/vendor/xterm.css", WebAssets.Sheet),
+        ("/xterm-addon-fit.js", "shared/vendor/xterm-addon-fit.js", WebAssets.Script),
+        ("/xterm-addon-webgl.js", "shared/vendor/xterm-addon-webgl.js", WebAssets.Script));
 
     private readonly WindowLog log;
     private readonly Records records;
     private readonly ProjectFiles project;
     private readonly WorkspaceGit git;
+    private readonly Terminals terminals;
     private readonly WindowServer window;
     private readonly TimeProvider time;
 
@@ -53,6 +60,7 @@ internal sealed class WorkspaceServer
         records = new Records(log, time);
         project = new ProjectFiles(root, records);
         git = new WorkspaceGit(project, records);
+        terminals = new Terminals(project.Root, records);
         var kind = new WindowKind(App, "brain workspace", Folder(id), project.Root, Name(root), Title(project.Root, userHome), Assets);
         window = new WindowServer(home, kind, err, openWindow: null, time, theme, records, Keyed, Api);
         this.time = time;
@@ -84,12 +92,22 @@ internal sealed class WorkspaceServer
         return Name(root) + " · " + shown;
     }
 
-    /// <summary>Listens until <paramref name="stop"/>, or until the window is gone; it watches its root while it serves.</summary>
+    /// <summary>
+    /// Listens until <paramref name="stop"/>, or until the window is gone; it watches its root while it serves, and its
+    /// terminals end with it.
+    /// </summary>
     public async Task Serve(CancellationToken stop)
     {
         log.Prune();
         using var watch = new RootWatch(project, git.Watched, records, time, Changed);
-        await window.Serve(stop).ConfigureAwait(false);
+        try
+        {
+            await window.Serve(stop).ConfigureAwait(false);
+        }
+        finally
+        {
+            terminals.EndAll();
+        }
     }
 
     /// <summary>Answers one request.</summary>
@@ -144,6 +162,9 @@ internal sealed class WorkspaceServer
         var at = request.QueryString["path"] ?? string.Empty;
         switch (request.HttpMethod, path)
         {
+            case (_, _) when path.StartsWith(Terminals.Calls, StringComparison.Ordinal):
+                terminals.Answer(request, response, path);
+                break;
             case (Get, "/api/tree"):
                 Reading(response, () => project.List(at), WorkspaceJson.Default.TreeListing);
                 break;

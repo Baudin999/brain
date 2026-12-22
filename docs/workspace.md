@@ -1,7 +1,7 @@
 # A workspace
 
 This file covers a workspace: one project folder, with its file tree, a reader that follows the disk live, git's
-changes drawn in place and a git pane to stage, commit and push. A workspace is a brain code session's folder, shown in
+changes drawn in place, a git pane to stage, commit and push, and terminals. A workspace is a brain code session's folder, shown in
 brain code's window. It says how a workspace is served, what it reads and writes, its keys, how it is built from
 commands and plugins, and what it records about its own speed. brain's own window is in [window.md](window.md), and
 brain code's in [brain-code.md](brain-code.md).
@@ -24,7 +24,7 @@ The server opens no window. brain code's server, with the key in the workspace's
 launch, naming brain code's origin, and brain code's window opens the workspace's page in a frame on it. From then on
 only that origin may frame the page. Like brain serve, the server takes calls only from its frame's session, which the
 frame trades for the launch code once; brain code's window itself reads nothing of the folder. It writes nothing but
-what the git pane asks of git: a stage, an unstage, a commit and a push.
+what the git pane asks of git, a stage, an unstage, a commit and a push, and what is typed into a terminal.
 
 ## Reading
 
@@ -37,6 +37,25 @@ events, inotify on Linux, and never polls; the tree and the open files follow wh
 A file opens as a buffer, shown as a tab in a row across the top of the reader, in the order they were opened. Opening a
 file that has a buffer makes it current and never opens a second. A buffer is read only, keeps its own scroll position
 and lives as long as the workspace's frame does. A file gone from disk keeps its tab, and the reader says so.
+
+## Terminals
+
+A terminal is a buffer of the opened project, not of a session: `t` opens a new one as a tab beside the files, every
+time, and the tabs' keys reach it as they reach a file. Its shell is the user's login shell, `bash -l`, started in the
+project's folder on a real terminal the workspace's server holds, with `TERM=xterm-256color`. Every window of the
+project may listen to a terminal and type into it, and one that listens late is told the last 64 KB it said. Closing
+its tab ends its shell, and every shell ends when the server does; a terminal does not survive the server yet. The
+agent never types into one, and it is the user's own: it takes no build slot.
+
+A shell wants every key, so while a terminal is current it has the keys: everything goes to the shell but `Alt+Escape`,
+which leaves it for the tree, and `Alt+]` and `Alt+[`, which step to the next and the previous tab. brain code's own
+Alt keys, as `Alt+C`, go to the shell too. `Tab` from the tree goes back in. The window draws it with xterm.js, mounted once per terminal and kept with its scrollback as its tab comes
+and goes, in the `--terminal-*` tokens of `tokens.css`. It draws with xterm's WebGL renderer, since its DOM renderer
+writes inline styles the page's policy refuses; without WebGL the text shows without its colours.
+
+A terminal runs a shell, so its calls answer only the workspace's own page: they need the page's session, a POST names
+the page's origin, and a call the browser marks as coming from any other page, brain code's window included, is
+refused.
 
 ## Keys
 
@@ -55,6 +74,9 @@ workspace too (see [brain-code.md](brain-code.md#keys)).
 | reader | `Enter` | follow a link |
 | tree, reader | `]`, `[`, `1` to `9` | the next and the previous tab, or the tab by its place |
 | tree, reader | `x` | close the tab |
+| tree, reader | `t` | open a new terminal |
+| a terminal | `Alt+Escape` | leave it for the tree |
+| a terminal | `Alt+]`, `Alt+[` | the next and the previous tab |
 | anywhere | `Tab` | move between the panes |
 | anywhere | `Backspace` | open the file before |
 | anywhere | `Ctrl+B` | show or hide the tree |
@@ -101,10 +123,10 @@ The workspace is built of five things:
 - commands, each a name, a title, a budget and a run against the workspace;
 - the keymap: a key, the focus it applies in and a command;
 - views, which draw from the state with lit-html and never change it;
-- plugins, which register commands, keys, views and renderers.
+- plugins, which register commands, keys, views, renderers and kinds of buffer, as a file and a terminal.
 
 A key, the bar, a click, a link and a change on disk all end in executing a command. The tree, the reader, the bar, the
-probe and git are plugins, and plugins come only from this codebase. A plugin can also say what a path is, as git says
+probe, git and the terminals are plugins, and plugins come only from this codebase. A plugin can also say what a path is, as git says
 changed, add entries a folder no longer holds, as git adds a deleted file, and mark the open file's lines.
 
 ## Records and budgets

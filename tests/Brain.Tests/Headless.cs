@@ -119,20 +119,26 @@ internal sealed class Headless : IAsyncDisposable
         Assert.Equal(expected, seen);
     }
 
-    /// <summary>Presses <paramref name="key"/> in the page, as the keys do: a keydown and a keyup on what has the focus.</summary>
-    public async Task Press(string key, string code, string? text = null)
+    /// <summary>
+    /// Presses <paramref name="key"/> in the page, as the keys do: a keydown and a keyup on what has the focus, with the
+    /// DevTools protocol's <paramref name="modifiers"/>, Alt 1, Ctrl 2, Meta 4 and Shift 8.
+    /// </summary>
+    public async Task Press(string key, string code, string? text = null, int modifiers = 0)
     {
         if (text is null)
         {
-            await Call("Input.dispatchKeyEvent", new { type = "keyDown", key, code }).ConfigureAwait(false);
+            await Call("Input.dispatchKeyEvent", new { type = "keyDown", key, code, modifiers }).ConfigureAwait(false);
         }
         else
         {
-            await Call("Input.dispatchKeyEvent", new { type = "keyDown", key, code, text }).ConfigureAwait(false);
+            await Call("Input.dispatchKeyEvent", new { type = "keyDown", key, code, text, modifiers }).ConfigureAwait(false);
         }
 
-        await Call("Input.dispatchKeyEvent", new { type = "keyUp", key, code }).ConfigureAwait(false);
+        await Call("Input.dispatchKeyEvent", new { type = "keyUp", key, code, modifiers }).ConfigureAwait(false);
     }
+
+    /// <summary>Types <paramref name="text"/> into the element that has the keys, as an input method does.</summary>
+    public Task Type(string text) => Call("Input.insertText", new { text });
 
     /// <summary>Waits until a file is held back, as <see cref="Open"/>'s hold names.</summary>
     public async Task UntilHeld()
