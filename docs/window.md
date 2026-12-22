@@ -2,9 +2,9 @@
 
 This file covers brain's window, the one place where you answer every graph write: how it is served and opened, how it
 closes, what it records about its own speed, node review and the project focus, Answered, Usage, Home and its
-constellation, the settings page, the chat, the registry of agents brain runs, the Omarchy theme and the Stylebook.
-What your answer does is in [the-yes.md](the-yes.md). Other tools' inboxes and the Navarone tab are in [sources.md](sources.md), and
-conversations and dreams in [conversations.md](conversations.md).
+constellation, the settings page, the chat, the registry of agents brain runs, the Omarchy theme and the Stylebook. What
+your answer does is in [the-yes.md](the-yes.md). Other tools' inboxes and the Navarone tab are in
+[sources.md](sources.md), and conversations and dreams in [conversations.md](conversations.md).
 
 ## Serving and opening
 
@@ -69,8 +69,8 @@ node a forget or a merge touches. A node's change wraps at 120 characters.
 
 The window filters on two axes, each picked in one place. The inbox is the first. A thin strip down the window's left
 edge lists Home, node review, conversations, dreams, Answered, one inbox per source in `sources.tsv`, and Evidence and
-Usage at its far end, each label turned to read upward, each with how much waits in it. brain code's window draws its strip with
-the same component. `Ctrl+P` shows node review, and `H` and `L` step through the inboxes.
+Usage at its far end, each label turned to read upward, each with how much waits in it. brain code's window draws its
+strip with the same component. `Ctrl+P` shows node review, and `H` and `L` step through the inboxes.
 
 The window opens on the last inbox you opened, kept across a reload and a restart like the focus, and on Home when none
 is remembered; a write or a question arriving never changes it. Evidence, Usage, Settings and the Stylebook sit at the

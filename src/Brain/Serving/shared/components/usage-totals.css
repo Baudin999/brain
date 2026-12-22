@@ -1,5 +1,6 @@
-/* The totals of a stretch of usage, drawn by usage-totals.js: a grid of tiles, each a figure in the serif over its label
-   in small print. The cache hit rate spans two tiles and is the one large figure, in the hue of what the cache served. */
+/* The totals of a stretch of usage, drawn by usage-totals.js: a grid of tiles, each a figure in the serif over its
+   label in small print. The cache hit rate spans two tiles and is the one large figure, in the hue of what the cache
+   served. */
 
 .usage-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-4); align-items: end; }
 .usage-totals-tile { display: flex; flex-direction: column; min-width: 0; }

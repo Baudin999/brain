@@ -1,6 +1,6 @@
-// The composition bar of a stretch of usage: one bar of how its tokens split into what the cache served, what it stored,
-// what was new input and what the agents wrote, each part as wide as its share, with a legend that names each part and
-// its count. A stretch that moved no token draws nothing.
+// The composition bar of a stretch of usage: one bar of how its tokens split into what the cache served, what it
+// stored, what was new input and what the agents wrote, each part as wide as its share, with a legend that names each
+// part and its count. A stretch that moved no token draws nothing.
 import { html, nothing, svg } from '/lit-html.js';
 import { moved, tokens } from '/usage.js';
 

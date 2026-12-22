@@ -102,14 +102,14 @@ internal sealed record UsageOverview(IReadOnlyList<UsageAccount> Accounts, strin
     /// <summary><paramref name="sessions"/> summed: their usage, how many they are, and their agents by kind.</summary>
     private static UsageSum Sum(List<SessionRecord> sessions)
     {
-        var total = CodeUsage.None;
-        var kinds = new Dictionary<string, KindSum>(StringComparer.Ordinal);
+        var all = new AgentSum();
+        var kinds = new Dictionary<string, AgentSum>(StringComparer.Ordinal);
         foreach (var agent in sessions.SelectMany(session => session.Agents))
         {
-            total = total.Plus(agent.Usage);
+            all.Add(agent);
             var known = Kinds.Any(one => one.Kind == agent.Kind);
             var kind = known ? agent.Kind : CodeSent.Other;
-            kinds.TryAdd(kind, new KindSum());
+            kinds.TryAdd(kind, new AgentSum());
             kinds[kind].Add(agent);
         }
 
@@ -118,49 +118,47 @@ internal sealed record UsageOverview(IReadOnlyList<UsageAccount> Accounts, strin
         {
             if (kinds.TryGetValue(kind, out var sum))
             {
-                rows.Add(sum.Row(kind, name));
+                rows.Add(Row(kind, name, sum));
             }
         }
 
-        return new UsageSum(total, sessions.Count, rows);
+        return new UsageSum(all.Usage, sessions.Count, rows);
     }
 
-    /// <summary>Adds to <paramref name="models"/> each of <paramref name="more"/> it does not hold yet, in the order they first ran.</summary>
-    public static void Join(List<string> models, IReadOnlyList<string> more)
+    /// <summary>The agents of one kind as a row: its name, and how many agents it holds as its detail.</summary>
+    private static CodeAgentUsage Row(string kind, string name, AgentSum sum)
     {
-        foreach (var model in more)
+        var agents = sum.Count.ToString(CultureInfo.InvariantCulture) + " agents";
+        if (sum.Count == 1)
+        {
+            agents = "1 agent";
+        }
+
+        return new CodeAgentUsage(name, kind, agents, null, sum.Models, sum.Usage);
+    }
+}
+
+/// <summary>Agents' shares as they add up: their usage, how many they are and the models they ran on, in the order they first ran.</summary>
+internal sealed class AgentSum
+{
+    private readonly List<string> models = [];
+
+    public CodeUsage Usage { get; private set; } = CodeUsage.None;
+
+    public int Count { get; private set; }
+
+    public IReadOnlyList<string> Models => models;
+
+    public void Add(AgentRecord agent)
+    {
+        Usage = Usage.Plus(agent.Usage);
+        Count++;
+        foreach (var model in agent.Models)
         {
             if (!models.Contains(model))
             {
                 models.Add(model);
             }
-        }
-    }
-
-    /// <summary>The agents of one kind as they add up: their usage, how many they are and the models they ran on.</summary>
-    private sealed class KindSum
-    {
-        private readonly List<string> models = [];
-        private CodeUsage usage = CodeUsage.None;
-        private int count;
-
-        public void Add(AgentRecord agent)
-        {
-            usage = usage.Plus(agent.Usage);
-            count++;
-            UsageOverview.Join(models, agent.Models);
-        }
-
-        /// <summary>The kind as a row of agents: its name, and how many agents it holds as its detail.</summary>
-        public CodeAgentUsage Row(string kind, string name)
-        {
-            var agents = count.ToString(CultureInfo.InvariantCulture) + " agents";
-            if (count == 1)
-            {
-                agents = "1 agent";
-            }
-
-            return new CodeAgentUsage(name, kind, agents, null, models, usage);
         }
     }
 }
@@ -179,15 +177,13 @@ internal sealed record UsageSession(string Id, string Account, DateTimeOffset St
 {
     public static UsageSession Of(SessionRecord record, string account)
     {
-        var usage = CodeUsage.None;
-        var models = new List<string>();
+        var sum = new AgentSum();
         foreach (var agent in record.Agents)
         {
-            usage = usage.Plus(agent.Usage);
-            UsageOverview.Join(models, agent.Models);
+            sum.Add(agent);
         }
 
-        return new UsageSession(record.Session, account, record.Started, usage, models);
+        return new UsageSession(record.Session, account, record.Started, sum.Usage, sum.Models);
     }
 }
 

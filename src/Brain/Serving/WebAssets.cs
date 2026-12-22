@@ -6,7 +6,8 @@ namespace Brain.Serving;
 /// <summary>
 /// What brain's window, brain code's and a workspace serve alike: the page's policy and the shared files under
 /// <c>Serving/shared</c>. The stylebook, its tokens and its components, is one for both, and so are lit-html, mermaid,
-/// markdown and its viewer, the usage components, the diagrams and the probe. Each server adds the files of its own page to these.
+/// markdown and its viewer, the usage components, the diagrams and the probe. Each server adds the files of its own
+/// page to these.
 /// </summary>
 internal static class WebAssets
 {

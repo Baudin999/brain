@@ -4,8 +4,8 @@ namespace Brain.Tests;
 
 /// <summary>
 /// The statistics panel in brain code's window: a toggle of the views strip shows it over a session's conversation, it
-/// draws the totals of the open agent and the agents it sent with the stylebook's usage components, and its switch breaks
-/// them up by agent; the server keeps both choices and refuses a choice it does not know.
+/// draws the totals of the open agent and the agents it sent with the stylebook's usage components, and its switch
+/// breaks them up by agent; the server keeps both choices and refuses a choice it does not know.
 /// </summary>
 public sealed partial class CodeServerTests
 {

@@ -1,6 +1,7 @@
 // The figures of what brain costs, in words that fit a tile, for the usage components both windows draw: a count of
 // tokens, a share, a length of time, the tokens an agent read and moved, and the cache hit rate. A usage is the
-// server's { input, output, cacheWrite, cacheRead, turns, turnMs, compactions }. No money: no price of a token is known.
+// server's { input, output, cacheWrite, cacheRead, turns, turnMs, compactions }. No money: no price of a token is
+// known.
 
 // A count in words that fit a tile: 1.2M, 40k, 812. Under ten of a unit it keeps a decimal.
 export function tokens(count) {

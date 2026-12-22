@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using Brain.Children;
+using Brain.Code;
 using Brain.Dreaming;
 using Brain.Staging;
 using Brain.Stats;
@@ -509,8 +510,8 @@ internal sealed class ReviewServer(
     }
 
     /// <summary>
-    /// The usage overview, for the login the query's <c>account</c> names or for all of them: the record is brought up to
-    /// date with the transcripts first, so the first read after a long while reads every session that changed.
+    /// The usage overview, for the login the query's <c>account</c> names or for all of them: the record is brought up
+    /// to date with the transcripts first, so the first read after a long while reads every session that changed.
     /// </summary>
     private void Usage(HttpListenerRequest request, HttpListenerResponse response)
     {
@@ -520,7 +521,8 @@ internal sealed class ReviewServer(
             account = null;
         }
 
-        var overview = UsageOverview.Of(sessions.Refresh(), account, ClaudeLogin.Of(env.UserHome));
+        var login = ClaudeLogin.Of(ClaudeFiles.StateFile(env.UserHome, ProcessEnv.ClaudeHome()));
+        var overview = UsageOverview.Of(sessions.Refresh(), account, login);
         Send(response, overview, OverviewJson.Default.UsageOverview);
     }
 

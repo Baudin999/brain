@@ -5,8 +5,8 @@ namespace Brain.Tests;
 
 /// <summary>
 /// The statistics of a brain code session as the transcripts say them: a message's usage counts once however many lines
-/// hold it, a session sums the open agent and every agent it sent, and the totals add up with the same code the record's
-/// sessions are summed with.
+/// hold it, a session sums the open agent and every agent it sent, and the totals add up with the same code the
+/// record's sessions are summed with.
 /// </summary>
 public sealed class CodeStatsTests : IDisposable
 {

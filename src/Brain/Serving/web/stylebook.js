@@ -5,9 +5,10 @@
 // sheet in components/, and its head names that sheet. The option list, the model selector and the embedding model
 // picker are drawn here by their own functions, which their modules offer on window, and so are the markdown component,
 // the image viewer, and brain code's image thumbnail, file explorer, permission request, question, stop confirm,
-// process fold, agent row, agent flow, user message, agent message, trail step, Navarone signal, verdict, tool call, tool run, information panel
-// and tool detail, and the usage totals, composition bar, per-agent rows and quota both windows draw what brain costs with. A component shown hovered carries data-hover and one shown focused data-focus, which its sheet draws
-// as the pointer's hover and the keys' focus.
+// process fold, agent row, agent flow, user message, agent message, trail step, Navarone signal, verdict, tool call,
+// tool run, information panel and tool detail, and the usage totals, composition bar, per-agent rows and quota both
+// windows draw what brain costs with. A component shown hovered carries data-hover and one shown focused data-focus,
+// which its sheet draws as the pointer's hover and the keys' focus.
 'use strict';
 
 const STYLEBOOK = ':stylebook';

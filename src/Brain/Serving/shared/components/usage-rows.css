@@ -1,6 +1,6 @@
-/* The per-agent rows of a stretch of usage, drawn by usage-rows.js: each row its name and what it is over its share bar,
-   then its figures in small print. Each kind of agent has its own hue in the dot and the share bar, none of them the
-   hues of the parts; a row of no kind of agent, a project or a session, takes the muted ink. */
+/* The per-agent rows of a stretch of usage, drawn by usage-rows.js: each row its name and what it is over its share
+   bar, then its figures in small print. Each kind of agent has its own hue in the dot and the share bar, none of them
+   the hues of the parts; a row of no kind of agent, a project or a session, takes the muted ink. */
 
 .usage-rows { display: grid; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
 .usage-rows-row { --kind: var(--muted); display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(5rem, 2fr); gap: var(--sp-1) var(--sp-3); align-items: center; }

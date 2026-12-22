@@ -10,8 +10,8 @@ namespace Brain.Usage;
 /// The usage log: what brain costs and what it gives back, written by code as it happens and never by an agent. It
 /// lives in the data repo's <c>usage/</c>, one JSON line per event in a file per month such as <c>2026-11.jsonl</c>,
 /// outside <c>graph/</c>, so nothing reads it as knowledge, and it is committed with the data repo. The record of
-/// sessions, <see cref="SessionRecords"/>, keeps its own files beside it. Each line goes to
-/// the end of its file in one append, so sessions that write at once never mix their lines.
+/// sessions, <see cref="SessionRecords"/>, keeps its own files beside it. Each line goes to the end of its file in one
+/// append, so sessions that write at once never mix their lines.
 /// </summary>
 internal static class UsageLog
 {

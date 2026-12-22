@@ -1,6 +1,6 @@
 // The quota: the share of each window of the Claude usage limit left, as claude last reported it, with when it resets.
-// It is never worked out, so before claude reported one it says when it will show. Only a limit nearly used up takes the
-// no color.
+// It is never worked out, so before claude reported one it says when it will show. Only a limit nearly used up takes
+// the no color.
 import { html } from '/lit-html.js';
 import { percent, span } from '/usage.js';
 

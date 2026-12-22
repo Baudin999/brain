@@ -120,11 +120,6 @@ internal sealed class SessionRecords(string home, string transcripts)
     /// <summary>Writes the file of <paramref name="month"/> whole: its sessions in the order they started, then each line of it that did not read.</summary>
     private void Write(string month, Kept record)
     {
-        if (!Directory.Exists(home))
-        {
-            return;
-        }
-
         var text = new StringBuilder();
         var sessions = record.Sessions.Values.Where(line => Month(line) == month).OrderBy(line => line.Started).ThenBy(line => line.Session, StringComparer.Ordinal);
         foreach (var line in sessions)
@@ -201,8 +196,8 @@ internal sealed class SessionRecords(string home, string transcripts)
     }
 
     /// <summary>
-    /// What a transcript's first lines say: the account and organization of its <c>session-owner</c> line, the folder it
-    /// ran in and when its first line was written. Each is empty or null when the head does not say it.
+    /// What a transcript's first lines say: the account and organization of its <c>session-owner</c> line, the folder
+    /// it ran in and when its first line was written. Each is empty or null when the head does not say it.
     /// </summary>
     private static SessionHead Head(string transcript)
     {

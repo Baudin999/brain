@@ -4,8 +4,8 @@ namespace Brain.Tests;
 
 /// <summary>
 /// The record of every session's usage in the data repo's usage/: one line per session in the file of the month it
-/// started, numbers only, read from every transcript Claude Code keeps, the latest totals winning, a pruned session kept;
-/// and the overview that sums it per project and for me and my AI, filtered by the login.
+/// started, numbers only, read from every transcript Claude Code keeps, the latest totals winning, a pruned session
+/// kept; and the overview that sums it per project and for me and my AI, filtered by the login.
 /// </summary>
 public sealed class SessionRecordTests : IDisposable
 {
@@ -125,10 +125,11 @@ public sealed class SessionRecordTests : IDisposable
     [Fact]
     public void TheLoginInUseIsReadFromClaudesFileAndAMissingOneNamesNone()
     {
-        Assert.Null(ClaudeLogin.Of(brain.Root));
+        var path = Path.Combine(brain.Root, ".claude.json");
+        Assert.Null(ClaudeLogin.Of(path));
 
-        File.WriteAllText(Path.Combine(brain.Root, ".claude.json"), $$$"""{"oauthAccount":{"accountUuid":"{{{Personal}}}","organizationUuid":"{{{Org}}}","emailAddress":"me@example.com"}}""");
+        File.WriteAllText(path, $$$"""{"oauthAccount":{"accountUuid":"{{{Personal}}}","organizationUuid":"{{{Org}}}","emailAddress":"me@example.com"}}""");
 
-        Assert.Equal(new ClaudeLogin(SessionRecord.LoginOf(Personal, Org), "me@example.com"), ClaudeLogin.Of(brain.Root));
+        Assert.Equal(new ClaudeLogin(SessionRecord.LoginOf(Personal, Org), "me@example.com"), ClaudeLogin.Of(path));
     }
 }

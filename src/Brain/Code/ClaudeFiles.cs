@@ -14,17 +14,34 @@ namespace Brain.Code;
 internal sealed class ClaudeFiles(string config)
 {
     private const string Extension = ".jsonl";
+    private const string ConfigVariable = "CLAUDE_CONFIG_DIR";
+    private const string StateName = ".claude.json";
 
     /// <summary>Claude Code's config folder for the user whose home is <paramref name="userHome"/>.</summary>
     public static ClaudeFiles Of(string userHome)
     {
-        var folder = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR");
+        var folder = Environment.GetEnvironmentVariable(ConfigVariable);
         if (string.IsNullOrEmpty(folder))
         {
             folder = Path.Combine(userHome, ".claude");
         }
 
         return new ClaudeFiles(folder);
+    }
+
+    /// <summary>
+    /// The file Claude Code keeps its own state in, the login it runs on and the user's MCP servers among it:
+    /// <c>.claude.json</c> in <paramref name="config"/>, its config folder, while CLAUDE_CONFIG_DIR is set, else in
+    /// <paramref name="userHome"/>, the user's home.
+    /// </summary>
+    public static string StateFile(string userHome, string config)
+    {
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(ConfigVariable)))
+        {
+            return Path.Combine(userHome, StateName);
+        }
+
+        return Path.Combine(config, StateName);
     }
 
     /// <summary>True when <paramref name="id"/> is a session id, as Claude Code names them: a GUID.</summary>

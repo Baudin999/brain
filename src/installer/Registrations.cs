@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Brain;
+using Brain.Code;
 
 namespace BrainInstaller;
 
@@ -77,12 +78,7 @@ internal sealed class Registrations(string checkout, string claudeHome, string u
     // navarone: 0000246
     private (string Command, IReadOnlyList<string> Args)? Registered(string server)
     {
-        var path = Path.Combine(userHome, ".claude.json");
-        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR")))
-        {
-            path = Path.Combine(claudeHome, ".claude.json");
-        }
-
+        var path = ClaudeFiles.StateFile(userHome, claudeHome);
         if (!File.Exists(path))
         {
             return null;
