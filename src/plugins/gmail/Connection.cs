@@ -123,8 +123,10 @@ internal static class Connection
         return null;
     }
 
-    private static ConnectionCheck Refusal(GmailException refused, string? address)
+    /// <summary>Gmail's refusal <paramref name="refused"/> as the health that names its fix, for the account at <paramref name="address"/>.</summary>
+    public static ConnectionCheck Refusal(GmailException refused, string? address)
     {
+        ArgumentNullException.ThrowIfNull(refused);
         if (refused.GoogleError == InvalidGrant)
         {
             return new ConnectionCheck(Health.TokenRevoked, address, refused.Message);

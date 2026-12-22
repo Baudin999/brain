@@ -1980,7 +1980,7 @@
       "fingerprint": "215e2d2e6132c4b27f05e86c4917afaac55da919ba70ff12be7823c71ea2afd8",
       "value": 25,
       "resolution": {
-        "reason": "View walks the connections and ViewOf projects one connection\u0027s state onto its view; each helper computes one field of that view: HealthName the health\u0027s name, Step the next step and its words, Stages where each stage stands, with HasAccount and Failing the two questions Stages and Step share. Inlined they would be one long projection; split, each field has one place.",
+        "reason": "GmailConnections holds two jobs: the connection flow (add, account, client, login, cancel, check, with its state and lock) and the window\u0027s projection of that state with every user-facing text (ViewOf, Stages, Step, Busy, HealthName, Mismatched, Refused, Unread, NeverBack). It shows as View\u0027s split-complexity of 25. The fix: move the projection into its own class, such as ConnectionViews, that takes a read-only snapshot of each connection\u0027s state and the store and returns the ConnectionView, so GmailConnections keeps the flow and the problems it records, and the texts live in one place beside GoogleConsole\u0027s.",
         "fingerprint": "215e2d2e6132c4b27f05e86c4917afaac55da919ba70ff12be7823c71ea2afd8",
         "value": 25
       }
@@ -2087,7 +2087,11 @@
       "symbol": "brain-installer::BrainInstaller.GmailConnections.HealthName(Health)",
       "fingerprint": "6b13de2376b8e59c5d0597faef4dea08b360014d332742fa2a4afe62361531e5",
       "value": 1,
-      "resolution": null
+      "resolution": {
+        "reason": "health is the check\u0027s finding, not a mode a caller picks; HealthName is the table from each Health to the name the window and its CSS read, one arm each.",
+        "fingerprint": "6b13de2376b8e59c5d0597faef4dea08b360014d332742fa2a4afe62361531e5",
+        "value": 1
+      }
     },
     {
       "id": "0000265",
@@ -2249,12 +2253,12 @@
       "id": "0000283",
       "check": "split-complexity",
       "symbol": "brain-installer::BrainInstaller.GmailConnections.Login(string, CancellationToken)",
-      "fingerprint": "1463183fcb7ca064187939601a6b7329023deb55ada984b859be047fa873f377",
-      "value": 15,
+      "fingerprint": "ce4d5d7a03456f59e8c36db097151f856d5f94ec18f0a3718f9bfebca88da965",
+      "value": 16,
       "resolution": {
-        "reason": "Login runs one login in its order: claim the connection, wait on Google, keep the token, check it. Keep decides whether the token may be stored at all, and Refused and NeverBack put the two ways a login fails, a refusal and no answer, into words with the page that fixes it; each is one outcome the window shows.",
-        "fingerprint": "1463183fcb7ca064187939601a6b7329023deb55ada984b859be047fa873f377",
-        "value": 15
+        "reason": "Login runs one login in its order: claim the connection, wait on Google, keep the token, check it. Keep decides whether the token may be stored at all, and Refused, Unread and NeverBack put the three ways a login fails, a refusal, a profile that does not answer and no answer at all, into words with the page that fixes it; each is one outcome the window shows.",
+        "fingerprint": "ce4d5d7a03456f59e8c36db097151f856d5f94ec18f0a3718f9bfebca88da965",
+        "value": 16
       }
     },
     {
@@ -2287,7 +2291,11 @@
       "symbol": "brain-installer::BrainInstaller.GoogleConsole.Meaning(string)",
       "fingerprint": "aaf1dc1a2781281fbaebc8723525af9d77e05e52f5926b590d6d57ad72df5afd",
       "value": 1,
-      "resolution": null
+      "resolution": {
+        "reason": "code is Google\u0027s error code, data from the redirect or the token endpoint, not a mode a caller picks; Meaning is the table from each code Google documents to its words and the page that fixes it, one arm per code, and an unknown code is null so the caller tells Google\u0027s own message.",
+        "fingerprint": "aaf1dc1a2781281fbaebc8723525af9d77e05e52f5926b590d6d57ad72df5afd",
+        "value": 1
+      }
     }
   ]
 }

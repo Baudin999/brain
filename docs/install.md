@@ -70,13 +70,13 @@ The window has three sections, which `1`, `2` and `3` reach:
 3. **Gmail.** The guided setup of the read-only Gmail connections, below.
 
 Continue, or Enter, builds what is not built yet, makes every change, registers each Gmail connection that works,
-restarts a running window of this brain on the new build, and stores every choice. While it runs, the continue shows
-the step it is on and where each build target stands. When it cannot start, the reason shows beside it, and a replace
-or keep still to answer is brought into view. Enter in a text field belongs to that field; from anywhere else, a file
-field included, it is continue. It makes the changes you continued
-on and no others: when they moved during the build, such as a CLAUDE.md of your own that appeared, it makes none and
-shows them again. No choice changes while a build or an install runs. Closing the window lets a running install
-finish, and the installer exits non-zero when the install failed or you stopped it with Ctrl-C.
+restarts a running window of this brain on the new build, and stores every choice. While it runs, the continue shows the
+step it is on and where each build target stands. When it cannot start, the reason shows beside it, and a replace or
+keep still to answer is brought into view. Enter in a text field belongs to that field; from anywhere else, a file field
+included, it is continue. It makes the changes you continued on and no others: when they moved during the build, such as
+a CLAUDE.md of your own that appeared, it makes none and shows them again. No choice changes while a build or an install
+runs. Closing the window lets a running install finish, and the installer exits non-zero when the install failed or you
+stopped it with Ctrl-C.
 
 ### The stored choices
 
@@ -192,8 +192,8 @@ the controls of each stage not done yet:
    account chooser shows with the account picked, and you can still switch. It asks for `gmail.readonly` only and
    refuses a login that Google granted more. Before storing the token it reads Gmail's profile: a login as another
    account, or as an address another connection holds, stores nothing and says which account Google used and how to
-   pick the other. When Gmail cannot say yet, such as with its API not enabled, the token is stored and the check
-   refuses and removes it once Gmail names another address.
+   pick the other. A profile that does not answer stores nothing either: with the Gmail API not enabled, the section
+   names the page that enables it, as the account, and you log in again.
 4. **Gmail reads.** It makes one test call. The Gmail API not enabled opens the enable page Google's error names, as
    the account, and you press done once it is on. A scope not granted runs the consent again. A revoked or expired
    token logs in again.

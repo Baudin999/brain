@@ -257,6 +257,7 @@ public sealed class GmailSetupTests : IDisposable
     public void AConnectionRegisteredTheSameAlreadyIsSkipped()
     {
         store.Save(Account.Parse("work"), new StoredAccount(ClientId, "GOCSPX-secret", "refresh-1", Address));
+        Execute("gmail-account", ("name", "work"), ("email", Address), ("project", Project));
         var registered = $$$$"""{"mcpServers":{"brain-gmail-work":{"type":"stdio","command":"{{{{Server}}}}","args":["serve","work"]}}}""";
         File.WriteAllText(Path.Combine(temp.Root, ".claude.json"), registered);
         Directory.CreateDirectory(temp.At.ClaudeHome);
@@ -274,25 +275,77 @@ public sealed class GmailSetupTests : IDisposable
     }
 
     [Fact]
-    public void AGmailApiNotEnabledOpensThePageThatEnablesItAsTheAccountAndDoneTriesAgain()
+    public void AGmailApiNotEnabledAtTheLoginStoresNothingAndNamesThePageThatEnablesItAsTheAccount()
     {
         Consents();
-        google.Answer(FakeGoogle.Gmail + "profile", Disabled(), HttpStatusCode.Forbidden);
-        google.Refreshes();
         google.Answer(FakeGoogle.Gmail + "profile", Disabled(), HttpStatusCode.Forbidden);
 
         Connect("work");
         var refused = Connection("work");
+        Execute("gmail-fix", ("name", "work"));
+        Consents();
         Works();
+        Execute("gmail-login", ("name", "work"));
+
+        Assert.Equal("login", refused.Step);
+        Assert.StartsWith("The Gmail API is not enabled in brain-work-518511", refused.Detail, StringComparison.Ordinal);
+        Assert.Equal($"{Activation}&{AsAccount}", refused.FixPage);
+        Assert.Equal(refused.FixPage, machine.Opened[^2].AbsoluteUri);
+        Assert.False(refused.Registered);
+        Assert.Equal(GmailConnections.Working, Connection("work").Health);
+        Assert.True(Connection("work").Registered);
+    }
+
+    [Fact]
+    public void AGmailApiDisabledAfterTheLoginOpensThePageThatEnablesItAsTheAccountAndDoneTriesAgain()
+    {
+        store.Save(Account.Parse("work"), new StoredAccount(ClientId, "GOCSPX-secret", "refresh-0", Address));
+        Execute("gmail-account", ("name", "work"), ("email", Address), ("project", Project));
+        google.Refreshes();
+        google.Answer(FakeGoogle.Gmail + "threads", Disabled(), HttpStatusCode.Forbidden);
+
+        Execute("gmail-check", ("name", "work"));
+        var refused = Connection("work");
+        google.Refreshes();
+        google.Answer(FakeGoogle.Gmail + "threads", """{"threads":[]}""");
         Execute("gmail-done", ("name", "work"));
 
         Assert.Equal("api-disabled", refused.Health);
         Assert.Equal("api", refused.Step);
         Assert.Equal($"{Activation}&{AsAccount}", refused.FixPage);
         Assert.Contains(machine.Opened, page => page.AbsoluteUri == refused.FixPage);
-        Assert.False(refused.Registered);
         Assert.Equal(GmailConnections.Working, Connection("work").Health);
         Assert.True(Connection("work").Registered);
+    }
+
+    [Fact]
+    public void AStoredTokenWithNoAccountNamedIsNeitherReadNorRegisteredByTheInstall()
+    {
+        store.Save(Account.Parse("work"), new StoredAccount(ClientId, "GOCSPX-secret", "refresh-0"));
+
+        Execute("install");
+
+        var connection = Connection("work");
+        Assert.Equal("account", connection.Step);
+        Assert.False(connection.Registered);
+        Assert.Null(store.AddressOf(Account.Parse("work")));
+        Assert.Empty(google.Requests);
+        Assert.Contains(setup.View().Log, line => line == "skipped    gmail work: it does not work yet, so it is not registered: give its Google account and Cloud project first");
+        Assert.DoesNotContain(machine.Commands, command => command.Contains("brain-gmail-work", StringComparison.Ordinal));
+        Assert.Empty(new ChoicesFile(temp.Choices).Load().Gmail ?? []);
+    }
+
+    [Fact]
+    public void MovingAConnectionToAnotherProjectDropsTheOldProjectsClientAndToken()
+    {
+        store.Save(Account.Parse("work"), new StoredAccount(ClientId, "GOCSPX-secret", "refresh-0", Address));
+        Execute("gmail-account", ("name", "work"), ("email", Address), ("project", Project));
+
+        Execute("gmail-account", ("name", "work"), ("email", Address), ("project", "brain-home-1234"));
+
+        Assert.False(store.Has(Account.Parse("work")));
+        Assert.Null(Connection("work").ClientId);
+        Assert.Equal("client", Connection("work").Step);
     }
 
     [Fact]

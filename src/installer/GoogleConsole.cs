@@ -30,6 +30,9 @@ internal sealed class GoogleConsole(string? email, string? project)
 
     private const string Console = "https://console.cloud.google.com/";
 
+    /// <summary>The errors Google shows on its own page for a login, the likeliest first.</summary>
+    private static readonly string[] ErrorPages = [InvalidClient, "access_denied", "org_internal", "admin_policy_enforced"];
+
     private static readonly Dictionary<string, string> Pages = new(StringComparer.Ordinal)
     {
         [Project] = "projectcreate",
@@ -86,7 +89,7 @@ internal sealed class GoogleConsole(string? email, string? project)
     /// <summary>The steps of creating the OAuth client in the project, in the order the user takes them.</summary>
     public IReadOnlyList<ConsoleStep> Steps()
     {
-        if (string.IsNullOrEmpty(project))
+        if (!Named)
         {
             return [];
         }
@@ -106,19 +109,23 @@ internal sealed class GoogleConsole(string? email, string? project)
     /// </summary>
     public IReadOnlyList<GoogleTrouble> Troubles()
     {
-        if (string.IsNullOrEmpty(project))
+        var troubles = new List<GoogleTrouble>();
+        foreach (var code in ErrorPages)
         {
-            return [];
+            if (Explain(code) is { } trouble)
+            {
+                troubles.Add(trouble);
+            }
         }
 
-        return [Trouble(InvalidClient), Trouble("access_denied"), Trouble("org_internal"), Trouble("admin_policy_enforced")];
+        return troubles;
     }
 
     /// <summary>What Google's error <paramref name="code"/> means for this connection, with the page that fixes it, or null for a code the installer does not know.</summary>
     public GoogleTrouble? Explain(string code)
     {
         ArgumentNullException.ThrowIfNull(code);
-        if (string.IsNullOrEmpty(project))
+        if (!Named)
         {
             return null;
         }
@@ -131,8 +138,10 @@ internal sealed class GoogleConsole(string? email, string? project)
         return new GoogleTrouble(code, meaning.Says, meaning.Page, Page(meaning.Page).AbsoluteUri);
     }
 
-    private GoogleTrouble Trouble(string code) => Explain(code)!;
+    /// <summary>True when the account and the project are both named, which every step and explanation speaks of.</summary>
+    private bool Named => !string.IsNullOrEmpty(email) && !string.IsNullOrEmpty(project);
 
+    // navarone: 0000286
     private (string Says, string Page)? Meaning(string code) => code switch
     {
         InvalidClient or "deleted_client" or "unauthorized_client" => ("Google does not know this client ID: check you copied it from the Clients page of your project, then give the client again.", Clients),

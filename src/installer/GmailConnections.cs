@@ -142,8 +142,9 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
     }
 
     /// <summary>
-    /// Says which Google account and Cloud project the connection <paramref name="name"/> is for. A client of another
-    /// project goes, and a token of another address goes at the next check.
+    /// Says which Google account and Cloud project the connection <paramref name="name"/> is for. Moving it to another
+    /// project drops the client given for the old one and the token logged in with it, so the connection takes the new
+    /// project's client and logs in again; a token of another address goes at the next check.
     /// </summary>
     public void ChangeAccount(string name, string email, string project)
     {
@@ -154,11 +155,13 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
         {
             var state = StateOf(account);
             Busy(account, state);
+            var moved = state.Project is not null && state.Project != id;
             state.Email = address;
             state.Project = id;
-            if (state.Client?.Project is { } belongs && belongs != id)
+            if (moved)
             {
                 state.Client = null;
+                store.Remove(account);
             }
 
             state.Check = null;
@@ -246,7 +249,12 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
         {
             var state = StateOf(account);
             Busy(account, state);
-            email = state.Email ?? throw new InstallerException($"give {account.Name} the address of its Google account first");
+            if (!HasAccount(state))
+            {
+                throw new InstallerException($"give {account.Name} its Google account and Cloud project first");
+            }
+
+            email = state.Email!;
             client = state.Client ?? StoredClient(account, state) ?? throw new InstallerException($"{account.Name} has no OAuth client yet: create one and give it first");
             state.Busy = Waiting;
             state.Login = waiting;
@@ -349,8 +357,9 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
     }
 
     /// <summary>
-    /// Checks the connection <paramref name="name"/> and keeps what it found; nothing opens. A token that reads another
-    /// address than the connection's, or one another name holds, goes.
+    /// Checks the connection <paramref name="name"/> and keeps what it found; nothing opens. A connection whose Google
+    /// account and Cloud project are not given yet is not checked and does not work: its token is read for no address
+    /// the user named. A token that reads another address than the connection's, or one another name holds, goes.
     /// </summary>
     public async Task<ConnectionCheck> Check(string name, CancellationToken cancel)
     {
@@ -359,6 +368,11 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
         lock (gate)
         {
             var state = StateOf(account);
+            if (!HasAccount(state))
+            {
+                return new ConnectionCheck(Health.Failed, null, "give its Google account and Cloud project first");
+            }
+
             Busy(account, state);
             state.Busy = "checking";
             email = state.Email;
@@ -563,6 +577,7 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
         return $"{busy}: pick {state.Email} on Google's account chooser and allow read-only mail. When Google shows an error page instead of sending you back, cancel the login here; the errors below say what fixes each.";
     }
 
+    // navarone: 0000263
     private static string HealthName(Health health) => health switch
     {
         Health.Working => Working,
@@ -619,26 +634,27 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
     }
 
     /// <summary>
-    /// Keeps the token of a login, unless Gmail's profile names another address than <paramref name="email"/> or one
-    /// another name holds: then nothing is stored. When Gmail cannot name it yet, such as with its API not enabled,
-    /// the token is stored and the check names it once it can.
+    /// Keeps the token of a login only once Gmail's profile names <paramref name="email"/>, held by no other name. When
+    /// it names another address, or does not answer, such as with its API not enabled, nothing is stored and the
+    /// connection says why, with the page that fixes it.
     /// </summary>
     private async Task<bool> Keep(Account account, OAuthClient client, Grant grant, string email, CancellationToken cancel)
     {
-        string? address = null;
+        string address;
         using (var tokens = new AccessTokens(account, store, new GoogleOAuth(http, time), time, grant.Access))
         {
             try
             {
                 address = await new GmailApi(http, tokens).Address(cancel).ConfigureAwait(false);
             }
-            catch (GmailException)
+            catch (GmailException refused)
             {
-                // Gmail cannot say whose token it is yet; the check asks again.
+                Failed(account, Unread(account, refused));
+                return false;
             }
         }
 
-        if (address is not null && Connection.Mismatch(account, store, address, email) is { } mismatch)
+        if (Connection.Mismatch(account, store, address, email) is { } mismatch)
         {
             Failed(account, Mismatched(mismatch, email));
             return false;
@@ -646,6 +662,22 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
 
         store.Save(account, new StoredAccount(client.Id, client.Secret, grant.Refresh, address));
         return true;
+    }
+
+    /// <summary>Gmail's profile did not answer a login, so whose token it is stays unknown: why, with the page that fixes it, as the account.</summary>
+    private ConnectionProblem Unread(Account account, GmailException refused)
+    {
+        var check = Connection.Refusal(refused, null);
+        lock (gate)
+        {
+            var state = StateOf(account);
+            if (check.Health == Health.ApiDisabled && check.FixPage is { } page)
+            {
+                return new ConnectionProblem($"The Gmail API is not enabled in {state.Project}, so Gmail could not say which account logged in, and nothing was stored. Enable it on the page that fixes it, then log in again.", ConsoleOf(state).AsAccount(page));
+            }
+        }
+
+        return new ConnectionProblem($"Gmail could not say which account logged in, so nothing was stored: {refused.Message}. Log in again.");
     }
 
     /// <summary>A refused login in words the user can act on: Google's own error with the page that fixes it, or what the login said.</summary>
@@ -717,7 +749,8 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
                 continue;
             }
 
-            if (other.Name != account.Name && (state.Project is null || StateOf(other).Project != state.Project))
+            var own = other.Name == account.Name;
+            if (!own && !SameProject(other, state))
             {
                 continue;
             }
@@ -734,6 +767,22 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
         }
 
         return null;
+    }
+
+    /// <summary>True when the connection <paramref name="other"/> names the project <paramref name="state"/> names; a connection that names none shares with none.</summary>
+    private bool SameProject(Account other, State state)
+    {
+        if (state.Project is null)
+        {
+            return false;
+        }
+
+        if (!states.TryGetValue(other.Name, out var theirs))
+        {
+            return false;
+        }
+
+        return theirs.Project == state.Project;
     }
 
     /// <summary>Refuses to change a connection the installer works on now, such as one whose login waits on Google.</summary>

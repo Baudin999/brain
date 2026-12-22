@@ -187,7 +187,7 @@ function page(state) {
         </nav>
       </header>
       ${state.refused && !placed(state.refused) ? html`<p class="installer-problem" role="alert">${state.refused.message}</p>` : nothing}
-      ${view.problem ? html`<p class="installer-problem" role="alert">${view.problem}</p>` : nothing}
+      ${view.problem && view.status !== 'failed' ? html`<p class="installer-problem" role="alert">${view.problem}</p>` : nothing}
       <main class="installer-main">
         ${aboutView(view)}
         ${buildView(view)}
