@@ -28,5 +28,7 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Brain.Tests" />
+    <InternalsVisibleTo Include="brain-installer" />
+    <InternalsVisibleTo Include="Installer.Tests" />
   </ItemGroup>
 </Project>

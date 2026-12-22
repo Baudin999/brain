@@ -15,6 +15,7 @@ public sealed partial class ScriptNameTests
     [InlineData("web/", 5)]
     [InlineData("workspace/", 5)]
     [InlineData("code/", 1)]
+    [InlineData("installer/", 1)]
     public void NoTwoScriptsOfAWindowDefineATopLevelFunctionOfTheSameName(string surface, int least)
     {
         var scripts = WindowResources.ClassicScripts(surface).ToList();

@@ -8,7 +8,7 @@ namespace Brain.Serving;
 /// <summary>
 /// Starts <c>brain serve</c>, or a workspace's server, as a process of its own, in the background, brain serve's output in
 /// the data repo's <c>cache/serve.log</c>. It runs the published binary at its path beside this one, <c>cache/publish/brain</c>, so a
-/// brain serve that restarts itself after <c>./build.sh</c> starts the new build and never the image it runs from.
+/// brain serve that restarts itself after a build starts the new build and never the image it runs from.
 /// </summary>
 internal static class ServeProcess
 {

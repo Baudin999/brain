@@ -21,11 +21,11 @@ Extends the `validator` agent for this project. It holds only what is specific t
 
 - No code path writes a node without the user's yes, and no write to the graph bypasses the CLI.
 - A change to an existing harness file goes live in every session the moment it lands, because `~/.claude` links into
-  the primary worktree on the user's machine, installed for development with `./link.sh`. Check it before you land. A
+  the primary worktree on the user's machine, installed for development. Check it before you land. A
   change to how the hooks treat an agent, such as its name or type, has a test in `tests/hooks.sh`. A prose change to
   an agent file is checked by review.
-- A new child of `harness/hooks`, `skills` or `agents`, or a change to `harness/settings.json`, needs `./link.sh` to
+- A new child of `harness/hooks`, `skills` or `agents`, or a change to `harness/settings.json`, needs `scripts/publish.sh` to
   reach the user's machine, and a rebuild to reach the harness a bare binary unpacks.
-- A change to `install.sh`, `link.sh`, `brain install` or `brain uninstall` still passes `tests/drill.sh` and keeps its
-  prompts and its undo record.
+- A change to `install.sh`, the installer, `scripts/publish.sh` or `brain uninstall` still passes `tests/drill.sh` and
+  keeps its diffs before continue and its undo record.
 - The README and the docs in `docs/` still say what the code does.

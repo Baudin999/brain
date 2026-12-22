@@ -3,11 +3,16 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>brain-gmail</AssemblyName>
     <RootNamespace>Brain.Gmail</RootNamespace>
+    <!-- brain's installer publishes every plugin with Native AOT by default, so every build runs the trim and AOT
+         analyzers, and code that would break there fails here first. -->
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="ModelContextProtocol.Core" Version="2.5.0" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Gmail.Tests" />
+    <InternalsVisibleTo Include="brain-installer" />
+    <InternalsVisibleTo Include="Installer.Tests" />
   </ItemGroup>
 </Project>

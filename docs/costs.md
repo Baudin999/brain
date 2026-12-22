@@ -32,7 +32,7 @@ session's hand edit of `usage/`. A line is a fact, never a metric.
   skill, its size. The hook never refuses a tool call.
 - `readiness`: the same hook runs when a subagent stops. When the readiness check stops, it keeps the session, the
   check's agent id and the first line it stopped on, READY or NOT READY. Its spawn holds the brief.
-- `refusal`: every tool call a PreToolUse hook refused. `brain install` runs every PreToolUse hook in the settings it
+- `refusal`: every tool call a PreToolUse hook refused. The install runs every PreToolUse hook in the settings it
   writes through `hooks/refusal.sh`, the data repo's own included, and the readiness check's agent file names it before
   its hook, falling back to the hook alone until an install puts `refusal.sh` in place, so its door refuses either way.
   It runs the hook unchanged and passes on its output and exit status. On exit 2 it hands the call's JSON to

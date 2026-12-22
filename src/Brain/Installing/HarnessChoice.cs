@@ -23,7 +23,7 @@ internal sealed record HarnessChoice(HarnessRoot Installed, HarnessRoot? Linked,
 
     /// <summary>
     /// The choice that keeps what each part links to now: a part whose links in <paramref name="claudeHome"/> go into a
-    /// checkout's harness, as ./link.sh made them, stays linked there, and every other part links into
+    /// checkout's harness, as a development install made them, stays linked there, and every other part links into
     /// <paramref name="installed"/>. A checkout's harness is a harness/ directory beside a bin/brain launcher, so a
     /// package's harness of an older version, or an unpacked one, is followed to the installed harness instead.
     /// </summary>

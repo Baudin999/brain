@@ -43,6 +43,19 @@ internal sealed class GmailApi(HttpClient http, AccessTokens tokens)
         return summaries;
     }
 
+    /// <summary>The address of the account the token belongs to, from Gmail's profile.</summary>
+    public async Task<string> Address(CancellationToken cancel)
+    {
+        using var profile = await Get("profile", cancel).ConfigureAwait(false);
+        return profile.RootElement.GetProperty("emailAddress").GetString() ?? string.Empty;
+    }
+
+    /// <summary>Lists one thread, the smallest read a search makes, to prove the account can be read.</summary>
+    public async Task Probe(CancellationToken cancel)
+    {
+        using var listed = await Get("threads?maxResults=1", cancel).ConfigureAwait(false);
+    }
+
     public async Task<MailThread> Fetch(string threadId, CancellationToken cancel)
     {
         using var thread = await Get($"threads/{Uri.EscapeDataString(threadId)}?format=full", cancel).ConfigureAwait(false);
@@ -62,6 +75,7 @@ internal sealed class GmailApi(HttpClient http, AccessTokens tokens)
     }
 
     /// <summary>GETs <paramref name="path"/>; a token Gmail refuses is refreshed once, and any other refusal is told.</summary>
+    // navarone: 0000256
     private async Task<JsonDocument> Get(string path, CancellationToken cancel)
     {
         using var first = await Send(path, cancel).ConfigureAwait(false);
@@ -96,19 +110,100 @@ internal sealed class GmailApi(HttpClient http, AccessTokens tokens)
             throw new GmailException($"account {tokens.Account.Name} has no such thread or message: {path}");
         }
 
-        throw new GmailException($"Gmail answered {(int)response.StatusCode} for account {tokens.Account.Name}: {GmailError(text)}");
+        throw Refused(text, (int)response.StatusCode, tokens.Account);
     }
 
-    private static string GmailError(string text)
+    /// <summary>
+    /// Gmail's refusal as a failure that carries the reason Gmail named, the one of its ErrorInfo or else of its first
+    /// error, and the page it names to fix it: the activation page of a disabled API, or the first help link.
+    /// </summary>
+    private static GmailException Refused(string text, int status, Account account)
     {
+        string message = text;
+        string? reason = null;
+        Uri? fix = null;
         try
         {
-            using var error = JsonDocument.Parse(text);
-            return error.RootElement.GetProperty("error").GetProperty("message").GetString() ?? text;
+            using var parsed = JsonDocument.Parse(text);
+            var error = parsed.RootElement.GetProperty("error");
+            message = error.GetProperty("message").GetString() ?? text;
+            reason = Reason(error);
+            fix = FixPage(error);
         }
         catch (Exception unreadable) when (unreadable is JsonException or KeyNotFoundException or InvalidOperationException)
         {
-            return text;
+            // Gmail answered with no error of its own shape; its text is the message.
         }
+
+        return new GmailException($"Gmail answered {status} for account {account.Name}: {message}") { GmailReason = reason, FixPage = fix };
+    }
+
+    private static string? Reason(JsonElement error)
+    {
+        foreach (var detail in Array(error, "details"))
+        {
+            if (detail.TryGetProperty("reason", out var reason))
+            {
+                return reason.GetString();
+            }
+        }
+
+        foreach (var each in Array(error, "errors"))
+        {
+            if (each.TryGetProperty("reason", out var reason))
+            {
+                return reason.GetString();
+            }
+        }
+
+        return null;
+    }
+
+    private static Uri? FixPage(JsonElement error)
+    {
+        foreach (var detail in Array(error, "details"))
+        {
+            if (detail.TryGetProperty("metadata", out var metadata) && metadata.TryGetProperty("activationUrl", out var activation))
+            {
+                return Page(activation.GetString());
+            }
+
+            foreach (var link in Array(detail, "links"))
+            {
+                if (link.TryGetProperty("url", out var url))
+                {
+                    return Page(url.GetString());
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static JsonElement[] Array(JsonElement element, string name)
+    {
+        if (!element.TryGetProperty(name, out var array) || array.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        return [.. array.EnumerateArray()];
+    }
+
+    /// <summary>The page at <paramref name="url"/> when it is one of Google's over https, or null: an error names nothing else to open.</summary>
+    private static Uri? Page(string? url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var page) || page.Scheme != Uri.UriSchemeHttps)
+        {
+            return null;
+        }
+
+        var host = page.Host;
+        if (host == "google.com" || host.EndsWith(".google.com", StringComparison.Ordinal))
+        {
+            return page;
+        }
+
+        return null;
     }
 }

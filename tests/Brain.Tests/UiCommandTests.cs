@@ -7,7 +7,7 @@ using Brain.Serving;
 namespace Brain.Tests;
 
 /// <summary>
-/// brain ui --restart, which brain install runs, against stand-ins for what may hold brain's port: a brain serve from
+/// brain ui --restart, which brain's installer runs, against stand-ins for what may hold brain's port: a brain serve from
 /// before the restart, something that refuses this brain's key, and nothing. When the window cannot restart, the refusal
 /// names the one command that fixes it, so install can say so.
 /// </summary>

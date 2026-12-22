@@ -30,8 +30,8 @@ files next to it.
 ## Running brain
 
 - [costs.md](costs.md): the usage log, `brain stats`, and the evidence of what brain gave back.
-- [install.md](install.md): prerequisites, install, restore after a wipe, update, uninstall, and developing brain with
-  `./link.sh`.
+- [install.md](install.md): prerequisites, the installer's window, restore after a wipe, publish, the Gmail connections,
+  uninstall, and developing brain.
 - [gates.md](gates.md): the gate, the dotnet guard, how a builder and a validator land work, and the immediate agent.
 
 ## Elsewhere in the repo

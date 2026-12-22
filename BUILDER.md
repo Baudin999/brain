@@ -31,14 +31,14 @@ Extends the `builder` agent for this project. It holds only what is specific to 
 
 ## The harness
 
-- The user's machine is installed for development, with `./link.sh` and every part picked, so `~/.claude` links into
+- The user's machine is installed for development, with every part picked, so `~/.claude` links into
   the primary worktree's `harness/`, and a change to an existing hook, skill, agent or `harness/CLAUDE.md` goes live
-  in every session the moment it lands on the default branch. The check comes before the landing. `./link.sh` is
+  in every session the moment it lands on the default branch. The check comes before the landing. `scripts/publish.sh` is
   needed again only for a new child of `harness/hooks`, `skills` or `agents` and for `harness/settings.json`, which is
   written, not linked. A user's install links to the installed harness: the one a package put beside the binary, or
   the one the binary carries, unpacked into the data repo's `cache/harness`.
 - A change to how the hooks treat an agent, such as its name or type, gets a test in `tests/hooks.sh`. A prose change
   to an agent file is checked by review.
-- `install.sh`, `link.sh`, `brain install` and `brain uninstall` change a machine: test them only through
-  `tests/drill.sh`, which installs into temp dirs, and the unit tests, which pass `brain install` an installation of
-  temp dirs.
+- `install.sh`, the installer, `scripts/publish.sh` and `brain uninstall` change a machine: test them only through
+  `tests/drill.sh`, which installs into temp dirs, and the unit tests, which give the installer an installation of
+  temp dirs and a fake machine and Google.

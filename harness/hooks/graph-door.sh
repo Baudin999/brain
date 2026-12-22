@@ -59,7 +59,7 @@ exited() {
     ((status == 0 || status == 2)) || { echo "BLOCKED by the graph door: the hook exited $status, so it refuses" >&2; exit 2; }
 }
 trap exited EXIT
-# lib.sh sits beside the hook in the harness; brain install links the hook there with one absolute link.
+# lib.sh sits beside the hook in the harness; brain's install links the hook there with one absolute link.
 # shellcheck source=harness/hooks/lib.sh
 source "$(dirname "$(readlink "${BASH_SOURCE[0]}" || printf '%s' "${BASH_SOURCE[0]}")")/lib.sh"
 

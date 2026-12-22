@@ -17,5 +17,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Brain/Brain.csproj" />
+    <!-- The installer's window is held by the same gates as brain's windows: its sheets and scripts are read beside theirs. -->
+    <ProjectReference Include="../../src/installer/Installer.csproj" />
   </ItemGroup>
 </Project>

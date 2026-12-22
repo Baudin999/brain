@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the published brain CLI. The binary is a cache built by ./build.sh from the source in src/Brain.
+# Runs the published brain CLI. The binary is a cache built from the source in src/Brain, by brain's installer or scripts/build.sh.
 set -euo pipefail
 
 # Follows the links to this script, such as LOCAL_BIN/brain, without readlink -f, which macOS lacks before 12.3.
@@ -16,7 +16,7 @@ binary="$root/cache/publish/brain"
 
 # 127, a command that is not there: the hooks tell it from brain's own exits, 0 to 2, and record it as an error.
 if [ ! -x "$binary" ]; then
-    echo "brain: $binary is missing; run $root/build.sh" >&2
+    echo "brain: $binary is missing; run $root/install.sh, or $root/scripts/build.sh for development" >&2
     exit 127
 fi
 

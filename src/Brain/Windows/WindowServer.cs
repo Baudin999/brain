@@ -13,7 +13,8 @@ namespace Brain.Windows;
 /// </summary>
 /// <param name="Folder">The folder of the data repo's cache that holds its key, its port and its launch files.</param>
 /// <param name="Assets">Its own page's files, by the path each is served at, the shared ones of <see cref="WebAssets"/> with them.</param>
-internal sealed record WindowKind(string App, string Command, string Folder, string Root, string Name, string Title, Dictionary<string, (string Resource, string Type)> Assets, string Policy = WebAssets.Policy);
+/// <param name="Own">The program its own page's files are built into, when that is not brain, such as the installer.</param>
+internal sealed record WindowKind(string App, string Command, string Folder, string Root, string Name, string Title, Dictionary<string, (string Resource, string Type)> Assets, string Policy = WebAssets.Policy, System.Reflection.Assembly? Own = null);
 
 /// <summary>
 /// The server of one small window, such as a workspace's or brain code's, on a free port of 127.0.0.1. It is not brain
@@ -370,7 +371,7 @@ internal sealed class WindowServer
     {
         if (kind.Assets.TryGetValue(path, out var asset))
         {
-            WebAssets.Send(response, asset.Resource, asset.Type);
+            WebAssets.Send(response, asset.Resource, asset.Type, kind.Own);
             return true;
         }
 

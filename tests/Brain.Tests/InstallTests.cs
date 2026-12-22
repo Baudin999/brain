@@ -10,7 +10,7 @@ using Brain.Installing;
 namespace Brain.Tests;
 
 /// <summary>
-/// brain install, its update and brain uninstall against temp directories for Claude Code's config, the CLI's link, the
+/// The install the installer's window makes, its update and brain uninstall against temp directories for Claude Code's config, the CLI's link, the
 /// guard and the model. Nothing reaches the network: the model's mirror is a directory that does not exist, so the
 /// download fails and the install goes on. brain runs on Linux, macOS and WSL, so file modes are Unix ones.
 /// </summary>
@@ -18,8 +18,7 @@ namespace Brain.Tests;
 public sealed class InstallTests : IDisposable
 {
     private const string YesFlag = "--yes";
-    private const string HarnessFlag = "--harness";
-    private const string PartsFlag = "--harness-parts";
+    private const string DefaultMode = "default";
     private readonly TempBrain brain = new();
     private readonly Installation at;
 
@@ -60,37 +59,55 @@ public sealed class InstallTests : IDisposable
     [Fact]
     public void EveryMissingPrerequisiteIsNamedAndNothingChanges()
     {
-        var (code, _, errors) = Install(string.Empty, [YesFlag], at with { SearchPath = string.Empty });
+        var bare = at with { SearchPath = string.Empty };
+        var refusal = Installer.Refusal(bare);
 
-        Assert.Equal(ExitCodes.Failure, code);
-        Assert.Contains("brain needs git, and it is not on PATH", errors, StringComparison.Ordinal);
-        Assert.Contains("brain needs jq, and it is not on PATH", errors, StringComparison.Ordinal);
-        Assert.Contains("brain needs the claude CLI", errors, StringComparison.Ordinal);
-        Assert.Contains("3 missing", errors, StringComparison.Ordinal);
+        var (done, _) = Install(into: bare);
+
+        Assert.False(done);
+        Assert.Contains("brain needs git, and it is not on PATH", refusal, StringComparison.Ordinal);
+        Assert.Contains("brain needs jq, and it is not on PATH", refusal, StringComparison.Ordinal);
+        Assert.Contains("brain needs the claude CLI", refusal, StringComparison.Ordinal);
+        Assert.Contains("3 missing", refusal, StringComparison.Ordinal);
         Assert.False(Directory.Exists(at.ClaudeHome));
     }
 
     [Fact]
-    public void ItSaysWhatBrainIsAndShowsEachChangeBeforeAnyAnswerButYesChangesNothing()
+    public void ItSaysWhatBrainIsAndShowsEachChangeAndChangesNothingBeforeContinue()
     {
         Directory.CreateDirectory(at.ClaudeHome);
         File.WriteAllText(ClaudeMd, "# mine\n");
 
-        var (code, output, _) = Install("\n\nk\nno\n", []);
+        var preview = Preview();
 
-        Assert.Equal(ExitCodes.Failure, code);
-        Assert.True(output.IndexOf("never writes code itself", StringComparison.Ordinal) < output.IndexOf("+++ " + Settings, StringComparison.Ordinal));
-        Assert.Contains("beta under active development", output, StringComparison.Ordinal);
-        Assert.Contains("default to Opus, and every write to the\ngraph calls a Sonnet judge", output, StringComparison.Ordinal);
-        Assert.Contains("    -# mine", output, StringComparison.Ordinal);
-        Assert.Contains($"replace {ClaudeMd}: your file there becomes a link to {Path.Combine(Unpacked, "CLAUDE.md")}", output, StringComparison.Ordinal);
-        Assert.Contains("You already have " + ClaudeMd + ", and it is yours", output, StringComparison.Ordinal);
-        Assert.Contains("kept       " + ClaudeMd + " (yours)", output, StringComparison.Ordinal);
-        Assert.Contains("running brain install again overwrites them, so editing them is at your own risk", output, StringComparison.Ordinal);
-        Assert.EndsWith("Nothing was changed.\n", output, StringComparison.Ordinal);
+        var about = string.Join('\n', InstallText.About);
+        Assert.Contains("never writes code itself", about, StringComparison.Ordinal);
+        Assert.Contains("beta under active development", about, StringComparison.Ordinal);
+        Assert.Contains("default to Opus, and every write to the graph calls a Sonnet judge", about, StringComparison.Ordinal);
+        var own = preview.Changes.Single(change => change.Target == ClaudeMd);
+        Assert.Contains("-# mine", own.Diff);
+        Assert.Equal($"replace {ClaudeMd}: your file there becomes a link to {Path.Combine(Unpacked, "CLAUDE.md")}", own.Heading);
+        Assert.StartsWith("This file is yours, not brain's.", own.Loss, StringComparison.Ordinal);
+        Assert.Contains(preview.Changes, change => change.Diff.Contains("+++ " + Settings));
+        Assert.Contains("installing again overwrites them, so editing them is at your own risk", preview.Continue, StringComparison.Ordinal);
         Assert.Equal([ClaudeMd], Directory.EnumerateFileSystemEntries(at.ClaudeHome));
         Assert.Equal("# mine\n", File.ReadAllText(ClaudeMd));
         Assert.False(Directory.Exists(Unpacked));
+    }
+
+    [Fact]
+    public void KeepingTheUsersOwnFileInstallsTheRestAndSaysSo()
+    {
+        Directory.CreateDirectory(at.ClaudeHome);
+        File.WriteAllText(ClaudeMd, "# mine\n");
+
+        var (done, output) = Install(kept: ["CLAUDE.md"]);
+
+        Assert.True(done);
+        Assert.Contains("kept       " + ClaudeMd + " (yours)", output, StringComparison.Ordinal);
+        Assert.Equal("# mine\n", File.ReadAllText(ClaudeMd));
+        Assert.Null(new FileInfo(ClaudeMd).LinkTarget);
+        Assert.True(File.Exists(Settings));
     }
 
     [Fact]
@@ -98,10 +115,12 @@ public sealed class InstallTests : IDisposable
     {
         Directory.CreateDirectory(at.ClaudeHome);
         File.WriteAllText(ClaudeMd, "# mine\n");
+        var preview = Preview(mode: "acceptEdits");
 
-        var (code, output, _) = Install(string.Empty, [YesFlag, "--permission-mode", "acceptEdits"]);
+        var (done, output) = Install(mode: "acceptEdits");
 
-        Assert.Equal(ExitCodes.Ok, code);
+        Assert.True(done);
+        Assert.Contains(preview.Changes, change => change.Heading == $"new     {Unpacked}: the harness this binary carries, unpacked for the links below");
         Assert.Equal(Path.Combine(Unpacked, "CLAUDE.md"), new FileInfo(ClaudeMd).LinkTarget);
         Assert.Equal(Path.Combine(Unpacked, "skills", "brain"), new DirectoryInfo(Path.Combine(at.ClaudeHome, "skills", "brain")).LinkTarget);
         Assert.Equal(Path.Combine(Unpacked, "hooks", "graph-door.sh"), new FileInfo(Path.Combine(at.ClaudeHome, "hooks", "graph-door.sh")).LinkTarget);
@@ -112,21 +131,21 @@ public sealed class InstallTests : IDisposable
         var saved = new Manifest(at.ManifestPath).Lines().Single(line => line.Kind == Manifest.Saved);
         Assert.Equal(ClaudeMd, saved.Target);
         Assert.Equal("# mine\n", File.ReadAllText(saved.Detail));
-        Assert.Contains($"new     {Unpacked}: the harness this binary carries, unpacked for the links below", output, StringComparison.Ordinal);
         Assert.Contains("Run it before you remove brain's package: a package manager runs nothing per user", output, StringComparison.Ordinal);
-        Assert.Contains("no brain serve of this brain runs", output, StringComparison.Ordinal);
     }
 
     [Fact]
     public void APackagedHarnessIsLinkedWhereItStandsAndNothingIsUnpacked()
     {
         var packaged = Harness("package");
+        var into = at with { PackagedHarness = packaged };
 
-        var (code, output, _) = Install(string.Empty, [YesFlag], at with { PackagedHarness = packaged });
+        var preview = Preview(into: into);
+        var (done, _) = Install(into: into);
 
-        Assert.Equal(ExitCodes.Ok, code);
-        Assert.Contains($"links into {packaged}; an update of brain's package overwrites them", output, StringComparison.Ordinal);
-        Assert.DoesNotContain("running brain install again overwrites", output, StringComparison.Ordinal);
+        Assert.True(done);
+        Assert.Contains($"links into {packaged}; an update of brain's package overwrites them", preview.Continue, StringComparison.Ordinal);
+        Assert.DoesNotContain("installing again overwrites", preview.Continue, StringComparison.Ordinal);
         Assert.Equal(Path.Combine(packaged, "CLAUDE.md"), new FileInfo(ClaudeMd).LinkTarget);
         Assert.Equal(Path.Combine(packaged, "agents", "brain.md"), new FileInfo(Path.Combine(at.ClaudeHome, "agents", "brain.md")).LinkTarget);
         Assert.False(Directory.Exists(Unpacked));
@@ -135,13 +154,15 @@ public sealed class InstallTests : IDisposable
     [Fact]
     public void ASecondInstallChangesNothingAndNamesWhatIsInPlace()
     {
-        Install(string.Empty, [YesFlag]);
+        Install();
 
-        var (code, output, _) = Install(string.Empty, [YesFlag]);
+        var preview = Preview();
+        var (done, output) = Install();
 
-        Assert.Equal(ExitCodes.Ok, code);
+        Assert.True(done);
+        Assert.Empty(preview.Changes);
         Assert.Contains("install: 0 linked, 0 written, 0 backed up, ", output, StringComparison.Ordinal);
-        Assert.Matches(@"skipped    [0-9]+ already in place: [^\n]*/cache/harness, CLAUDE\.md, settings\.json, agents/brain-ready\.md, agents/brain\.md, ", output);
+        Assert.Matches(@"^[^,]*/cache/harness, CLAUDE\.md, settings\.json, agents/brain-ready\.md, agents/brain\.md, ", string.Join(", ", preview.InPlace));
         Assert.Empty(Directory.GetDirectories(at.Backups, "pre-install-*"));
     }
 
@@ -154,19 +175,17 @@ public sealed class InstallTests : IDisposable
         Directory.CreateDirectory(at.ClaudeHome);
         File.WriteAllText(Settings, current is null ? "{}" : "{\"permissions\": {\"defaultMode\": \"" + current + "\"}}");
 
-        var (_, _, errors) = Install("\n\nk\nno\n", []);
-
-        Assert.Contains($"Permission mode [{offered}]: ", errors, StringComparison.Ordinal);
+        Assert.Equal(offered, Installer.OfferedMode(at));
     }
 
     [Fact]
     public void AReinstallOffersTheModeTheUserHasAutoIncluded()
     {
-        Install(string.Empty, [YesFlag, "--permission-mode", "auto"]);
+        Install(mode: "auto");
 
-        var (_, output, errors) = Install("\n\nyes\n", []);
+        var (_, output) = Install(mode: Installer.OfferedMode(at));
 
-        Assert.Contains("Permission mode [auto]: ", errors, StringComparison.Ordinal);
+        Assert.Equal("auto", Installer.OfferedMode(at));
         Assert.Contains("install: 0 linked, 0 written, 0 backed up, ", output, StringComparison.Ordinal);
     }
 
@@ -175,9 +194,9 @@ public sealed class InstallTests : IDisposable
     {
         var elsewhere = Path.Combine(brain.Root, "elsewhere");
 
-        var (code, output, _) = Install($"{elsewhere}\n3\nyes\n", []);
+        var (done, output) = Install(mode: "plan", home: elsewhere);
 
-        Assert.Equal(ExitCodes.Ok, code);
+        Assert.True(done);
         Assert.True(Directory.Exists(Path.Combine(elsewhere, ".git")));
         Assert.True(Directory.Exists(Path.Combine(elsewhere, "graph", "personal")));
         Assert.Equal(Path.Combine(elsewhere, "cache", "harness", "CLAUDE.md"), new FileInfo(ClaudeMd).LinkTarget);
@@ -193,9 +212,9 @@ public sealed class InstallTests : IDisposable
         var checkout = Harness("checkout");
         File.WriteAllText(Path.Combine(checkout, "settings.json"), """{"checkout": true}""");
 
-        var (code, _, _) = Install(string.Empty, [YesFlag, HarnessFlag, checkout, PartsFlag, "CLAUDE.md,hooks"]);
+        var (done, _) = Install(harness: checkout, parts: ["CLAUDE.md", "hooks"]);
 
-        Assert.Equal(ExitCodes.Ok, code);
+        Assert.True(done);
         Assert.Equal(Path.Combine(checkout, "CLAUDE.md"), new FileInfo(ClaudeMd).LinkTarget);
         Assert.Equal(Path.Combine(checkout, "hooks", "lib.sh"), new FileInfo(Path.Combine(at.ClaudeHome, "hooks", "lib.sh")).LinkTarget);
         Assert.Equal(Path.Combine(Unpacked, "skills", "brain"), new DirectoryInfo(Path.Combine(at.ClaudeHome, "skills", "brain")).LinkTarget);
@@ -208,44 +227,26 @@ public sealed class InstallTests : IDisposable
     {
         var checkout = Harness("checkout");
 
-        var (_, output, _) = Install(string.Empty, [YesFlag, HarnessFlag, checkout]);
+        var preview = Preview(harness: checkout);
+        Install(harness: checkout);
 
-        Assert.Contains("Do you want to continue?", output, StringComparison.Ordinal);
-        Assert.DoesNotContain("  Edits    ", output, StringComparison.Ordinal);
+        Assert.StartsWith("That is every change:", preview.Continue, StringComparison.Ordinal);
+        Assert.DoesNotContain("  Edits    ", preview.Continue, StringComparison.Ordinal);
         Assert.Equal(Path.Combine(checkout, "skills", "brain"), new DirectoryInfo(Path.Combine(at.ClaudeHome, "skills", "brain")).LinkTarget);
         Assert.False(Directory.Exists(Unpacked));
-    }
-
-    [Theory]
-    [InlineData(PartsFlag, "hooks")]
-    [InlineData(PartsFlag, "none,hooks")]
-    [InlineData(HarnessFlag, "/nowhere", PartsFlag, "settings")]
-    public void HarnessPartsNeedAHarnessAndKnownNames(params string[] arguments)
-    {
-        Assert.Throws<BrainException>(() => Install(string.Empty, [YesFlag, .. arguments]));
-        Assert.False(Directory.Exists(at.ClaudeHome));
-    }
-
-    [Fact]
-    public void AHarnessWithoutSettingsIsRefused()
-    {
-        var (code, _, errors) = Install(string.Empty, [YesFlag, HarnessFlag, Path.Combine(brain.Root, "nowhere")]);
-
-        Assert.Equal(ExitCodes.Failure, code);
-        Assert.Contains("is no harness", errors, StringComparison.Ordinal);
-        Assert.False(Directory.Exists(at.ClaudeHome));
     }
 
     [Fact]
     public void ALinkThatChangesTargetSaysSoAndBrainsOwnLinksNeedNoBackup()
     {
         var checkout = Checkout();
-        Install(string.Empty, [YesFlag, HarnessFlag, checkout]);
+        Install(harness: checkout);
 
-        var (code, output, _) = Install(string.Empty, [YesFlag, PartsFlag, "none"]);
+        var preview = Preview(parts: []);
+        var (done, output) = Install(parts: []);
 
-        Assert.Equal(ExitCodes.Ok, code);
-        Assert.Contains($"relink  {ClaudeMd}: it links to {Path.Combine(checkout, "CLAUDE.md")} now, and will link to {Path.Combine(Unpacked, "CLAUDE.md")}", output, StringComparison.Ordinal);
+        Assert.True(done);
+        Assert.Contains(preview.Changes, change => change.Heading == $"relink  {ClaudeMd}: it links to {Path.Combine(checkout, "CLAUDE.md")} now, and will link to {Path.Combine(Unpacked, "CLAUDE.md")}");
         Assert.Equal(Path.Combine(Unpacked, "skills", "brain"), new DirectoryInfo(Path.Combine(at.ClaudeHome, "skills", "brain")).LinkTarget);
         Assert.DoesNotContain("backed up  ", output, StringComparison.Ordinal);
         Assert.Empty(Directory.GetDirectories(at.Backups, "pre-install-*"));
@@ -259,9 +260,10 @@ public sealed class InstallTests : IDisposable
         Tree.Write(copy, files);
         new Manifest(at.ManifestPath).Record(Manifest.Made, copy, Manifest.HashPrefix + Tree.Hash(files));
 
-        var (_, output, _) = Install(string.Empty, [YesFlag]);
+        var preview = Preview();
+        Install();
 
-        Assert.Contains($"replace {copy}: brain's copy there becomes a link to {Path.Combine(Unpacked, "skills", "brain")}", output, StringComparison.Ordinal);
+        Assert.Contains(preview.Changes, change => change.Heading == $"replace {copy}: brain's copy there becomes a link to {Path.Combine(Unpacked, "skills", "brain")}");
         Assert.Equal(Path.Combine(Unpacked, "skills", "brain"), new DirectoryInfo(copy).LinkTarget);
         Assert.Empty(Directory.GetDirectories(at.Backups, "pre-install-*"));
     }
@@ -275,18 +277,19 @@ public sealed class InstallTests : IDisposable
         File.WriteAllText(Path.Combine(brain.Home, "harness", "guard"), "#!/bin/sh\n");
         File.SetUnixFileMode(Path.Combine(brain.Home, "harness", "guard"), UnixFileMode.UserRead | UnixFileMode.UserExecute);
 
-        var (_, output, _) = Install(string.Empty, [YesFlag]);
+        var preview = Preview();
+        Install();
 
         Assert.Equal(Path.Combine(brain.Home, "harness", "rules", "mine.md"), new FileInfo(Path.Combine(at.ClaudeHome, "rules", "mine.md")).LinkTarget);
         Assert.Equal(Path.Combine(brain.Home, "harness", "guard"), new FileInfo(at.GuardPath).LinkTarget);
-        Assert.Contains("(brain ships skills/brain itself)", output, StringComparison.Ordinal);
+        Assert.Contains(preview.Notes, note => note.EndsWith("(brain ships skills/brain itself)", StringComparison.Ordinal));
         Assert.Equal(Path.Combine(Unpacked, "skills", "brain"), new DirectoryInfo(Path.Combine(at.ClaudeHome, "skills", "brain")).LinkTarget);
     }
 
     [Fact]
     public void TheHookCommandsFollowTheConfigDirectory()
     {
-        Install(string.Empty, [YesFlag]);
+        Install();
 
         var commands = JsonNode.Parse(File.ReadAllText(Settings))!["hooks"]!.AsObject()
             .SelectMany(each => each.Value!.AsArray()).SelectMany(matcher => matcher!["hooks"]!.AsArray()).Select(hook => hook!["command"]!.GetValue<string>()).ToList();
@@ -306,14 +309,16 @@ public sealed class InstallTests : IDisposable
     [Fact]
     public void ARerunUnpacksTheHarnessAgainOverEditsAndOffersTheModeTheUserHas()
     {
-        Install(string.Empty, [YesFlag, "--permission-mode", "auto"]);
+        Install(mode: "auto");
         File.AppendAllText(Path.Combine(at.ClaudeHome, "skills", "brain", "SKILL.md"), "an edit\n");
 
-        var (code, output, errors) = Install("\n\nyes\n", []);
+        var mode = Installer.OfferedMode(at);
+        var preview = Preview(mode: mode);
+        var (done, output) = Install(mode: mode);
 
-        Assert.Equal(ExitCodes.Ok, code);
-        Assert.Contains("Permission mode [auto]: ", errors, StringComparison.Ordinal);
-        Assert.Contains($"replace {Unpacked}: the harness this binary carries, unpacked again", output, StringComparison.Ordinal);
+        Assert.True(done);
+        Assert.Equal("auto", mode);
+        Assert.Contains(preview.Changes, change => change.Heading.StartsWith($"replace {Unpacked}: the harness this binary carries, unpacked again", StringComparison.Ordinal));
         Assert.Equal(Embedded["skills/brain/SKILL.md"], File.ReadAllBytes(Path.Combine(Unpacked, "skills", "brain", "SKILL.md")));
         Assert.Equal("auto", JsonNode.Parse(File.ReadAllText(Settings))!["permissions"]!["defaultMode"]!.GetValue<string>());
         Assert.Contains("install: 0 linked, 1 written, 0 backed up, ", output, StringComparison.Ordinal);
@@ -325,11 +330,11 @@ public sealed class InstallTests : IDisposable
     {
         var checkout = Checkout();
         File.WriteAllText(Path.Combine(checkout, "settings.json"), """{"checkout": true}""");
-        Install(string.Empty, [YesFlag, HarnessFlag, checkout, PartsFlag, "CLAUDE.md,hooks"]);
+        Install(harness: checkout, parts: ["CLAUDE.md", "hooks"]);
 
-        var (code, output, _) = Install(string.Empty, [YesFlag]);
+        var (done, output) = Install();
 
-        Assert.Equal(ExitCodes.Ok, code);
+        Assert.True(done);
         Assert.Contains("install: 0 linked, 0 written, 0 backed up, ", output, StringComparison.Ordinal);
         Assert.Equal(Path.Combine(checkout, "CLAUDE.md"), new FileInfo(ClaudeMd).LinkTarget);
         Assert.Equal(Path.Combine(checkout, "hooks", "lib.sh"), new FileInfo(Path.Combine(at.ClaudeHome, "hooks", "lib.sh")).LinkTarget);
@@ -340,10 +345,10 @@ public sealed class InstallTests : IDisposable
     [Fact]
     public void ARerunFollowsAPackagedHarnessThatMoved()
     {
-        Install(string.Empty, [YesFlag], at with { PackagedHarness = Harness("old") });
+        Install(into: at with { PackagedHarness = Harness("old") });
         var moved = Harness("new");
 
-        Install(string.Empty, [YesFlag], at with { PackagedHarness = moved });
+        Install(into: at with { PackagedHarness = moved });
 
         Assert.Equal(Path.Combine(moved, "CLAUDE.md"), new FileInfo(ClaudeMd).LinkTarget);
         Assert.Equal(Path.Combine(moved, "skills", "brain"), new DirectoryInfo(Path.Combine(at.ClaudeHome, "skills", "brain")).LinkTarget);
@@ -355,7 +360,7 @@ public sealed class InstallTests : IDisposable
         Directory.CreateDirectory(at.ClaudeHome);
         File.WriteAllText(ClaudeMd, "# mine\n");
         File.WriteAllText(Settings, """{"theme": "dark"}""");
-        Install(string.Empty, [YesFlag]);
+        Install();
 
         var (code, output, _) = Uninstall(YesFlag);
 
@@ -372,7 +377,7 @@ public sealed class InstallTests : IDisposable
     public void UninstallRemovesTheDirectoriesBrainCreated()
     {
         var checkout = Path.GetDirectoryName(Checkout())!;
-        Install(string.Empty, [YesFlag], at with { Checkout = checkout });
+        Install(into: at with { Checkout = checkout });
         Assert.True(File.Exists(Path.Combine(at.LocalBin, "brain")));
 
         var (code, _, _) = Uninstall(YesFlag);
@@ -390,12 +395,13 @@ public sealed class InstallTests : IDisposable
         var profile = FakeProfile.Shipped[0];
         var mirror = FakeProfile.Mirror(Path.Combine(brain.Root, "mirror"), profile);
         var model = Path.Combine(at.ModelDirectory, profile.Name);
-        var (code, output, errors) = Install(string.Empty, [YesFlag], at with { ModelMirror = mirror });
+        var preview = Preview(into: at with { ModelMirror = mirror });
+        var (done, output) = Install(into: at with { ModelMirror = mirror });
 
-        Assert.Equal(ExitCodes.Ok, code);
-        Assert.DoesNotContain("install: ", errors, StringComparison.Ordinal);
-        Assert.Contains($"new     {model}: the embedding model search ranks by meaning with, {profile.Name}, about 1 MB", output, StringComparison.Ordinal);
-        Assert.Contains($"        {mirror}/fake/weights.onnx\n", output, StringComparison.Ordinal);
+        Assert.True(done);
+        Assert.DoesNotContain("searches by keywords", output, StringComparison.Ordinal);
+        Assert.Contains(preview.Model, line => line.StartsWith($"new     {model}: the embedding model search ranks by meaning with, {profile.Name}, about 1 MB", StringComparison.Ordinal));
+        Assert.Contains($"        {mirror}/fake/weights.onnx", preview.Model);
         Assert.Contains($"downloaded {model} ({profile.Name})", output, StringComparison.Ordinal);
         Assert.Equal(["tokens.txt", "weights.onnx"], Directory.EnumerateFiles(model).Select(Path.GetFileName).Order(StringComparer.Ordinal));
 
@@ -412,10 +418,10 @@ public sealed class InstallTests : IDisposable
         File.WriteAllText(Path.Combine(brain.Home, BrainSettings.FileName), $$"""{"{{BrainSettings.EmbedderKey}}":"{{profile.Name}}"}""");
         var mirror = FakeProfile.Mirror(Path.Combine(brain.Root, "mirror"), profile);
 
-        var (code, output, errors) = Install(string.Empty, [YesFlag], at with { ModelMirror = mirror });
+        var (done, output) = Install(into: at with { ModelMirror = mirror });
 
-        Assert.Equal(ExitCodes.Ok, code);
-        Assert.DoesNotContain("install: ", errors, StringComparison.Ordinal);
+        Assert.True(done);
+        Assert.DoesNotContain("searches by keywords", output, StringComparison.Ordinal);
         Assert.Contains($"downloaded {Path.Combine(at.ModelDirectory, profile.Name)} ({profile.Name})", output, StringComparison.Ordinal);
         Assert.Equal([Path.Combine(at.ModelDirectory, profile.Name)], Directory.EnumerateFileSystemEntries(at.ModelDirectory));
     }
@@ -434,12 +440,13 @@ public sealed class InstallTests : IDisposable
         File.WriteAllText(Path.Combine(at.ModelDirectory, "stray.bin"), "a file of no model brain ships");
         var model = Path.Combine(at.ModelDirectory, profile.Name);
 
-        var (code, output, errors) = Install(string.Empty, [YesFlag]);
+        var preview = Preview();
+        var (done, output) = Install();
 
-        Assert.Equal(ExitCodes.Ok, code);
-        Assert.DoesNotContain("install: ", errors, StringComparison.Ordinal);
-        Assert.Contains($"move    {Path.Combine(at.ModelDirectory, "weights.onnx")} -> {Path.Combine(model, "weights.onnx")}: ", output, StringComparison.Ordinal);
-        Assert.Contains($"remove  {Path.Combine(at.ModelDirectory, "stray.bin")}: ", output, StringComparison.Ordinal);
+        Assert.True(done);
+        Assert.DoesNotContain("searches by keywords", output, StringComparison.Ordinal);
+        Assert.Contains(preview.Model, line => line.StartsWith($"move    {Path.Combine(at.ModelDirectory, "weights.onnx")} -> {Path.Combine(model, "weights.onnx")}: ", StringComparison.Ordinal));
+        Assert.Contains(preview.Model, line => line.StartsWith($"remove  {Path.Combine(at.ModelDirectory, "stray.bin")}: ", StringComparison.Ordinal));
         Assert.Contains(", 0 downloaded\n", output, StringComparison.Ordinal);
         Assert.Equal([model], Directory.EnumerateFileSystemEntries(at.ModelDirectory));
         Assert.Equal(FakeProfile.Content(profile.Weights), File.ReadAllText(Path.Combine(model, "weights.onnx")));
@@ -453,7 +460,7 @@ public sealed class InstallTests : IDisposable
     [Fact]
     public void UninstallMovesAnEditedUnpackedHarnessAside()
     {
-        Install(string.Empty, [YesFlag]);
+        Install();
         File.AppendAllText(Path.Combine(at.ClaudeHome, "skills", "brain", "SKILL.md"), "an edit\n");
 
         var (code, output, _) = Uninstall(YesFlag);
@@ -516,13 +523,14 @@ public sealed class InstallTests : IDisposable
     {
         Directory.CreateDirectory(at.ClaudeHome);
         File.WriteAllText(Settings, """{"theme": "dark"}""");
-        Install(string.Empty, [YesFlag]);
+        Install();
         File.AppendAllText(Settings, "\n");
         var edited = File.ReadAllText(Settings);
 
-        var (_, output, _) = Install(string.Empty, [YesFlag]);
+        var preview = Preview();
+        Install();
 
-        Assert.Contains("You already have " + Settings + ", and it is yours", output, StringComparison.Ordinal);
+        Assert.NotNull(preview.Changes.Single(change => change.Target == Settings).Loss);
         Assert.NotEqual(edited, File.ReadAllText(Settings));
 
         var (code, uninstalled, _) = Uninstall(YesFlag);
@@ -600,14 +608,23 @@ public sealed class InstallTests : IDisposable
         return harness;
     }
 
-    private (int Code, string Out, string Err) Install(string input, string[] arguments, Installation? into = null)
+    /// <summary>The install the window makes on the default data repo, in <paramref name="mode"/>, keeping <paramref name="kept"/>.</summary>
+    private (bool Done, string Out) Install(string mode = DefaultMode, string? home = null, string? harness = null, IReadOnlyList<string>? parts = null, string[]? kept = null, Installation? into = null)
     {
-        using var reader = new StringReader(input);
         using var output = new StringWriter(CultureInfo.InvariantCulture);
-        using var errors = new StringWriter(CultureInfo.InvariantCulture);
-        var code = InstallCommand.Run(brain.Env(reader, output, errors), arguments, into ?? at);
-        return (code, output.ToString(), errors.ToString());
+        var done = InstallerFor(mode, home, harness, parts, kept, into).Apply(output);
+        return (done, output.ToString());
     }
+
+    private InstallPreview Preview(string mode = DefaultMode, string? home = null, string? harness = null, IReadOnlyList<string>? parts = null, string[]? kept = null, Installation? into = null) =>
+        InstallerFor(mode, home, harness, parts, kept, into).Preview();
+
+    /// <summary>
+    /// The installer for one request. Without <paramref name="parts"/> or <paramref name="harness"/>, each part stays
+    /// linked where it links now; empty parts link every part to the installed harness.
+    /// </summary>
+    private Installer InstallerFor(string mode, string? home, string? harness, IReadOnlyList<string>? parts, string[]? kept, Installation? into) =>
+        new(into ?? at, brain.Root, new InstallRequest(home ?? brain.Home, mode, harness, parts, kept ?? []));
 
     private (int Code, string Out, string Err) Uninstall(params string[] arguments)
     {

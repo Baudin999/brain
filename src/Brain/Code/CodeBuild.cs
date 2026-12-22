@@ -1,8 +1,8 @@
 namespace Brain.Code;
 
 /// <summary>
-/// The build brain code's server runs, and the newer one it reloads on. <c>./build.sh</c>, which <c>./install.sh</c>
-/// runs, writes <see cref="StampFile"/> beside the binary once a publish is whole: the server keeps the stamp it started
+/// The build brain code's server runs, and the newer one it reloads on. <c>scripts/build.sh</c>, and brain's installer,
+/// write <see cref="StampFile"/> beside the binary once a publish is whole: the server keeps the stamp it started
 /// with, and a newer build is ready once the folder holds a stamp of other source; an empty one is still being written. A build that carries no stamp, as a
 /// package's, never says a newer one is ready.
 /// </summary>

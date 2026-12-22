@@ -7,7 +7,7 @@ hooks:
   PreToolUse:
     - matcher: "Bash"
       hooks:
-        # Through refusal.sh, which records a refusal, once brain install has put it in place; until then brain-ready.sh
+        # Through refusal.sh, which records a refusal, once brain's install has put it in place; until then brain-ready.sh
         # alone, so the door refuses either way.
         - type: command
           command: 'h="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks"; if [ -x "$h/refusal.sh" ]; then exec "$h/refusal.sh" "$h/brain-ready.sh" bash; fi; exec "$h/brain-ready.sh" bash'

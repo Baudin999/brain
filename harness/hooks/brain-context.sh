@@ -4,14 +4,14 @@
 # lines of pointers and never content: the brain is pulled with the brain skill, never pushed whole.
 # The call runs under the session's id, so the usage log counts it as the session's own, and its last line tells the
 # user of the errors brain recorded since they were last told.
-# It finds brain on PATH, else in LOCAL_BIN, where brain install links the CLI of a checkout. It never fails the session
+# It finds brain on PATH, else in LOCAL_BIN, where brain's install links the CLI of a checkout. It never fails the session
 # start, and never fails silently: what brain says on stderr is printed with the rest, and a brain it cannot find or
 # run is said in a line and recorded in the usage log.
 
 hooks="$(dirname "$(readlink "${BASH_SOURCE[0]}" || printf '%s' "${BASH_SOURCE[0]}")")"
 # shellcheck source=harness/hooks/lib.sh
 source "$hooks/lib.sh" 2>/dev/null || {
-    echo "brain: $hooks/lib.sh is missing, so brain-context.sh cannot run brain; run brain install"
+    echo "brain: $hooks/lib.sh is missing, so brain-context.sh cannot run brain; run ./install.sh in the brain checkout"
     exit 0
 }
 input="$(cat 2>/dev/null || true)"

@@ -5,8 +5,8 @@ namespace Brain.Tests;
 
 /// <summary>
 /// The files the windows serve, as the gates read them, sorted: brain's window's in web/, a workspace's in workspace/,
-/// brain code's in code/, and the stylebook, the scripts and the sheets they share in shared/, minus shared/vendor/. One
-/// gate holds every window by the same rules.
+/// brain code's in code/, the installer's in installer/, built into the installer beside brain, and the stylebook, the
+/// scripts and the sheets they share in shared/, minus shared/vendor/. One gate holds every window by the same rules.
 /// </summary>
 internal static partial class WindowResources
 {
@@ -16,8 +16,11 @@ internal static partial class WindowResources
     public const string ComponentFolder = "web/components/";
     public const string SharedComponentFolder = "shared/components/";
 
-    /// <summary>Each window's own folder: brain's window, a workspace's and brain code's. Each serves shared/ beside it.</summary>
-    public static readonly string[] Surfaces = ["web/", "workspace/", "code/"];
+    /// <summary>Each window's own folder: brain's window, a workspace's, brain code's and the installer's. Each serves shared/ beside it.</summary>
+    public static readonly string[] Surfaces = ["web/", "workspace/", "code/", "installer/"];
+
+    /// <summary>The programs the windows' files are built into: brain, and the installer.</summary>
+    private static readonly System.Reflection.Assembly[] Programs = [typeof(OmarchyTheme).Assembly, typeof(BrainInstaller.InstallerServer).Assembly];
 
     /// <summary>Every file of every window that ends with <paramref name="extension"/>.</summary>
     public static IEnumerable<string> Named(string extension) =>
@@ -28,7 +31,7 @@ internal static partial class WindowResources
         Named(extension).Where((name) => name.StartsWith(surface, StringComparison.Ordinal) || name.StartsWith(Shared, StringComparison.Ordinal));
 
     private static IEnumerable<string> Served() =>
-        typeof(OmarchyTheme).Assembly.GetManifestResourceNames()
+        Programs.SelectMany((program) => program.GetManifestResourceNames())
             .Where((name) => Surfaces.Append(Shared).Any((folder) => name.StartsWith(folder, StringComparison.Ordinal)))
             .Where((name) => !name.StartsWith(Shared + "vendor/", StringComparison.Ordinal))
             .Order(StringComparer.Ordinal);
@@ -61,7 +64,7 @@ internal static partial class WindowResources
 
     public static string Read(string name)
     {
-        using var stream = typeof(OmarchyTheme).Assembly.GetManifestResourceStream(name)!;
+        using var stream = Programs.Select((program) => program.GetManifestResourceStream(name)).First((found) => found is not null)!;
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }

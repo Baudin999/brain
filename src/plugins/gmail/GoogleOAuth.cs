@@ -80,7 +80,7 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
         }
         catch (GmailException refused) when (refused.GoogleError == "invalid_grant")
         {
-            throw new GmailException($"Google refused the token of account {account.Name}, it was revoked or expired: run brain-gmail login {account.Name} <client.json> again", refused);
+            throw new GmailException($"Google refused the token of account {account.Name}, it was revoked or expired: run brain-gmail login {account.Name} <client.json> again", refused) { GoogleError = refused.GoogleError };
         }
     }
 

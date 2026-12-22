@@ -405,7 +405,7 @@ door 0 "git commits the usage log with the data repo" "$(brain Bash "$(bash_cmd 
 # repo's usage/. It never refuses: a failure exits 1, which Claude Code does not block on, and without brain it is
 # silent.
 usage="$root/harness/hooks/usage.sh"
-[[ -x "$root/cache/publish/brain" ]] || { echo "hooks: $root/cache/publish/brain is missing; run ./build.sh" >&2; exit 1; }
+[[ -x "$root/cache/publish/brain" ]] || { echo "hooks: $root/cache/publish/brain is missing; run scripts/build.sh" >&2; exit 1; }
 mkdir -p "$work/bin"
 ln -sf "$root/bin/brain" "$work/bin/brain"
 uses() { LOCAL_BIN="$work/bin" "$usage"; }
@@ -424,7 +424,7 @@ check "usage: brain on PATH recorded the spawn" test "$(grep -c '"spawned":"b1"'
 errors() { grep '"event":"error"' <<<"$(logged)" | grep "$1" || true; }
 no_brain() { LOCAL_BIN="$work/none" "$usage"; }
 expect 0 "usage: without brain the hook still exits 0" "$spawn" no_brain
-check "usage: without brain the hook records the failure" test -n "$(errors '"failed":"usage.sh","problem":"the brain CLI is neither on PATH nor in '"$work/none"'; run brain install, or put brain on PATH"')"
+check "usage: without brain the hook records the failure" test -n "$(errors '"failed":"usage.sh","problem":"the brain CLI is neither on PATH nor in '"$work/none"'; run ./install.sh in the brain checkout, or put brain on PATH"')"
 mkdir -p "$work/crashing"
 printf '#!/bin/sh\ncat >/dev/null\nexit 134\n' >"$work/crashing/brain"
 chmod +x "$work/crashing/brain"
@@ -512,7 +512,7 @@ check "refusal: the failed hook is recorded as a refusal with its status" record
 rm -rf "$data/usage"
 expect 2 "refusal: a hook that is missing refuses" "$guarded_call" missing_through
 rm -rf "$data/usage"
-# The readiness check's agent file runs its door through refusal.sh, and the door alone where brain install has not
+# The readiness check's agent file runs its door through refusal.sh, and the door alone where brain's install has not
 # linked refusal.sh yet: the agent file goes live when it lands, the new hook only with the next install. It finds both
 # in Claude Code's config directory, which CLAUDE_CONFIG_DIR moves.
 ready_command="$(sed -nE "s/^[[:space:]]*command: '(.*)'\$/\\1/p" "$root/harness/agents/brain-ready.md")"

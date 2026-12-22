@@ -47,7 +47,6 @@ internal static class Cli
             [InitCommand.Name] = InitCommand.Run,
             [StatsCommand.Name] = StatsCommand.Run,
             [RecordCommand.Name] = RecordCommand.Run,
-            [InstallCommand.Name] = InstallCommand.Run,
             [UninstallCommand.Name] = UninstallCommand.Run,
         };
 

@@ -8,15 +8,15 @@ namespace Brain.Usage;
 /// Runs one CLI call and writes its usage line: when, the session and whether an AI session or the user's own terminal
 /// called, the command and its arguments, the characters it printed, how long it ran, its exit status, and the refs it
 /// returned or opened. <c>brain record</c>, which a hook runs to log an event of its own, is not a call of its own, and
-/// neither is <c>brain install</c> or <c>brain uninstall</c>, which run before the data repo is there or after it is
-/// let go: logging them would make the data repo the install asks about.
+/// neither is <c>brain uninstall</c>, which runs after the data repo is
+/// let go: logging it would put a usage log back into the data repo it lets go of.
 /// </summary>
 internal static class Metering
 {
     public static int Run(BrainEnv env, IReadOnlyList<string> arguments)
     {
         var (command, after) = Split(arguments);
-        if (command is RecordCommand.Name or InstallCommand.Name or UninstallCommand.Name)
+        if (command is RecordCommand.Name or UninstallCommand.Name)
         {
             return Cli.Run(env, arguments);
         }

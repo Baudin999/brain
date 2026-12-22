@@ -1,51 +1,58 @@
 #!/usr/bin/env bash
 # The wipe drill: proves a fresh clone restores the brain and that uninstall puts back what was there. It clones this
-# repo into a temp dir and runs the clone's ./install.sh, which asks user or development, builds the CLI and hands over
-# to brain install or ./link.sh, against a temp CLAUDE_CONFIG_DIR, LOCAL_BIN and BRAIN_HOME.
+# repo into a temp dir and runs the clone's ./install.sh, which builds brain's installer and opens its window, against
+# a temp CLAUDE_CONFIG_DIR, LOCAL_BIN, BRAIN_HOME, XDG_CONFIG_HOME and XDG_STATE_HOME. A stub browser stands in for the
+# window: the drill trades the launch code it was handed and makes the window's calls, as the page does.
 #
 #   1. A .NET SDK older than the target framework stops the install before anything changes, a machine without the
 #      prerequisites hears each one named, and native Windows is sent to WSL.
-#   2. The installer asks user or development, where the data repo goes and which permission mode to use, shows each
-#      change with its diff, and asks replace or keep for a CLAUDE.md and a settings.json of the user's own. Keeping
-#      them and then any answer but yes changes nothing outside the checkout.
-#   3. --yes over the user's CLAUDE.md and settings.json, with a seeded data repo cloned into BRAIN_HOME first, the
-#      restore path. The seed carries a private harness/: a rule and a settings overlay. The binary is bare, so it
-#      unpacks its harness into BRAIN_HOME/cache/harness and every part links there, settings.json merges the overlay
-#      and the permission mode and runs every hook from CLAUDE_CONFIG_DIR, the private rule is linked and the user's
-#      files are backed up.
-#   4. The installed CLI checks and reads the data, and a second run changes nothing. The embedding model downloads
-#      from a mirror on disk, never the network, at the sources the install shows: stub files are refused by their
-#      pinned SHA-256 and the install goes on. When this checkout's cache/model holds the real model in its directory,
-#      the second run downloads it from the mirror and lookup ranks by meaning; otherwise the drill says it skipped
-#      that.
-#   5. Development, through ./link.sh with every part, relinks each part into the clone, as brain's own development
-#      runs, saying so plainly and making no backup of brain's own links, and a second run changes nothing. A plain
-#      brain install run again, the update, keeps every part linked to the clone.
-#   6. A running brain serve, with a `brain land` waiting on it, restarts on the build when install runs in a Claude
-#      Code session. The successor is a child of the old server, not of the install. The write stays before the user,
-#      and the restarted window's yes lands it once and reaches the waiting land. A stub browser stands in, on a port
-#      of the drill's own. Its source changes first, so the install rebuilds the CLI before the restart, and an
-#      install over unchanged source builds nothing. A window that cannot restart ends the install with the command
-#      that fixes it.
-#   7. --yes creating an empty data repo.
+#   2. The window says what brain is, offers the default permission mode, shows each change with its diff, and asks
+#      replace or keep for a CLAUDE.md and a settings.json of the user's own. It refuses to install while that is
+#      unanswered, and a window closed before continue changes nothing outside the checkout.
+#   3. Continue over the user's CLAUDE.md and settings.json, with a seeded data repo cloned into BRAIN_HOME first, the
+#      restore path, built JIT. The seed carries a private harness/: a rule and a settings overlay. The installer runs
+#      as a bare binary, so it unpacks its harness into BRAIN_HOME/cache/harness and every part links there,
+#      settings.json merges the overlay and the permission mode and runs every hook from CLAUDE_CONFIG_DIR, the private
+#      rule is linked, the user's files are backed up, brain and every plugin are built and the choices are stored.
+#   4. The installed CLI checks and reads the data, and scripts/publish.sh, on the stored choices, changes nothing and
+#      asks nothing. The embedding model downloads from a mirror on disk, never the network, at the sources the window
+#      shows: stub files are refused by their pinned SHA-256 and the install goes on. When this checkout's cache/model
+#      holds the real model in its directory, the publish downloads it from the mirror and lookup ranks by meaning;
+#      otherwise the drill says it skipped that.
+#   5. Development, with every part, relinks each part into the clone, as brain's own development runs, saying so
+#      plainly and making no backup of brain's own links, and a publish after it changes nothing.
+#   6. A running brain serve, with a `brain land` waiting on it, restarts on the new build when a publish runs. The
+#      successor is a child of the old server, not of the installer. The write stays before the user, and the
+#      restarted window's yes lands it once and reaches the waiting land. Its source changes first, so the publish
+#      rebuilds brain before the restart. A window that cannot restart ends the install with the command that fixes it.
+#   7. An install with --data creating an empty data repo.
 #   8. brain uninstall --yes restores the user's CLAUDE.md and settings.json byte for byte, removes every link, the
 #      unpacked harness, the model, the backups and the directories it created, and leaves the data repo as it was.
 #
-# The clone's build goes through its own scripts/dotnet-guard.sh. Only committed work is cloned, so the drill tests
-# the HEAD of the worktree it runs in: a worker's branch before it lands, the default branch after.
+# The clone's builds go through its own scripts/dotnet-guard.sh, and through this machine's guard, which the drill's
+# config directory links. Only committed work is cloned, so the drill tests the HEAD of the worktree it runs in: a
+# worker's branch before it lands, the default branch after.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tmp="$(mktemp -d)"
 clone="$tmp/brain"
 seed="$tmp/seed"
+machine_guard="${XDG_CONFIG_HOME:-$HOME/.config}/brain/guard"
+# mise, where a machine has it find dotnet, reads its config and state under XDG_CONFIG_HOME and XDG_STATE_HOME, which
+# the drill moves, so it keeps its own.
+export MISE_CONFIG_DIR="${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}"
+export MISE_STATE_DIR="${MISE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/mise}"
 export CLAUDE_CONFIG_DIR="$tmp/claude" LOCAL_BIN="$tmp/bin" BRAIN_HOME="$tmp/data"
+export XDG_CONFIG_HOME="$tmp/config" XDG_STATE_HOME="$tmp/state"
 # The window server of the drill's data repo listens on a port of the drill's own, never the user's, and lands without
-# the judge or a desktop notification.
-export BRAIN_PORT=$((20000 + RANDOM % 20000)) BRAIN_JUDGE=off BRAIN_NOTIFY_SEND=off
+# the judge or a desktop notification. A page the installer opens in the user's browser is only recorded.
+export BRAIN_PORT=$((20000 + RANDOM % 20000)) BRAIN_JUDGE=off BRAIN_NOTIFY_SEND=off BRAIN_OPEN="$tmp/stub/open"
 origin="http://127.0.0.1:$BRAIN_PORT"
 land_pid=""
 events_pid=""
+installer_pid=""
+installer_events=""
 
 # serve_pid: prints the pid of the clone's brain serve, if one runs.
 serve_pid() {
@@ -65,8 +72,10 @@ stop_serve() {
 }
 cleanup() {
     stop_serve || true
-    [[ -z "$land_pid" ]] || kill "$land_pid" 2>/dev/null || true
-    [[ -z "$events_pid" ]] || kill "$events_pid" 2>/dev/null || true
+    local pid
+    for pid in "$land_pid" "$events_pid" "$installer_events" "$installer_pid"; do
+        [[ -z "$pid" ]] || kill "$pid" 2>/dev/null || true
+    done
     rm -rf "$tmp"
 }
 trap cleanup EXIT
@@ -76,23 +85,105 @@ fail() {
     exit 1
 }
 
-# run_install <log> [flag...]: runs the clone's install.sh --yes as a user, failing the drill with its log on an error.
-run_install() {
-    local log=$1
-    shift
-    "$clone/install.sh" --yes --permission-mode acceptEdits "$@" >"$log" 2>&1 </dev/null || {
-        cat "$log"
-        fail "install.sh failed"
+mkdir -p "$tmp/stub" "$XDG_CONFIG_HOME/brain"
+[[ ! -x "$machine_guard" ]] || ln -s "$machine_guard" "$XDG_CONFIG_HOME/brain/guard"
+# record <stub> <file>: a stub program that records the argument it is started with in <file>.
+record() {
+    cat >"$1" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$1" >>"$2"
+EOF
+    chmod +x "$1"
+}
+record "$tmp/stub/open" "$tmp/browsed"
+record "$tmp/stub/installer-browser" "$tmp/installer-opened"
+touch "$tmp/installer-opened"
+
+# installer_start <log> <script> [flag...]: starts the clone's <script>, install.sh or scripts/publish.sh, waits for the
+# window the installer opens, trades its launch code as the page does and holds its event stream, so the installer
+# serves until installer_close. It sets installer, the window's origin, and token, its session.
+installer_start() {
+    local log=$1 script=$2 seen i launch url code
+    shift 2
+    seen="$(wc -l <"$tmp/installer-opened")"
+    BRAIN_BROWSER="$tmp/stub/installer-browser" "$clone/$script" "$@" >"$log" 2>&1 </dev/null &
+    installer_pid=$!
+    for ((i = 0; i < 6000; i++)); do
+        (($(wc -l <"$tmp/installer-opened") == seen)) || break
+        kill -0 "$installer_pid" 2>/dev/null || {
+            cat "$log"
+            fail "$script ended before the installer opened its window"
+        }
+        sleep 0.1
+    done
+    launch="$(tail -n 1 "$tmp/installer-opened")"
+    launch="${launch#--app=file://}"
+    url="$(grep -oE 'http://127\.0\.0\.1:[0-9]+/#launch=[0-9a-f]+' "$launch" | head -n 1)"
+    [[ -n "$url" ]] || fail "the installer's launch file holds no launch URL: $(cat "$launch")"
+    installer="${url%%/#*}"
+    code="${url##*=}"
+    token="$(curl -fsS -X POST -H "Origin: $installer" -H 'Content-Type: application/json' -d "{\"code\":\"$code\"}" "$installer/api/launch" | jq -r .token)"
+    [[ -n "$token" && "$token" != null ]] || fail "the installer's launch code did not trade for a session"
+    curl -sSN -H "X-Window-Session: $token" "$installer/api/events" >/dev/null 2>&1 &
+    installer_events=$!
+}
+
+# state: prints the installer's state, the one query its window asks.
+state() {
+    curl -fsS -H "X-Window-Session: $token" "$installer/api/state"
+}
+
+# say <command> [args-json]: runs one of the window's commands and prints the status it answered.
+say() {
+    curl -sS -o "$tmp/said" -w '%{http_code}' -X POST -H "Origin: $installer" -H "X-Window-Session: $token" -H 'Content-Type: application/json' \
+        -d "{\"name\":\"$1\",\"args\":${2:-"{}"}}" "$installer/api/command"
+}
+
+# installer_log <log>: waits until the installer has installed, writes its log to <log>, and fails the drill with that
+# log, its problem and the last lines of each build when it failed.
+installer_log() {
+    local i now
+    for ((i = 0; i < 12000; i++)); do
+        now="$(state | jq -r .status)"
+        [[ "$now" == installing || "$now" == choosing && $i -lt 50 ]] || break
+        sleep 0.1
+    done
+    state >"$1.json"
+    jq -r '.log[]' "$1.json" >"$1"
+    [[ "$now" == installed ]] || {
+        cat "$1"
+        jq -r '.problem // empty, (.build.targets[] | .name, .tail[])' "$1.json"
+        fail "the installer did not install: it is $now"
     }
 }
 
-# run_link <log>: runs the clone's install.sh --yes for development, which links every part to the clone.
-run_link() {
-    local log=$1
-    printf '2\n' | "$clone/install.sh" --yes --permission-mode acceptEdits >"$log" 2>&1 || {
-        cat "$log"
-        fail "install.sh for development failed"
-    }
+# installer_close: closes the window, as its page does, and waits until the installer has ended.
+installer_close() {
+    local i
+    curl -fsS -o /dev/null -X POST -H "Origin: $installer" -H "X-Window-Session: $token" -d '' "$installer/api/bye" || true
+    kill "$installer_events" 2>/dev/null || true
+    installer_events=""
+    for ((i = 0; i < 300; i++)); do
+        kill -0 "$installer_pid" 2>/dev/null || break
+        sleep 0.1
+    done
+    ! kill -0 "$installer_pid" 2>/dev/null || fail "the installer still runs after its window closed"
+    wait "$installer_pid" || fail "the installer failed when its window closed"
+    installer_pid=""
+}
+
+# run_installer <log> <script> [flag...]: an install through the window: it presses continue unless a publish runs on its
+# own, then closes the window once it installed.
+run_installer() {
+    local log=$1 script=$2 said
+    shift 2
+    installer_start "$log.out" "$script" "$@"
+    if [[ "$script" != scripts/publish.sh ]]; then
+        said="$(say install)"
+        [[ "$said" == 204 ]] || fail "continue answered $said: $(cat "$tmp/said")"
+    fi
+    installer_log "$log"
+    installer_close
 }
 
 git clone -q "$root" "$clone"
@@ -133,16 +224,23 @@ cp "$CLAUDE_CONFIG_DIR/settings.json" "$tmp/own-settings.json"
 
 git clone -q "$seed" "$BRAIN_HOME"
 
+# untouched <why>: fails the drill when anything outside the checkout changed.
+untouched() {
+    [[ ! -e "$LOCAL_BIN" && ! -e "$CLAUDE_CONFIG_DIR/backups" && ! -e "$BRAIN_HOME/cache/harness" ]] || fail "install touched files $1"
+    [[ ! -e "$XDG_CONFIG_HOME/brain/install.json" ]] || fail "install stored choices $1"
+    cmp -s "$CLAUDE_CONFIG_DIR/CLAUDE.md" "$tmp/own-CLAUDE.md" || fail "install changed CLAUDE.md $1"
+}
+
 # A .NET SDK older than the target framework stops the installer before anything is touched. A stub dotnet stands in.
-mkdir -p "$tmp/stub"
 printf '#!/usr/bin/env bash\necho 8.0.100\n' >"$tmp/stub/dotnet"
 chmod +x "$tmp/stub/dotnet"
-if PATH="$tmp/stub:$PATH" "$clone/install.sh" --yes >"$tmp/old-sdk.log" 2>&1 </dev/null; then
+if PATH="$tmp/stub:$PATH" "$clone/install.sh" >"$tmp/old-sdk.log" 2>&1 </dev/null; then
     fail "install went on with a too old .NET SDK"
 fi
 grep -q 'needs the .NET 10 SDK or newer.*found .NET SDK 8.0.100' "$tmp/old-sdk.log" || fail "install did not name the SDK it needs: $(tail -n 2 "$tmp/old-sdk.log")"
 grep -q 'dotnet.microsoft.com/download' "$tmp/old-sdk.log" || fail "install did not say where to get the SDK"
-[[ ! -e "$LOCAL_BIN" && ! -e "$CLAUDE_CONFIG_DIR/backups" ]] || fail "install touched files after the .NET refusal"
+untouched "after the .NET refusal"
+rm "$tmp/stub/dotnet"
 
 # A machine with none of the prerequisites hears each one named, and nothing changes. Its PATH has only the commands
 # the checks run.
@@ -150,58 +248,71 @@ mkdir -p "$tmp/bare"
 for tool in bash uname grep sed head dirname date tr; do
     ln -s "$(command -v "$tool")" "$tmp/bare/$tool"
 done
-if PATH="$tmp/bare" "$clone/install.sh" --yes >"$tmp/bare.log" 2>&1 </dev/null; then
+if PATH="$tmp/bare" "$clone/install.sh" >"$tmp/bare.log" 2>&1 </dev/null; then
     fail "install went on without its prerequisites"
 fi
 for need in 'needs git,' 'no .NET SDK was found' '^install: 2 missing\.'; do
     grep -q "$need" "$tmp/bare.log" || fail "install did not say: $need"
 done
-[[ ! -e "$LOCAL_BIN" && ! -e "$CLAUDE_CONFIG_DIR/backups" ]] || fail "install touched files without its prerequisites"
+untouched "without its prerequisites"
 
 # Native Windows stops and points at WSL. A stub uname stands in.
 printf '#!/usr/bin/env bash\necho MINGW64_NT-10.0\n' >"$tmp/stub/uname"
 chmod +x "$tmp/stub/uname"
-if PATH="$tmp/stub:$PATH" "$clone/install.sh" --yes >"$tmp/windows.log" 2>&1 </dev/null; then
+if PATH="$tmp/stub:$PATH" "$clone/install.sh" >"$tmp/windows.log" 2>&1 </dev/null; then
     fail "install went on on native Windows"
 fi
 grep -q 'from WSL' "$tmp/windows.log" || fail "install did not point Windows at WSL: $(tail -n 1 "$tmp/windows.log")"
 rm "$tmp/stub/uname"
 
-# The model's mirror, served from disk. It is empty until the refused install below shows where each file comes from.
+# The model's mirror, served from disk. It is empty until the window shows where each file comes from.
 mirror="$tmp/mirror"
 mkdir -p "$mirror"
 export BRAIN_MODEL_URL="file://$mirror"
 
-# The questions, answered by hand: a user, the default data repo, the default mode, keep CLAUDE.md, keep settings.json,
-# and then no. Every change is shown with its diff first, and nothing outside the checkout changes.
-if printf '\n\n\nk\nk\nno\n' | "$clone/install.sh" >"$tmp/refused.log" 2>&1; then
-    fail "install went on after the answer no"
-fi
-for said in 'user, or for brain.s own development' 'never writes code itself' 'beta under active development' 'Opus' 'Sonnet judge' \
-    "^    -# The user's own instructions" "^    +++ $CLAUDE_CONFIG_DIR/hooks/graph-door.sh" 'Replace or keep .*CLAUDE.md' \
-    "kept       $CLAUDE_CONFIG_DIR/settings.json (yours)" 'Do you want to continue' 'Nothing was changed\.$'; do
-    grep -q -- "$said" "$tmp/refused.log" || fail "install did not say: $said"
+# The first window: it says what brain is, shows every change with its diff and asks replace or keep for the user's
+# own files. It refuses to install before that answer, and closed without continue it changes nothing.
+installer_start "$tmp/first.out" install.sh
+state >"$tmp/first.json"
+about="$(jq -r '.about | join(" ")' "$tmp/first.json")"
+for said in 'never writes code itself' 'beta under active development' 'What it costs' 'Opus' 'Sonnet judge'; do
+    grep -q -- "$said" <<<"$about" || fail "the window did not say: $said"
 done
-grep -q 'Permission mode \[default\]' "$tmp/refused.log" || fail "the permission menu did not offer default first"
-[[ ! -e "$LOCAL_BIN" && ! -e "$CLAUDE_CONFIG_DIR/backups" && ! -e "$BRAIN_HOME/cache/harness" ]] || fail "install touched files after the answer no"
-cmp -s "$CLAUDE_CONFIG_DIR/CLAUDE.md" "$tmp/own-CLAUDE.md" || fail "install changed CLAUDE.md after the answer no"
+[[ "$(jq -r .firstInstall "$tmp/first.json")" == true ]] || fail "the window did not open as a first install"
+[[ "$(jq -r .settings.preview.data "$tmp/first.json")" == null ]] || fail "the window would make a data repo over the pre-cloned one"
+[[ "$(jq -r .settings.choices.mode "$tmp/first.json")" == default ]] || fail "a first install did not offer the default permission mode"
+[[ "$(jq -c .settings.choices.asks "$tmp/first.json")" == '["keepClaudeMd","keepSettings"]' ]] ||
+    fail "the window did not ask replace or keep for CLAUDE.md and settings.json: $(jq -c .settings.choices.asks "$tmp/first.json")"
+jq -e --arg t "$CLAUDE_CONFIG_DIR/CLAUDE.md" '.settings.preview.changes[] | select(.target == $t) | (.loss | startswith("This file is yours")) and (.diff | index("-# The user'"'"'s own instructions"))' "$tmp/first.json" >/dev/null ||
+    fail "the window did not show the user's CLAUDE.md with its diff and its loss"
+jq -e --arg f "+++ $CLAUDE_CONFIG_DIR/hooks/graph-door.sh" '[.settings.preview.changes[].diff[]] | index($f)' "$tmp/first.json" >/dev/null ||
+    fail "the window did not show the diff of the hooks it links"
+said="$(say install)"
+[[ "$said" == 409 ]] || fail "the installer installed before replace or keep was answered: $said"
+grep -q 'choose to replace or keep' "$tmp/said" || fail "the installer installed before replace or keep was answered: $said $(cat "$tmp/said")"
+[[ "$(say choose '{"field":"keepClaudeMd","value":"true"}')" == 204 ]] || fail "the window could not keep CLAUDE.md: $(cat "$tmp/said")"
+[[ "$(state | jq -c .settings.choices.asks)" == '["keepSettings"]' ]] || fail "keeping CLAUDE.md did not answer its ask"
+installer_close
+untouched "after its window closed before continue"
 
-# The model's directory and the mirror path of each of its files, as the refused install showed them. Each file is a
-# stub, so its hash is wrong.
-model_dir="$(sed -n "s|^new     $clone/\(cache/model/[^:]*\): the embedding model .*|\1|p" "$tmp/refused.log")"
-[[ -n "$model_dir" ]] || fail "install did not show where the embedding model goes"
-mapfile -t model_files < <(grep -o "^        file://$mirror/.*" "$tmp/refused.log" | sed "s|^ *file://$mirror/||")
-((${#model_files[@]} > 0)) || fail "install did not show where the embedding model's files come from"
+# The model's directory and the mirror path of each of its files, as the window showed them. Each file is a stub, so
+# its hash is wrong.
+model_dir="$(jq -r '.settings.preview.model[]' "$tmp/first.json" | sed -n "s|^new     $clone/\(cache/model/[^:]*\): the embedding model .*|\1|p")"
+[[ -n "$model_dir" ]] || fail "the window did not show where the embedding model goes"
+mapfile -t model_files < <(jq -r '.settings.preview.model[]' "$tmp/first.json" | grep -o "^        file://$mirror/.*" | sed "s|^ *file://$mirror/||")
+((${#model_files[@]} > 0)) || fail "the window did not show where the embedding model's files come from"
 for file in "${model_files[@]}"; do
     mkdir -p "$(dirname "$mirror/$file")"
     echo stub >"$mirror/$file"
 done
 
-run_install "$tmp/install.log"
-grep -q 'What it costs' "$tmp/install.log" || fail "install banner does not mention the usage cost"
+run_installer "$tmp/install.log" install.sh --permission-mode acceptEdits --replace-claude-md --replace-settings --jit
 grep -q "$(basename "${model_files[0]}") does not match its pinned SHA-256" "$tmp/install.log" || fail "install did not refuse a model with the wrong hash"
 [[ ! -e "$clone/$model_dir" && ! -e "$clone/$model_dir.part" ]] || fail "install kept a model with the wrong hash"
-grep -q "^skipped    data ($BRAIN_HOME exists" "$tmp/install.log" || fail "install did not keep the pre-cloned data dir"
+grep -q '^building   brain and its plugins, JIT$' "$tmp/install.log" || fail "install did not build brain JIT"
+[[ -x "$clone/cache/publish/brain" && -x "$clone/cache/plugins/gmail/brain-gmail" ]] || fail "install did not build brain and the Gmail plugin"
+choices="$XDG_CONFIG_HOME/brain/install.json"
+[[ "$(jq -r '.mode, .aot, .keepClaudeMd' "$choices" | tr '\n' ' ')" == 'acceptEdits false false ' ]] || fail "install did not store its choices: $(cat "$choices")"
 
 # expect_link <source> <target>
 expect_link() {
@@ -274,6 +385,7 @@ context="$("$LOCAL_BIN/brain" context)"
 grep -q '^personal ' <<<"$context" || fail "brain context has no personal scope"
 grep -q '^global ' <<<"$context" || fail "brain context has no global scope"
 
+# A publish on the stored choices installs without a press, and changes nothing.
 model=1
 for file in "${model_files[@]}"; do
     [[ -f "$root/$model_dir/$(basename "$file")" ]] || model=0
@@ -283,54 +395,45 @@ if ((model)); then
         cp "$root/$model_dir/$(basename "$file")" "$mirror/$file"
     done
 fi
-run_install "$tmp/again.log"
-grep -q '^install: 0 linked, 0 written, 0 backed up, ' "$tmp/again.log" || fail "a second install changed something: $(grep '^install:' "$tmp/again.log")"
-grep -q '^skipped    [0-9]* already in place: .*CLAUDE\.md, settings\.json, ' "$tmp/again.log" || fail "a second install did not name what is in place"
-grep -q '^skipped    build (cache/publish/brain is built from this source)' "$tmp/again.log" ||
-    fail "a second install did not skip the build of unchanged source: $(grep -i build "$tmp/again.log")"
+run_installer "$tmp/again.log" scripts/publish.sh
+grep -q '^install: 0 linked, 0 written, 0 backed up, ' "$tmp/again.log" || fail "a publish changed something: $(grep '^install:' "$tmp/again.log")"
+jq -e '.settings.preview.changes == [] and (.settings.preview.inPlace | index("CLAUDE.md") and index("settings.json"))' "$tmp/again.log.json" >/dev/null ||
+    fail "after a publish the window did not name everything as in place: $(jq -c .settings.preview "$tmp/again.log.json")"
 if ((model)); then
-    grep -q "^downloaded $clone/$model_dir " "$tmp/again.log" || fail "install did not download the model from the mirror: $(tail -n 1 "$tmp/again.log")"
+    grep -q "^downloaded $clone/$model_dir " "$tmp/again.log" || fail "the publish did not download the model from the mirror: $(tail -n 1 "$tmp/again.log")"
     found="$("$LOCAL_BIN/brain" lookup proves a restore reads what was kept 2>"$tmp/lookup.err")"
     [[ ! -s "$tmp/lookup.err" ]] || fail "lookup did not rank by meaning: $(cat "$tmp/lookup.err")"
     grep -q '^global:drill ' <<<"$found" || fail "lookup did not find the seeded node: $found"
 else
     echo "drill: $root/$model_dir has no model, so the download from the mirror and search by meaning were skipped"
 fi
-grep -q "^skipped    data ($BRAIN_HOME exists" "$tmp/again.log" || fail "a second install did not keep the data dir"
 grep -q "^brain ui: no brain serve of this brain runs" "$tmp/again.log" ||
-    fail "install did not say no window ran: $(tail -n 3 "$tmp/again.log")"
+    fail "the publish did not say no window ran: $(tail -n 3 "$tmp/again.log")"
 
 # Development links every part into the clone, as brain's own development runs. The links it replaces were brain's,
-# so it says each one changes target, backs none up and records none as the user's.
+# so the window says each one changes target, and the install backs none up and records none as the user's.
 backups_before="$(find "$CLAUDE_CONFIG_DIR/backups" -mindepth 1 -maxdepth 1 -type d | LC_ALL=C sort)"
-run_link "$tmp/link.log"
+installer_start "$tmp/link.out" install.sh --development
+[[ "$(state | jq -r .firstInstall)" == false ]] || fail "a second install opened as a first one"
+state | jq -e --arg h "relink  $CLAUDE_CONFIG_DIR/CLAUDE.md: it links to $unpacked/CLAUDE.md now, and will link to $clone/harness/CLAUDE.md" \
+    '[.settings.preview.changes[].heading] | index($h)' >/dev/null || fail "the development install did not say CLAUDE.md changes target"
+[[ "$(say install)" == 204 ]] || fail "continue answered: $(cat "$tmp/said")"
+installer_log "$tmp/link.log"
+installer_close
 expect_parts "$clone/harness"
-grep -q "^relink  $CLAUDE_CONFIG_DIR/CLAUDE.md: it links to $unpacked/CLAUDE.md now, and will link to $clone/harness/CLAUDE.md$" "$tmp/link.log" ||
-    fail "the development install did not say CLAUDE.md changes target"
 ! grep -q '^backed up  ' "$tmp/link.log" || fail "the development install backed up brain's own links: $(grep '^backed up' "$tmp/link.log")"
 [[ "$(find "$CLAUDE_CONFIG_DIR/backups" -mindepth 1 -maxdepth 1 -type d | LC_ALL=C sort)" == "$backups_before" ]] ||
     fail "the development install made a backup directory for brain's own links"
 [[ "$(grep -c '^saved' "$CLAUDE_CONFIG_DIR/backups/brain-install.tsv")" == 2 ]] || fail "the development install recorded brain's links as the user's"
-run_link "$tmp/link-again.log"
+run_installer "$tmp/link-again.log" scripts/publish.sh
 grep -q '^install: 0 linked, 0 written, 0 backed up, ' "$tmp/link-again.log" ||
-    fail "a second development install changed something: $(grep '^install:' "$tmp/link-again.log")"
-"$clone/bin/brain" install --yes --permission-mode acceptEdits >"$tmp/rerun.log" 2>&1 </dev/null || {
-    cat "$tmp/rerun.log"
-    fail "brain install run again failed"
-}
-grep -q '^install: 0 linked, 0 written, 0 backed up, ' "$tmp/rerun.log" ||
-    fail "brain install run again did not keep the parts linked to the clone: $(grep '^relink' "$tmp/rerun.log")"
+    fail "a publish after the development install changed something: $(grep '^install:' "$tmp/link-again.log")"
 
 # A running brain serve restarts on the build, and the write a waiting brain land put before the user survives it.
 # The stub browser records the launch file each window opens on. The window brain ui opens trades its launch code and
 # listens on its event stream, as the page does, so the restart moves it onto the successor and opens no second one.
-cat >"$tmp/stub/browser" <<EOF
-#!/usr/bin/env bash
-printf '%s\n' "\$1" >>"$tmp/opened"
-EOF
-chmod +x "$tmp/stub/browser"
-export BRAIN_BROWSER="$tmp/stub/browser"
-"$LOCAL_BIN/brain" ui >"$tmp/ui.log" 2>&1 || fail "brain ui did not start brain serve: $(cat "$tmp/ui.log")"
+record "$tmp/stub/browser" "$tmp/opened"
+BRAIN_BROWSER="$tmp/stub/browser" "$LOCAL_BIN/brain" ui >"$tmp/ui.log" 2>&1 || fail "brain ui did not start brain serve: $(cat "$tmp/ui.log")"
 for ((i = 0; i < 50; i++)); do
     [[ ! -s "$tmp/opened" ]] || break
     sleep 0.1
@@ -355,15 +458,15 @@ old_key="$(cat "$BRAIN_HOME/cache/serve/key")"
 old_pid="$(serve_pid)"
 [[ -n "$old_pid" ]] || fail "no brain serve of the clone runs after brain ui"
 
-# The source changes, as after a pull, so the install rebuilds the CLI before it restarts the window on it.
+# The source changes, as after a pull, so the publish rebuilds brain before it restarts the window on it.
 printf '// The drill changed this source.\n' >>"$clone/src/Brain/Cli.cs"
-CLAUDECODE=1 run_link "$tmp/restart.log"
-rebuilt="$(grep -n '^building   the brain CLI into ' "$tmp/restart.log" | cut -d : -f 1)"
+run_installer "$tmp/restart.log" scripts/publish.sh
+rebuilt="$(grep -n '^building   brain and its plugins' "$tmp/restart.log" | cut -d : -f 1)"
 restarted="$(grep -n "^brain ui: restarted brain serve on 127.0.0.1:$BRAIN_PORT" "$tmp/restart.log" | cut -d : -f 1)"
-[[ -n "$rebuilt" ]] || fail "install did not rebuild the CLI after its source changed: $(grep -i build "$tmp/restart.log")"
-[[ -n "$restarted" ]] || fail "install in a session did not restart brain serve: $(tail -n 3 "$tmp/restart.log")"
-((rebuilt < restarted)) || fail "install restarted brain serve before it rebuilt the CLI"
-[[ "$(cat "$clone/cache/publish/source.stamp")" == "$("$clone/build.sh" --stamp)" ]] ||
+[[ -n "$rebuilt" ]] || fail "the publish did not rebuild brain: $(cat "$tmp/restart.log")"
+[[ -n "$restarted" ]] || fail "the publish did not restart brain serve: $(tail -n 3 "$tmp/restart.log")"
+((rebuilt < restarted)) || fail "the publish restarted brain serve before it rebuilt brain"
+[[ "$(cat "$clone/cache/publish/source.stamp")" == "$("$clone/scripts/build.sh" --stamp)" ]] ||
     fail "the rebuild did not stamp the source it was built from"
 [[ "$(cat "$BRAIN_HOME/cache/serve/key")" != "$old_key" ]] || fail "brain serve kept its old key, so it did not restart"
 for ((i = 0; i < 50; i++)); do
@@ -374,10 +477,10 @@ done
 new_pid="$(serve_pid)"
 [[ -n "$new_pid" ]] || fail "no new brain serve runs the published binary: $(cat "$BRAIN_HOME/cache/serve.log")"
 # The old server started the successor and has exited since, so whoever adopted the successor is its parent, never
-# the drill that ran the install or a process of the install.
+# the drill that ran the publish or a process of the installer.
 parent="$(ps -o ppid= -p "$new_pid" | tr -d ' ')"
-if [[ "$parent" == "$$" ]] || ps -o args= -p "$parent" | grep -qE 'install\.sh|brain (ui|install)'; then
-    fail "the new brain serve is a child of the install: $(ps -o args= -p "$parent")"
+if [[ "$parent" == "$$" ]] || ps -o args= -p "$parent" | grep -qE 'install\.sh|publish\.sh|brain-installer|brain ui'; then
+    fail "the new brain serve is a child of the installer: $(ps -o args= -p "$parent")"
 fi
 grep -q '^event: moved$' "$tmp/events" || fail "the restart did not move the open window onto the successor: $(cat "$tmp/events")"
 (($(wc -l <"$tmp/opened") == 1)) || fail "the restarted brain serve opened a second window"
@@ -398,7 +501,6 @@ curl -fsS -X POST -H "Origin: $origin" -H "X-Brain-Session: $token" -H 'Content-
     fail "the restarted window could not answer $id"
 wait "$land_pid" || fail "brain land failed after the yes: $(cat "$tmp/land.log")"
 land_pid=""
-events_pid=""
 [[ -f "$BRAIN_HOME/graph/global/tea.md" ]] || fail "the yes did not land global:tea"
 
 # The data repo's usage log holds every call and the answer, and through the installed hook a validator's round of
@@ -425,20 +527,17 @@ stop_serve || fail "brain serve did not stop: $(cat "$BRAIN_HOME/cache/serve.log
 # A window that cannot restart, here another brain's brain serve on the port, ends the install with the command that
 # fixes it.
 mkdir -p "$tmp/other/graph/personal" "$tmp/other/graph/global"
-BRAIN_HOME="$tmp/other" "$LOCAL_BIN/brain" ui >"$tmp/other-ui.log" 2>&1 || fail "brain ui did not start another brain's serve: $(cat "$tmp/other-ui.log")"
+BRAIN_BROWSER="$tmp/stub/browser" BRAIN_HOME="$tmp/other" "$LOCAL_BIN/brain" ui >"$tmp/other-ui.log" 2>&1 || fail "brain ui did not start another brain's serve: $(cat "$tmp/other-ui.log")"
 other_pid="$(serve_pid)"
-run_link "$tmp/stale.log"
-grep -q '^skipped    build (cache/publish/brain is built from this source)' "$tmp/stale.log" ||
-    fail "install rebuilt source that had not changed since its last build"
-tail -n 2 "$tmp/stale.log" | head -n 1 | grep -q "^install: brain's window was not restarted" ||
-    fail "install did not end by saying the window was not restarted: $(tail -n 3 "$tmp/stale.log")"
-tail -n 1 "$tmp/stale.log" | grep -qF "fix it with: kill $other_pid && brain ui" ||
-    fail "install did not end with the command that fixes the window: $(tail -n 3 "$tmp/stale.log")"
+run_installer "$tmp/stale.log" scripts/publish.sh
+grep -qF "fix it with: kill $other_pid && brain ui" "$tmp/stale.log" ||
+    fail "the publish did not say the command that fixes the window: $(tail -n 3 "$tmp/stale.log")"
+grep -q "^install: brain's window was not restarted" "$tmp/stale.log" ||
+    fail "the publish did not say the window was not restarted: $(tail -n 3 "$tmp/stale.log")"
 stop_serve || fail "another brain's serve did not stop: $(cat "$tmp/other/cache/serve.log")"
 
-BRAIN_HOME="$tmp/fresh" run_link "$tmp/fresh.log"
+run_installer "$tmp/fresh.log" install.sh --data "$tmp/fresh"
 for dir in graph/personal graph/global voices .git; do
-
     [[ -d "$tmp/fresh/$dir" ]] || fail "a fresh install made no $dir"
 done
 BRAIN_HOME="$tmp/fresh" "$LOCAL_BIN/brain" check >/dev/null || fail "brain check failed on a fresh data repo"

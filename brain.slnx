@@ -2,9 +2,11 @@
   <Folder Name="/src/">
     <Project Path="src/Brain/Brain.csproj" />
     <Project Path="src/plugins/gmail/Gmail.csproj" />
+    <Project Path="src/installer/Installer.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Brain.Tests/Brain.Tests.csproj" />
     <Project Path="tests/Gmail.Tests/Gmail.Tests.csproj" />
+    <Project Path="tests/Installer.Tests/Installer.Tests.csproj" />
   </Folder>
 </Solution>

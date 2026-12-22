@@ -28,13 +28,11 @@ internal sealed record Placement(string Target, string? LinkTo, IReadOnlyDiction
     public string Detail => LinkTo ?? Manifest.HashPrefix + Tree.Hash(Files);
 
     /// <summary>
-    /// What the install shows for it: what it becomes and what stood there, in plain words, then the diff of every file
-    /// it changes. A file where nothing stood shows whole. A new unpacked harness shows no diff: the links that read it
-    /// show its files. <paramref name="brains"/> says whether what stands there now is brain's.
+    /// The diff of every file it changes, against what stands there now. A file where nothing stood shows whole. A new
+    /// unpacked harness shows no diff: the links that read it show its files.
     /// </summary>
-    public IEnumerable<string> Shown(bool brains)
+    public IEnumerable<string> Diff()
     {
-        yield return Heading(brains);
         if (Unpacks && !Tree.Exists(Target))
         {
             yield break;
@@ -46,7 +44,7 @@ internal sealed record Placement(string Target, string? LinkTo, IReadOnlyDiction
             var label = key.Length == 0 ? Target : Path.Combine(Target, key);
             foreach (var line in LineDiff.Unified(label, Text(before, key), Text(Files, key)))
             {
-                yield return "    " + line;
+                yield return line;
             }
         }
     }
@@ -64,7 +62,12 @@ internal sealed record Placement(string Target, string? LinkTo, IReadOnlyDiction
         File.CreateSymbolicLink(Target, LinkTo);
     }
 
-    private string Heading(bool brains)
+    /// <summary>
+    /// What it becomes and what stood there, in plain words. <paramref name="brains"/> says whether what stands there
+    /// now is brain's.
+    /// </summary>
+    // navarone: 0000130
+    public string Heading(bool brains)
     {
         var was = Tree.LinkTarget(Target);
         if (Unpacks)

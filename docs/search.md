@@ -74,7 +74,7 @@ pooling brain reads needs a profile and nothing else. The measurements behind th
 Each vector row is kept under the name of the model that made it, and search reads only the rows of the model it runs.
 The settings page switches the model; see [window.md](window.md#the-settings-page).
 
-[`brain install`](cli.md#brain-install) downloads the model the settings name into its own directory under this repo's
+The install downloads the model the settings name into its own directory under this repo's
 `cache/model` (see [install.md](install.md)). Without it, lookup says so in one line and ranks by structure and full
 text alone. ONNX Runtime ships for Linux on x64 and arm64 and for macOS on Apple silicon; on an Intel Mac the model
 does not load and lookup ranks by keywords.

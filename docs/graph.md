@@ -22,20 +22,21 @@ This repo:
 README.md            what brain is, for humans and for models
 docs/                the reference: this folder; docs/brain is this repo's own graph
 bin/brain            launcher for the CLI; runs cache/publish/brain
-build.sh             publishes src/Brain into cache/publish through scripts/dotnet-guard.sh
-install-aot.sh       installs brain with a Native AOT build of the CLI, a trial; ./install.sh puts the JIT build back
 harness/             the Claude Code harness: CLAUDE.md, settings.json, hooks/, skills/, agents/; the CLI carries it
 src/Brain/           the CLI, C# on .NET 10
+src/installer/       brain's installer: the window that builds brain and its plugins and installs them
+src/plugins/         plugins, each built beside the CLI, such as gmail, the read-only Gmail MCP server
 tests/Brain.Tests/   xUnit tests; temp dirs only, never the real graph
 tests/run.sh         the gate
 tests/drill.sh       the wipe drill: clones this repo, installs it into temp dirs, checks the result
 tests/hooks.sh       the hooks' tests
-install.sh           the bootstrap of a checkout: asks user or development, builds the CLI when needed and hands
-                     over to brain install, or to link.sh
-link.sh              development: links the parts of the harness you pick to this checkout, through brain install
+install.sh           the bootstrap of a checkout: checks what building needs, builds the installer and opens it
 scripts/             dotnet-guard.sh: every dotnet call, through ~/.config/brain/guard when a machine has one;
+                     build.sh: the JIT build of the CLI into cache/publish, for development and the gate;
+                     publish.sh: the installer again on the stored choices, without a press;
                      search-eval.sh: scores lookup against a test set of queries
-cache/               derived and gitignored: publish/, the CLI build, and model/, the embedding model
+cache/               derived and gitignored: publish/, the CLI build, plugins/, the plugins' builds, and model/,
+                     the embedding model
 ```
 
 The data repo, `BRAIN_HOME`, is `${XDG_DATA_HOME:-~/.local/share}/brain` by default:

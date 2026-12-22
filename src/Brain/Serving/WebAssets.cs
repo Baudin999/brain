@@ -92,10 +92,11 @@ internal static class WebAssets
         return assets;
     }
 
-    /// <summary>Sends one file built into brain.</summary>
-    public static void Send(HttpListenerResponse response, string resource, string type)
+    /// <summary>Sends one file built into brain, or into <paramref name="own"/>, the program that serves its own page beside brain's shared files.</summary>
+    public static void Send(HttpListenerResponse response, string resource, string type, Assembly? own = null)
     {
-        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource)
+        using var stream = own?.GetManifestResourceStream(resource)
+            ?? Assembly.GetExecutingAssembly().GetManifestResourceStream(resource)
             ?? throw new InvalidOperationException($"{resource} is not built into brain");
         response.ContentType = type;
         stream.CopyTo(response.OutputStream);

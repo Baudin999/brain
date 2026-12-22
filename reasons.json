@@ -1,5 +1,5 @@
 {
-  "granted": 243,
+  "granted": 270,
   "problems": [
     {
       "id": "0000001",
@@ -23,14 +23,6 @@
       "symbol": "brain::Brain.Commands.ConversationCommand.Run(BrainEnv, IReadOnlyList\u003Cstring\u003E)",
       "fingerprint": "81b83789e94b229fb64a9b6292280af18f1d5f1419c5ea7da7ff3190291d03f9",
       "value": 24,
-      "resolution": null
-    },
-    {
-      "id": "0000004",
-      "check": "cyclomatic",
-      "symbol": "brain::Brain.Commands.InstallCommand.Run(BrainEnv, IReadOnlyList\u003Cstring\u003E, Installation)",
-      "fingerprint": "167b47edf43f3a08c4246d7e824a00feb7916c742966045a1c831c9bf5e69f02",
-      "value": 13,
       "resolution": null
     },
     {
@@ -102,22 +94,6 @@
       "check": "cyclomatic",
       "symbol": "brain::Brain.Installing.EmbeddingModel.Download(EmbedderProfile, string, string, Action\u003Clong\u003E)",
       "fingerprint": "87d7e00ffc61745c6a76302042c45040a1dd61af9f0b935d507f19b871870b83",
-      "value": 11,
-      "resolution": null
-    },
-    {
-      "id": "0000014",
-      "check": "cyclomatic",
-      "symbol": "brain::Brain.Installing.Installer.Run()",
-      "fingerprint": "d59e39decb9be93f25e39b7b933fdd165ebdf59e11b5b981cdb0509e2bc61844",
-      "value": 11,
-      "resolution": null
-    },
-    {
-      "id": "0000015",
-      "check": "cyclomatic",
-      "symbol": "brain::Brain.Installing.Installer.Show(InstallPlan)",
-      "fingerprint": "73dcc7c9850a64c3335c2eed3ee1da83754d02abea66effdc4ea21908db62e83",
       "value": 11,
       "resolution": null
     },
@@ -326,14 +302,6 @@
       "resolution": null
     },
     {
-      "id": "0000043",
-      "check": "cognitive",
-      "symbol": "brain::Brain.Installing.Installer.Show(InstallPlan)",
-      "fingerprint": "73dcc7c9850a64c3335c2eed3ee1da83754d02abea66effdc4ea21908db62e83",
-      "value": 16,
-      "resolution": null
-    },
-    {
       "id": "0000044",
       "check": "cognitive",
       "symbol": "brain::Brain.Installing.LineDiff.Script(string[], string[])",
@@ -525,9 +493,13 @@
       "id": "0000067",
       "check": "lcom4",
       "symbol": "brain::Brain.Search.OnnxEmbedder",
-      "fingerprint": "848d90c55bfd1d44f42213b4ffb6d11b6038bf4b8e8d2e020af468c0ef55547f",
+      "fingerprint": "25681af1c9700d7a0d5dbd3dcd53fbdbe13bd2b644f05c6d7b180986877edb6e",
       "value": 2,
-      "resolution": null
+      "resolution": {
+        "reason": "Silence is the embedder\u0027s own word for the profile it failed to load, so the profile and the session that loads it are one embedder; this change only renamed who downloads the model.",
+        "fingerprint": "25681af1c9700d7a0d5dbd3dcd53fbdbe13bd2b644f05c6d7b180986877edb6e",
+        "value": 2
+      }
     },
     {
       "id": "0000068",
@@ -702,14 +674,6 @@
       "resolution": null
     },
     {
-      "id": "0000087",
-      "check": "split-complexity",
-      "symbol": "brain::Brain.Installing.Installer.Apply(List\u003CPlacement\u003E, InstallPlan)",
-      "fingerprint": "d3f232c724f96983e6b984341c9fc41c386d4306dce2719d12a2c88f1f4b3624",
-      "value": 16,
-      "resolution": null
-    },
-    {
       "id": "0000088",
       "check": "split-complexity",
       "symbol": "brain::Brain.Installing.InstallPlan.Build(Installation, string, string, string, HarnessChoice)",
@@ -723,14 +687,6 @@
       "symbol": "brain::Brain.Installing.LineDiff.Unified(string, string, string)",
       "fingerprint": "b0c83ae4a7b145f55e891f185941da8c5350b297d3dab5d1e30ca59abc325fc4",
       "value": 11,
-      "resolution": null
-    },
-    {
-      "id": "0000090",
-      "check": "split-complexity",
-      "symbol": "brain::Brain.Installing.Placement.Shown(bool)",
-      "fingerprint": "fab5dd5e144cef6a819fc7b6e8de21713c57e44eba3dc5834cf4184267f67ae5",
-      "value": 16,
       "resolution": null
     },
     {
@@ -1022,14 +978,6 @@
       "resolution": null
     },
     {
-      "id": "0000127",
-      "check": "control-coupling",
-      "symbol": "brain::Brain.Installing.Installer.CurrentMode(bool)",
-      "fingerprint": "cd3dbc46656abae51c49742f909bc50d618b91d68c547e4b3b0dbd2b9b9c6e84",
-      "value": 1,
-      "resolution": null
-    },
-    {
       "id": "0000128",
       "check": "control-coupling",
       "symbol": "brain::Brain.Installing.LineDiff.Range(int, int)",
@@ -1049,9 +997,13 @@
       "id": "0000130",
       "check": "control-coupling",
       "symbol": "brain::Brain.Installing.Placement.Heading(bool)",
-      "fingerprint": "a51e014b969a5c32d04b196599e6bc172acd4818b6edf01ef49bf005b69a9751",
+      "fingerprint": "0135ed03696c502ebcd36ab8c3cbed655694858817ec2408b7d86d6d72f13c18",
       "value": 1,
-      "resolution": null
+      "resolution": {
+        "reason": "brains is whose the thing standing there is, a fact the plan knows and the heading states in words; both branches build one heading, so it picks wording, not behaviour.",
+        "fingerprint": "0135ed03696c502ebcd36ab8c3cbed655694858817ec2408b7d86d6d72f13c18",
+        "value": 1
+      }
     },
     {
       "id": "0000131",
@@ -1441,11 +1393,11 @@
       "id": "0000177",
       "check": "control-coupling",
       "symbol": "brain::Brain.Windows.WindowServer.Page(HttpListenerResponse, string)",
-      "fingerprint": "b8397b6ee03630d3cbf646a2c9b32c18a444b938650f3f0a642eb3922c7ba432",
+      "fingerprint": "0b0eb5013607e0bd29cd079b9b5232b9893956e8eaac12af791e31848f1b60eb",
       "value": 1,
       "resolution": {
-        "reason": "path is the request\u0027s own path: Page answers when it is one of the page\u0027s files and says false when it is not, so Route goes on to the API. No caller chooses a behaviour; the browser\u0027s request does.",
-        "fingerprint": "b8397b6ee03630d3cbf646a2c9b32c18a444b938650f3f0a642eb3922c7ba432",
+        "reason": "path is the request\u0027s path, the data the router hands on; Page answers the asset at that path or says it has none.",
+        "fingerprint": "0b0eb5013607e0bd29cd079b9b5232b9893956e8eaac12af791e31848f1b60eb",
         "value": 1
       }
     },
@@ -1939,6 +1891,278 @@
         "reason": "MailBody has one concern, the text of a MIME tree, and each helper is one named step of it. FirstPart(JsonElement, string) adds 7 because a depth-first search of the tree has those decisions: skip an attachment, match the type of a part that has data, recurse into its parts. IsAttachment(JsonElement) adds 1 for the file name test. Decode(JsonElement) adds 1 for a part with no data, Charset(JsonElement) adds 1 for a Content-Type with no charset, and EncodingNamed(string) adds 2: a code page such as windows-1252, a charset .NET knows without code pages, or neither. Inlined, Of would mix the tree search, the decode and the charset lookup in one method.",
         "fingerprint": "2b74ed589b08d224e6277657b19774f32fbd8ee500a15951a3f0c8c4b6c829b3",
         "value": 15
+      }
+    },
+    {
+      "id": "0000245",
+      "check": "cyclomatic",
+      "symbol": "brain-installer::BrainInstaller.InstallerOptions.Parse(IReadOnlyList\u003Cstring\u003E)",
+      "fingerprint": "5c9a99f3068c441b5b17a7ac8445bd95c32f3b17aed6340f1ddc83e76c493565",
+      "value": 16,
+      "resolution": {
+        "reason": "Parse is one case per flag the installer takes, each the same shape: read the value, preset one choice. The paths are the flags, and a table of delegates would read worse.",
+        "fingerprint": "5c9a99f3068c441b5b17a7ac8445bd95c32f3b17aed6340f1ddc83e76c493565",
+        "value": 16
+      }
+    },
+    {
+      "id": "0000246",
+      "check": "cyclomatic",
+      "symbol": "brain-installer::BrainInstaller.Registrations.Registered(string)",
+      "fingerprint": "57811358eb43e576901a0c40390de2d492ac0c69fe50d4bae5cb5aa2174c61f1",
+      "value": 14,
+      "resolution": {
+        "reason": "the paths are the null-conditionals over .claude.json, a file Claude Code writes and brain does not own: each missing key or a file that does not parse means the server is not registered, and says so the same way.",
+        "fingerprint": "57811358eb43e576901a0c40390de2d492ac0c69fe50d4bae5cb5aa2174c61f1",
+        "value": 14
+      }
+    },
+    {
+      "id": "0000247",
+      "check": "cyclomatic",
+      "symbol": "brain-installer::BrainInstaller.Setup.Execute(InstallerCommand, CancellationToken)",
+      "fingerprint": "a4c58631582c0ebba695b3c5e316bf62710a3bcdc4032ab8fbdc5600c3a6a346",
+      "value": 12,
+      "resolution": {
+        "reason": "Execute is the window\u0027s one door: one case per command, each a single call into the step that runs it.",
+        "fingerprint": "a4c58631582c0ebba695b3c5e316bf62710a3bcdc4032ab8fbdc5600c3a6a346",
+        "value": 12
+      }
+    },
+    {
+      "id": "0000248",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Commands.UiCommand.Run(BrainEnv, IReadOnlyList\u003Cstring\u003E)",
+      "fingerprint": "249d2e39b7aaa985f85c0f2dc4a40352d7b710d197790755f8ba6d1f6632fa04",
+      "value": 20,
+      "resolution": null
+    },
+    {
+      "id": "0000249",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Installing.Installer.Preview()",
+      "fingerprint": "64e9046a1c6e357129a874f1607179710564971d08418ede74e1f253d7f306a4",
+      "value": 12,
+      "resolution": {
+        "reason": "ModelLines is the embedding model\u0027s part of the preview, its moves, removals and download sources, a list of its own that Preview hands on whole; inlined it would bury the placements\u0027 loop.",
+        "fingerprint": "64e9046a1c6e357129a874f1607179710564971d08418ede74e1f253d7f306a4",
+        "value": 12
+      }
+    },
+    {
+      "id": "0000250",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Installing.Installer.Apply(TextWriter)",
+      "fingerprint": "8d6fa8fe83508558b4baf4082230335097c8099a436833f112e260bf4746634c",
+      "value": 20,
+      "resolution": {
+        "reason": "each helper is one step of the install in its order: Model downloads, moves and removes the model files, MoveAside puts what stood in the way into the backup, Place makes one change, and RecordCreated records the directories made; Apply reads as that sequence, which the uninstall\u0027s record mirrors.",
+        "fingerprint": "8d6fa8fe83508558b4baf4082230335097c8099a436833f112e260bf4746634c",
+        "value": 20
+      }
+    },
+    {
+      "id": "0000251",
+      "check": "split-complexity",
+      "symbol": "brain-installer::BrainInstaller.Builds.Run(bool, CancellationToken)",
+      "fingerprint": "071506909ffd0228bf2af0660fd1d855d66a40f087df2f65a3a4384f0800a41c",
+      "value": 22,
+      "resolution": {
+        "reason": "Run builds each target in turn. Build is one target\u0027s build, and its steps in order are Stamp, Prepare, Publish, the arguments of the publish, Finish and Heard, each with its own reason to fail, and the window shows each as progress.",
+        "fingerprint": "071506909ffd0228bf2af0660fd1d855d66a40f087df2f65a3a4384f0800a41c",
+        "value": 22
+      }
+    },
+    {
+      "id": "0000252",
+      "check": "split-complexity",
+      "symbol": "brain-installer::BrainInstaller.GmailConnections.View()",
+      "fingerprint": "2446bbc3b6625225c2f95da9d8ca48abf785e7650615a17bbe2ccff4a8f0ecb9",
+      "value": 13,
+      "resolution": {
+        "reason": "HealthName is a name table, one arm per health, and ViewOf assembles one connection\u0027s view; View itself only walks the connections.",
+        "fingerprint": "2446bbc3b6625225c2f95da9d8ca48abf785e7650615a17bbe2ccff4a8f0ecb9",
+        "value": 13
+      }
+    },
+    {
+      "id": "0000253",
+      "check": "split-complexity",
+      "symbol": "brain-installer::BrainInstaller.InstallerServer.InstallerServer(string, string, TextWriter, Func\u003Cstring, bool\u003E, TimeProvider, OmarchyTheme)",
+      "fingerprint": "96c3c4ce93637beac089ca7d0c1a61f070d92f8725bdf19e5a8c9925013e60f3",
+      "value": 12,
+      "resolution": {
+        "reason": "Api and Command are the request handlers the constructor hands to WindowServer, not steps of the constructor; they run per request.",
+        "fingerprint": "96c3c4ce93637beac089ca7d0c1a61f070d92f8725bdf19e5a8c9925013e60f3",
+        "value": 12
+      }
+    },
+    {
+      "id": "0000254",
+      "check": "split-complexity",
+      "symbol": "brain-installer::BrainInstaller.Setup.Choose(string, string)",
+      "fingerprint": "1f8738482a7c49c3758b5948a4bf40cd985c144feb401d81cbe5280fd0d5e90a",
+      "value": 15,
+      "resolution": {
+        "reason": "Bool and Data each parse one kind of value a choice takes, and Idle is the status going back to choosing; Choose itself is one case per choice.",
+        "fingerprint": "1f8738482a7c49c3758b5948a4bf40cd985c144feb401d81cbe5280fd0d5e90a",
+        "value": 15
+      }
+    },
+    {
+      "id": "0000255",
+      "check": "split-complexity",
+      "symbol": "brain-gmail::Brain.Gmail.Connection.Check(Account, AccountStore, HttpClient, TimeProvider, CancellationToken)",
+      "fingerprint": "4f8dd7bb76f5b4697187afe324b9d7e39c262dbf7cd2c47bf59ec769672e6653",
+      "value": 13,
+      "resolution": {
+        "reason": "Owner finds another name holding the address and Refusal maps Google\u0027s refusal onto a health; each is one question Check asks in its order: read the address, compare it, probe.",
+        "fingerprint": "4f8dd7bb76f5b4697187afe324b9d7e39c262dbf7cd2c47bf59ec769672e6653",
+        "value": 13
+      }
+    },
+    {
+      "id": "0000256",
+      "check": "split-complexity",
+      "symbol": "brain-gmail::Brain.Gmail.GmailApi.Get(string, CancellationToken)",
+      "fingerprint": "cd0f7004b0a5f467d81f5120d49112e7d7e2539d31b086083ef73a1bf9c64e5d",
+      "value": 24,
+      "resolution": {
+        "reason": "Get is a request and a read. Read sends the response on or refuses it; Refused, Reason, FixPage, Page and Array read Google\u0027s error body one field each: the message, the reason, the fix page, the host it may point to, and the lists they sit in. Google\u0027s error format has these paths.",
+        "fingerprint": "cd0f7004b0a5f467d81f5120d49112e7d7e2539d31b086083ef73a1bf9c64e5d",
+        "value": 24
+      }
+    },
+    {
+      "id": "0000257",
+      "check": "control-coupling",
+      "symbol": "brain::Brain.Installing.Installer.MoveAside(Placement, bool, TextWriter)",
+      "fingerprint": "1ca932921e428dfe62c2b97f17980584fa2cf4bfd12e4480e6952f66b50abcf1",
+      "value": 1,
+      "resolution": {
+        "reason": "brains is whose the thing in the way is: brain\u0027s own is replaced without a backup, the user\u0027s moves aside; the caller knows it and the method says it in its line.",
+        "fingerprint": "1ca932921e428dfe62c2b97f17980584fa2cf4bfd12e4480e6952f66b50abcf1",
+        "value": 1
+      }
+    },
+    {
+      "id": "0000258",
+      "check": "control-coupling",
+      "symbol": "brain-installer::BrainInstaller.Builds.Publish(BuildTarget, bool)",
+      "fingerprint": "787d147b881f0306a2b84d6f970beee84963b473f10d5958ad0fbc8841e6a368",
+      "value": 1,
+      "resolution": {
+        "reason": "aot is the kind of build the user chose, a value carried to the publish\u0027s arguments; the method maps that value to its two flag sets.",
+        "fingerprint": "787d147b881f0306a2b84d6f970beee84963b473f10d5958ad0fbc8841e6a368",
+        "value": 1
+      }
+    },
+    {
+      "id": "0000259",
+      "check": "control-coupling",
+      "symbol": "brain-installer::BrainInstaller.Builds.Prepare(string, bool)",
+      "fingerprint": "69ab6fe88162fb1427c1e538173455888b71eb503a61e83fcbacd38f4d041e1c",
+      "value": 1,
+      "resolution": {
+        "reason": "aot is the kind of build the user chose: Prepare compares it with the kind already in the folder, the data the marker records.",
+        "fingerprint": "69ab6fe88162fb1427c1e538173455888b71eb503a61e83fcbacd38f4d041e1c",
+        "value": 1
+      }
+    },
+    {
+      "id": "0000260",
+      "check": "control-coupling",
+      "symbol": "brain-installer::BrainInstaller.Builds.Finish(BuildTarget, string, bool, string)",
+      "fingerprint": "06a357194e32036fb06e6ea2eb64c8511c3f455bb8302710a653568b3d0b1d9e",
+      "value": 1,
+      "resolution": {
+        "reason": "aot is the kind of build, written to the marker as data; dropping the native debug symbols belongs to the AOT kind alone.",
+        "fingerprint": "06a357194e32036fb06e6ea2eb64c8511c3f455bb8302710a653568b3d0b1d9e",
+        "value": 1
+      }
+    },
+    {
+      "id": "0000263",
+      "check": "control-coupling",
+      "symbol": "brain-installer::BrainInstaller.GmailConnections.HealthName(Health)",
+      "fingerprint": "49df00a4255efedd8257c3f9464cfe986f2f397c5b881ba21c65b106ffaa603e",
+      "value": 1,
+      "resolution": null
+    },
+    {
+      "id": "0000264",
+      "check": "control-coupling",
+      "symbol": "brain-installer::BrainInstaller.InstallerOptions.Parts(string)",
+      "fingerprint": "d8e120e0f9c704bb33af1f150b31d16bacd9ac1d2cb68689f8910cf7cee81a81",
+      "value": 1,
+      "resolution": {
+        "reason": "list is the value the user typed; none is one of its values, the empty list, and the method parses it.",
+        "fingerprint": "d8e120e0f9c704bb33af1f150b31d16bacd9ac1d2cb68689f8910cf7cee81a81",
+        "value": 1
+      }
+    },
+    {
+      "id": "0000265",
+      "check": "control-coupling",
+      "symbol": "brain-installer::BrainInstaller.LineWriter.Write(char)",
+      "fingerprint": "3fe3e3800a0d50436d24a723818aba98179c503f0effceb267c3d709f2e0de0b",
+      "value": 1,
+      "resolution": {
+        "reason": "value is the character TextWriter writes; a newline ends a line, which is the data, not a mode the caller picks.",
+        "fingerprint": "3fe3e3800a0d50436d24a723818aba98179c503f0effceb267c3d709f2e0de0b",
+        "value": 1
+      }
+    },
+    {
+      "id": "0000266",
+      "check": "control-coupling",
+      "symbol": "brain-installer::BrainInstaller.LineWriter.Dispose(bool)",
+      "fingerprint": "fa22faa06f5e6e3f91251f78040afd7cb466f73eee06cf85b285b45739c485d9",
+      "value": 1,
+      "resolution": {
+        "reason": "Dispose(bool) is the framework\u0027s dispose pattern, which TextWriter fixes; disposing is its contract, not a choice of this class.",
+        "fingerprint": "fa22faa06f5e6e3f91251f78040afd7cb466f73eee06cf85b285b45739c485d9",
+        "value": 1
+      }
+    },
+    {
+      "id": "0000267",
+      "check": "control-coupling",
+      "symbol": "brain-installer::BrainInstaller.Setup.Choose(string, string)",
+      "fingerprint": "3a3cafd95a2d95b33c23227c00c43617bc36a481dcb66d2c01d4369d7fc32b73",
+      "value": 1,
+      "resolution": {
+        "reason": "field is the name of the choice the window\u0027s command carries, one case per choice; the window names what it changes.",
+        "fingerprint": "3a3cafd95a2d95b33c23227c00c43617bc36a481dcb66d2c01d4369d7fc32b73",
+        "value": 1
+      }
+    },
+    {
+      "id": "0000268",
+      "check": "control-coupling",
+      "symbol": "brain-installer::BrainInstaller.Setup.Bool(string)",
+      "fingerprint": "1997f2daa390b8788e628a5ca4ae006484c6982076082514a3e7de2dae032e59",
+      "value": 1,
+      "resolution": null
+    },
+    {
+      "id": "0000269",
+      "check": "control-coupling",
+      "symbol": "brain-installer::BrainInstaller.Setup.Named(string)",
+      "fingerprint": "2f142afd557f8f45610ed827cfbf0aee6f23d60db3f6b59ecef5bd417671b829",
+      "value": 1,
+      "resolution": null
+    },
+    {
+      "id": "0000270",
+      "check": "cyclomatic",
+      "symbol": "brain-installer::BrainInstaller.GmailConnections.Step(Account, State)",
+      "fingerprint": "9eb1f8cd14017370982780707c33b6ae691507426514665dfec3a1915d2909d8",
+      "value": 12,
+      "resolution": {
+        "reason": "Step is the connection\u0027s one next step read off its state: busy, a problem, a duplicate, no token, unchecked, then each health. Each guard returns one step, top to bottom, and splitting the ladder would hide the order that decides it.",
+        "fingerprint": "9eb1f8cd14017370982780707c33b6ae691507426514665dfec3a1915d2909d8",
+        "value": 12
       }
     }
   ]

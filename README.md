@@ -44,9 +44,9 @@ brain installs into Claude Code's config directory, `~/.claude` or `CLAUDE_CONFI
 - The embedding model search uses, downloaded into the checkout's `cache/model` and checked against pinned SHA-256
   hashes.
 
-`brain install` shows every change before it makes it, each with its diff. Where a `CLAUDE.md` or `settings.json` of
-your own stands, it asks whether to replace it, backing yours up, or keep it. Then it asks
-`Do you want to continue? [y/N]`. The default is no, and anything but yes changes nothing.
+brain's installer is a window. It shows every change before it makes it, each with its diff. Where a `CLAUDE.md` or
+`settings.json` of your own stands, it asks whether to replace it, backing yours up, or keep it. Nothing changes until
+you press continue.
 
 `brain uninstall` puts it all back: it removes what brain made, restores every file of yours from its backup, and keeps
 any file you edited since. It never touches your data repo.
@@ -59,9 +59,9 @@ git clone <tool remote> ~/Projects/brain
 ```
 
 ```
-./install.sh       # asks user or development, builds the CLI, then brain install shows every change and asks
-brain install      # again after the package manager updated brain: the harness of the binary installed now
-brain uninstall    # puts back what was there before; your data repo stays; run it before removing the package
+./install.sh            # builds brain's installer and opens its window: build, settings and Gmail
+scripts/publish.sh      # after a pull: rebuilds and installs again on the choices you made, without asking
+brain uninstall         # puts back what was there before; your data repo stays
 ```
 
 To restore after a wipe, clone your private data repo to `~/.local/share/brain` before you run `install.sh`. There is
@@ -231,7 +231,7 @@ See [docs/the-yes.md](docs/the-yes.md) and [docs/cli.md](docs/cli.md).
 ### Where the harness lives
 
 `harness/` is what installs into `~/.claude`: `CLAUDE.md`, `settings.json`, `hooks/`, `skills/` and `agents/`. The CLI
-carries it, and `brain install` links to it. A machine's own rules, such as CPU pinning, live in
+carries it, and the install links to it. A machine's own rules, such as CPU pinning, live in
 `BRAIN_HOME/harness/rules` and bind every session as hard as the harness. Read
 [harness/CLAUDE.md](harness/CLAUDE.md) first.
 
@@ -245,8 +245,8 @@ carries it, and `brain install` links to it. A machine's own rules, such as CPU 
   the hooks' tests and the wipe drill.
 - Every dotnet call goes through `scripts/dotnet-guard.sh`, which runs through a machine's own guard when it has one.
   Check the machine's rules before any build or test.
-- Tests use temp dirs only, never the real graph, and the gate never calls the judge. `install.sh`, `link.sh`,
-  `brain install` and `brain uninstall` change a machine: test them only through `tests/drill.sh`.
+- Tests use temp dirs only, never the real graph, and the gate never calls the judge. `install.sh`, the installer,
+  `scripts/publish.sh` and `brain uninstall` change a machine: test them only through `tests/drill.sh`.
 
 See [docs/gates.md](docs/gates.md).
 

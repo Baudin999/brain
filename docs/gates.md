@@ -33,10 +33,10 @@ temp dir. Nothing touches the real graph, and the gate never calls the judge.
 
 ## The guard
 
-Run dotnet only through `scripts/dotnet-guard.sh`; `tests/run.sh` and `build.sh` call it themselves. It runs `dotnet`
+Run dotnet only through `scripts/dotnet-guard.sh`; `tests/run.sh`, `scripts/build.sh` and the installer call it themselves. It runs `dotnet`
 itself, giving build, test and publish two MSBuild nodes, no node reuse and no shared compiler server, so nothing
 outlives the command. When `${XDG_CONFIG_HOME:-~/.config}/brain/guard` is executable it runs
-`guard dotnet <args>` instead, so a machine can pin or lock its builds without this repo knowing. `brain install` links
+`guard dotnet <args>` instead, so a machine can pin or lock its builds without this repo knowing. The install links
 that file from `BRAIN_HOME/harness/guard` (see [install.md](install.md)).
 
 ## How work lands
@@ -75,4 +75,4 @@ graph, and the machine's own rules, such as CPU pinning, still bind it.
 - [BUILDER.md](../BUILDER.md) and [VALIDATOR.md](../VALIDATOR.md): what each role must know about this repo.
 - [harness/CLAUDE.md](../harness/CLAUDE.md): how the open agent and the closed agents work together.
 - [brain-code.md](brain-code.md): how brain code's window shows a builder's and a validator's rounds.
-- [install.md](install.md): `./link.sh`, and why a harness change goes live when it lands.
+- [install.md](install.md): a development install, and why a harness change goes live when it lands.

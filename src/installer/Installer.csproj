@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>brain-installer</AssemblyName>
+    <RootNamespace>BrainInstaller</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="web/*" LogicalName="installer/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Brain/Brain.csproj" />
+    <ProjectReference Include="../plugins/gmail/Gmail.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Installer.Tests" />
+    <InternalsVisibleTo Include="Brain.Tests" />
+  </ItemGroup>
+</Project>

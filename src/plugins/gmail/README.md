@@ -21,6 +21,13 @@ The thread id is Gmail's stable id for a thread, and it is the id a brain edge c
   account and holding its own token, and their refs carry the schemes `gmail-private` and `gmail-work`. Swapping
   accounts means registering another instance.
 
+## Set it up through the installer
+
+brain's installer sets up every connection in its Gmail section, the guided way: `./install.sh`, then `3`. It opens
+each Cloud console page below and says what to click, takes the client JSON, runs the login, checks that the account
+works, and registers the server and its scheme, as [install.md](../../../docs/install.md#gmail) says. The installer
+builds the server into `cache/plugins/gmail/brain-gmail`. The steps below do the same by hand.
+
 ## Build
 
 From the repo root, through the guard like every build:
@@ -35,15 +42,18 @@ The server is then `cache/plugins/gmail/brain-gmail`. The steps below call it `b
 
 You create the OAuth client yourself, in your own Google Cloud project. No one else's client ever sees your mail.
 
-1. In the [Google Cloud console](https://console.cloud.google.com/), create a project.
-2. Under APIs & Services, Library, enable the Gmail API.
-3. Under Google Auth Platform, set up the consent screen.
+1. In the [Google Cloud console](https://console.cloud.google.com/projectcreate), create a project.
+2. Under APIs & Services, Library, enable the
+   [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com).
+3. Under [Google Auth Platform](https://console.cloud.google.com/auth/overview), set up the consent screen.
    - For a Google Workspace account, pick Internal. Its tokens do not expire.
    - For a personal Gmail account, pick External and add your address as a test user. Then publish the app to In
      production: Google expires the tokens of an app in Testing after 7 days. Google shows a warning that the app is
      unverified; the app is yours, so continue.
-4. Under Data access, add the scope `https://www.googleapis.com/auth/gmail.readonly`.
-5. Under Clients, create a client of type Desktop app and download its JSON.
+4. Under [Data access](https://console.cloud.google.com/auth/scopes), add the scope
+   `https://www.googleapis.com/auth/gmail.readonly`.
+5. Under [Clients](https://console.cloud.google.com/auth/clients/create), create a client of type Desktop app and
+   download its JSON.
 
 ## Log in an account
 
@@ -57,7 +67,8 @@ It prints a URL. Open it in a browser signed in to that Google account and allow
 browser back to a listener on `127.0.0.1`, and the login stores the account's refresh token in
 `${XDG_CONFIG_HOME:-~/.config}/brain-gmail/work.json`, outside every git repo. The file is mode 0600 in a directory of
 mode 0700, so only you can read it. It holds the client id and secret too, so the JSON you downloaded is no longer
-needed.
+needed. The installer stores the account's address there as well, read from Gmail's profile, so no two local names
+hold one address.
 
 The server refreshes the access token itself. When an account has no token, or Google revoked it, every tool call fails
 with a message that says to run the login again. A running server picks up a new login without a restart.

@@ -7,7 +7,7 @@
 #   scripts/dotnet-guard.sh publish src/Brain -c Release -o cache/publish
 #
 # A machine can add its own limits, such as CPU pinning or a lock: when ${XDG_CONFIG_HOME:-~/.config}/brain/guard is
-# executable, dotnet runs through it as `guard dotnet <args>`. brain install links it from BRAIN_HOME/harness/guard.
+# executable, dotnet runs through it as `guard dotnet <args>`. brain's install links it from BRAIN_HOME/harness/guard.
 set -euo pipefail
 
 guard="${XDG_CONFIG_HOME:-$HOME/.config}/brain/guard"

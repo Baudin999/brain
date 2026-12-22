@@ -43,7 +43,7 @@ one command's usage, flags, notes and examples. `--help` counts only right after
 - [Conversations](#conversations): [conversation](#brain-conversation), [dream](#brain-dream)
 - [Upkeep](#upkeep): [check](#brain-check), [voices](#brain-voices), [migrate](#brain-migrate), [init](#brain-init)
 - [Your use of brain](#your-use-of-brain): [stats](#brain-stats), [record](#brain-record)
-- [Install](#install): [install](#brain-install), [uninstall](#brain-uninstall)
+- [Install](#install): [uninstall](#brain-uninstall)
 - [Global flag](#global-flag): [--project](#--project)
 - [Exit codes](#exit-codes)
 - [Environment variables](#environment-variables)
@@ -128,8 +128,7 @@ Your use of brain
                                       harness runs it.
 
 Install
-  install                             Install brain into Claude Code, showing each change first.
-  uninstall                           Put back what brain install changed; your data stays.
+  uninstall                           Put back what the installer changed; your data stays.
 
 Global flag
   --project <name|path>               Put in front of any command: use that project's graph from any
@@ -175,8 +174,8 @@ their own section: `conversation commit`, `dream`, and the window's undo of a ye
 
 **The usage log.** Every run appends one `call` line to the data repo's `usage/<yyyy-mm>.jsonl`: when, the session
 (`CLAUDE_CODE_SESSION_ID`, or none from your own terminal), the command and its arguments, the characters it printed,
-how long it ran, its exit status, and the refs a `lookup` or `nearest` returned or a `node` or `walk` opened. `record`,
-`install` and `uninstall` write no call line. A failure that is no refusal, such as a git that will not run, prints
+how long it ran, its exit status, and the refs a `lookup` or `nearest` returned or a `node` or `walk` opened. `record`
+and `uninstall` write no call line. A failure that is no refusal, such as a git that will not run, prints
 `brain: <command> failed: <why>; the usage log keeps the whole error in <file>` and exits 1.
 
 ## Read the graph
@@ -825,7 +824,7 @@ brain ui [--restart]
 
 | Flag | Default | What it does |
 |---|---|---|
-| `--restart` | off | Have the running `brain serve` start its successor on the build published beside it, and say which build that is. The window already open moves onto the successor in place; one opens only when none was open. `brain install` runs it. |
+| `--restart` | off | Have the running `brain serve` start its successor on the build published beside it, and say which build that is. The window already open moves onto the successor in place; one opens only when none was open. The installer runs it. |
 
 It prints one line: `brain ui: opened brain's window; it closes every window open before it`, or
 `brain ui: started brain serve on 127.0.0.1:47474, and it opens the window`. With `--restart` it prints the restart and
@@ -1216,58 +1215,12 @@ own. Exit 0; 1 when stdin is not JSON.
 
 ## Install
 
-### brain install
-
-Installs brain into Claude Code, showing each change on disk with its diff before it asks. Run it again after your
-package manager updated brain: that is the update.
-
-```
-brain install [--yes] [--permission-mode <mode>] [--harness <dir>] [--harness-parts <list>]
-```
-
-| Flag | Default | What it does |
-|---|---|---|
-| `--yes` | off | Answer yes to everything, take each default, and replace your own CLAUDE.md and settings.json. |
-| `--permission-mode <mode>` | asked | The mode Claude Code starts in, without the menu: `default`, `acceptEdits`, `plan`, `auto`, `dontAsk` or `bypassPermissions`. |
-| `--harness <dir>` | the installed harness | Link the parts `--harness-parts` names to this harness, such as a checkout's `harness/`. It must hold a `settings.json`. |
-| `--harness-parts <list>` | all, with `--harness` | Comma-separated, from `CLAUDE.md`, `agents`, `hooks`, `skills`. A list needs `--harness`. |
-| `--harness-parts none` | | Link every part to the installed harness, a part linked to a checkout included. |
-
-It checks first that `git`, `jq` and `claude` are on PATH, and stops on Windows itself; each missing tool is named.
-Then it says what brain is and what it costs, asks where to keep your data repo (`BRAIN_HOME`, or
-`~/.local/share/brain`), asks the permission mode (a first install never offers `auto` as the default), shows every
-change with its diff, asks replace or keep for a CLAUDE.md or settings.json of your own, and asks
-`Do you want to continue? [y/N]`. Nothing changes before that yes.
-
-Everything it puts in Claude Code's config directory, `CLAUDE_CONFIG_DIR` or `~/.claude`, is a link but
-`settings.json`, which it writes. A packaged binary links to the harness its package put in `../share/brain/harness`
-beside it; a bare binary unpacks the harness it carries into the data repo's `cache/harness`. It also creates the data
-repo when there is none, links `~/.local/bin/brain` (or `LOCAL_BIN`) when the binary was built from a checkout, links
-the data repo's own `harness/` beside brain's, downloads the embedding model the settings name, and restarts a running
-window with `brain ui --restart`. Whatever of yours stands in the way moves to the config directory's
-`backups/pre-install-<epoch>/`, and `backups/brain-install.tsv` records it all for `brain uninstall`. Running it again
-overwrites edits to the installed harness; a part linked to a checkout stays linked there.
-
-It ends with a count, `install: N linked, N written, N backed up, N already in place, N kept, N downloaded`, and, when
-your data repo is not at the default, the `export BRAIN_HOME=...` your shell profile needs. Run `brain uninstall`
-before you remove brain's package: a package manager runs nothing per user.
-
-Exit 0 when installed or nothing changed. Exit 1 when a tool is missing, when `--harness` names no harness, or when you
-answer anything but yes; nothing changed then.
-
-```
-$ brain install --permission-mode acceptEdits
-...
-That is every change: 14 in all. Nothing has been changed yet.
-Do you want to continue? [y/N] y
-...
-install: 12 linked, 1 written, 0 backed up, 0 already in place, 0 kept, 1 downloaded
-Undo it with brain uninstall. Run it before you remove brain's package: a package manager runs nothing per user, so it cannot take brain out of /home/alice/.claude.
-```
+brain installs from a window, not from a command: `./install.sh` in a checkout opens the installer, and
+`scripts/publish.sh` rebuilds and registers again on the choices it stored. [install.md](install.md) says what it does.
 
 ### brain uninstall
 
-Puts back what every `brain install` changed, from its record. Your data repo stays.
+Puts back what every install changed, from the installer's record. Your data repo stays.
 
 ```
 brain uninstall [--yes]
@@ -1311,7 +1264,7 @@ $ brain --project ~/Projects/lens subjects project
 | Code | Meaning |
 |---|---|
 | 0 | It did what it was asked, or printed help. A pending write staged is a 0: it waits, it did not fail. A `brain land` that returns a no is a 0 too. |
-| 1 | A refusal: a usage error, a bad ref, a missing node, a write the gate refused, a merge with a failed line, an error `brain check` found, an install or uninstall you did not confirm. Also any failure of brain or the machine, which the usage log keeps whole. |
+| 1 | A refusal: a usage error, a bad ref, a missing node, a write the gate refused, a merge with a failed line, an error `brain check` found, an uninstall you did not confirm. Also any failure of brain or the machine, which the usage log keeps whole. |
 | 2 | No command at all (the overview goes to stderr), or a command brain does not know, also as `brain help <name>`: `brain: unknown command: <name>`. |
 
 ## Environment variables

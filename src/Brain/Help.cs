@@ -46,7 +46,7 @@ internal static class Help
         ("Conversations", ["conversation", "dream"]),
         ("Upkeep", ["check", "voices", "migrate", "init"]),
         ("Your use of brain", ["stats", "record"]),
-        ("Install", ["install", "uninstall"]),
+        ("Install", ["uninstall"]),
     ];
 
     internal static readonly HelpEntry[] Entries =
@@ -318,27 +318,7 @@ internal static class Help
                 "A readiness check's stop logs its verdict; any other agent's stop logs nothing.",
             ],
         },
-        new("install", string.Empty, "Install brain into Claude Code, showing each change first.")
-        {
-            Flags =
-            [
-                new("--yes", "Answer yes to everything and replace your own CLAUDE.md and settings.json."),
-                new("--permission-mode <mode>", "The permission mode Claude Code starts in, without the menu."),
-                new("--harness <dir>", "Link the parts --harness-parts names to this harness, not the installed one."),
-                new("--harness-parts <list>", "With --harness: CLAUDE.md, agents, hooks, skills, comma-separated; all by default."),
-                new("--harness-parts none", "Link every part to the installed harness, a part linked to a checkout included."),
-            ],
-            Notes =
-            [
-                "Everything it puts in Claude Code's config directory is a link but settings.json, which it writes.",
-                "Run it again after your package manager updated brain; it keeps a part linked to a checkout there.",
-                "Running it again overwrites edits to the installed harness.",
-                "Whatever of yours stands in the way moves to its backups/; brain uninstall puts it back.",
-                "Run brain uninstall before you remove brain's package: a package manager runs nothing per user.",
-                "CLAUDE_CONFIG_DIR, LOCAL_BIN and BRAIN_HOME move the targets.",
-            ],
-        },
-        new("uninstall", string.Empty, "Put back what brain install changed; your data stays.")
+        new("uninstall", string.Empty, "Put back what the installer changed; your data stays.")
         {
             Flags = [new("--yes", "Answer yes to the question.")],
         },

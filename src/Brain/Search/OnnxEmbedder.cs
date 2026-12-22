@@ -6,10 +6,11 @@ namespace Brain.Search;
 
 /// <summary>
 /// The model of an <see cref="EmbedderProfile"/>, run in-process by ONNX Runtime on the CPU: a text's vector is the
-/// output the profile pools, normalized. brain install downloads the profile's files into the model's directory under
+/// output the profile pools, normalized. brain's installer downloads the profile's files into the model's directory under
 /// the tool's cache/model. Two intra-op threads that never spin keep a full re-embed light on the machine. The model loads
 /// on the first call; a missing or broken model answers null, so lookup falls back to its other rankings.
 /// </summary>
+// navarone: 0000067
 internal sealed class OnnxEmbedder(string modelRoot, EmbedderProfile profile) : IEmbedder, IDisposable
 {
     private const int Threads = 2;
@@ -25,7 +26,7 @@ internal sealed class OnnxEmbedder(string modelRoot, EmbedderProfile profile) : 
 
     public EmbedderProfile Profile => profile;
 
-    public string Silence => $"the embedding model {profile.Name} did not load, and brain install downloads it";
+    public string Silence => $"the embedding model {profile.Name} did not load, and brain's installer downloads it";
 
     public IReadOnlyList<float[]>? Embed(IReadOnlyList<string> texts)
     {

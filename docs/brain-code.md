@@ -352,7 +352,7 @@ with the key in `cache/code/<id>`. The window is a Chromium-family browser in ap
 file in `cache/code/<id>`, so the class carries `_cache_code_<id>_` and a project opener finds one project's window by
 it. The settings and the folders the file explorer remembers stay in `cache/code`, shared by every project.
 
-Once `./build.sh` or `./install.sh` has published a newer build beside the server's binary, which the server tells by
+Once `scripts/build.sh` or the installer has published a newer build beside the server's binary, which the server tells by
 the `source.stamp` the build writes, the head of the sessions shows a **Reload brain code** button. It is disabled while
 any session runs: a turn, a process or an agent it started, or a permission request or a question waiting for you. It
 is highlighted once none does. Install never restarts brain code.

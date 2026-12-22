@@ -15,7 +15,7 @@ window can never write past the CLI's checks.
 [`brain ui`](cli.md#brain-ui) opens the window, and starts `brain serve` in the background first when it is not running; its
 output goes to the data repo's `cache/serve.log`. There is one window: a new window closes every window open before it.
 
-`brain ui --restart` asks a running `brain serve` to restart, and `brain install` runs it. When a window is open, the
+`brain ui --restart` asks a running `brain serve` to restart, and the installer runs it. When a window is open, the
 old server hands it on: it writes a fresh launch code for its successor in `cache/serve`, which only your account can
 read, and says `moved` with the successor's launch URL on the window's own event stream. From then on it answers
 nothing new. It frees its port, lands an answer already in flight and refuses one that comes later, so each answer
@@ -237,7 +237,7 @@ The embedding model is a switch, not a choice saved as it is picked. Picking ano
 costs: the download, about the profile's megabytes, when the model's files are not on disk, how many nodes it embeds
 again, every embedding generated again, and that it takes CPU. `Enter` starts it and `Esc` changes nothing.
 
-brain serve then downloads the model through the same pinned SHA-256 download as `brain install`, and embeds every node
+brain serve then downloads the model through the same pinned SHA-256 download as the install, and embeds every node
 of every graph Home shows with it, on a task inside brain serve's process and the embedder's two threads; the row shows
 a progress bar for each step. The new vectors are written beside the old ones, and search, lookup and the nearest
 entries stay on the old model and its bars until every node has a new vector. Only then does the setting name the new

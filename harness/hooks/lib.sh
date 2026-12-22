@@ -6,7 +6,7 @@
 # or a missing lib.sh, refuses the tool call. The hooks that run the brain CLI, brain-context.sh, usage.sh and
 # refusal.sh, source it for brain_cli and record_failure, and never refuse: a missing lib.sh is a failure they say.
 
-# brain_cli: the path of the brain CLI to run: brain on PATH, else the one brain install links into
+# brain_cli: the path of the brain CLI to run: brain on PATH, else the one brain's install links into
 # ${LOCAL_BIN:-~/.local/bin}. Fails when there is neither.
 brain_cli() {
     local found
@@ -21,7 +21,7 @@ brain_cli() {
 
 # brain_missing: the problem a hook says when brain_cli finds no CLI.
 brain_missing() {
-    printf 'the brain CLI is neither on PATH nor in %s; run brain install, or put brain on PATH\n' "${LOCAL_BIN:-$HOME/.local/bin}"
+    printf 'the brain CLI is neither on PATH nor in %s; run ./install.sh in the brain checkout, or put brain on PATH\n' "${LOCAL_BIN:-$HOME/.local/bin}"
 }
 
 # answered <status>: exit 0 when a brain call with that status answered for itself: it succeeded, refused, or failed

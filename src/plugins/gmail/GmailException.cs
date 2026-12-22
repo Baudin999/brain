@@ -19,4 +19,13 @@ internal sealed class GmailException : Exception
 
     /// <summary>The error code Google's token endpoint answered with, such as <c>invalid_grant</c>, or null.</summary>
     public string? GoogleError { get; init; }
+
+    /// <summary>
+    /// Why Gmail refused a call, from the reason its error names, such as <c>SERVICE_DISABLED</c> or
+    /// <c>ACCESS_TOKEN_SCOPE_INSUFFICIENT</c>, or null when it named none.
+    /// </summary>
+    public string? GmailReason { get; init; }
+
+    /// <summary>The page Gmail's error names to fix it, such as the one that enables the Gmail API in the user's project, or null.</summary>
+    public Uri? FixPage { get; init; }
 }

@@ -34,7 +34,7 @@ fi
 grep -E '^(Passed|Failed)!' <<<"$test_log"
 
 step cli
-./build.sh
+scripts/build.sh
 data="$(mktemp -d)"
 trap 'rm -rf "$data"' EXIT
 # From inside the empty data dir, so no project scope is in effect: this repo's own graph links into the real personal

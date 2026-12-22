@@ -1,10 +1,19 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Brain.Gmail;
 
-/// <summary>What one account's login leaves behind: the OAuth client it ran from and the refresh token Google gave.</summary>
-internal sealed record StoredAccount(string ClientId, string ClientSecret, string RefreshToken);
+/// <summary>
+/// What one account's login leaves behind: the OAuth client it ran from, the refresh token Google gave and, once Gmail's
+/// profile was read with it, the account's address.
+/// </summary>
+internal sealed record StoredAccount(string ClientId, string ClientSecret, string RefreshToken, string? Address = null);
+
+/// <summary>The account file's JSON, generated at build time, so a Native AOT build reads and writes it too.</summary>
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower, WriteIndented = true)]
+[JsonSerializable(typeof(StoredAccount))]
+internal sealed partial class AccountJson : JsonSerializerContext;
 
 /// <summary>
 /// The accounts' tokens, one file per account in a directory outside every git repo, both readable only by the user.
@@ -14,8 +23,6 @@ internal sealed class AccountStore
     private const string Extension = ".json";
     private const UnixFileMode PrivateFile = UnixFileMode.UserRead | UnixFileMode.UserWrite;
     private const UnixFileMode PrivateDir = PrivateFile | UnixFileMode.UserExecute;
-
-    private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, WriteIndented = true };
 
     public AccountStore(string directory) => Directory = directory;
 
@@ -38,6 +45,42 @@ internal sealed class AccountStore
         ArgumentNullException.ThrowIfNull(account);
         return Path.Combine(Directory, account.Name + Extension);
     }
+
+    /// <summary>The name of every account with a token file, sorted.</summary>
+    public IReadOnlyList<string> Names()
+    {
+        if (!System.IO.Directory.Exists(Directory))
+        {
+            return [];
+        }
+
+        var names = new List<string>();
+        foreach (var file in System.IO.Directory.EnumerateFiles(Directory, "*" + Extension))
+        {
+            names.Add(Path.GetFileNameWithoutExtension(file));
+        }
+
+        names.Sort(StringComparer.Ordinal);
+        return names;
+    }
+
+    /// <summary>True when <paramref name="account"/> has a token file.</summary>
+    public bool Has(Account account) => File.Exists(PathOf(account));
+
+    /// <summary>The address stored for <paramref name="account"/>, or null when it has none or no readable token file.</summary>
+    public string? AddressOf(Account account)
+    {
+        var path = PathOf(account);
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        return Read(path)?.Address;
+    }
+
+    /// <summary>Removes the account's token file, when there is one.</summary>
+    public void Remove(Account account) => File.Delete(PathOf(account));
 
     /// <summary>The account's login, or a failure that says how to log it in when it has none.</summary>
     public StoredAccount Load(Account account)
@@ -65,7 +108,7 @@ internal sealed class AccountStore
         var temp = path + "." + Environment.ProcessId.ToString(CultureInfo.InvariantCulture) + ".tmp";
         try
         {
-            WritePrivate(temp, JsonSerializer.Serialize(stored, Json));
+            WritePrivate(temp, JsonSerializer.Serialize(stored, AccountJson.Default.StoredAccount));
             File.Move(temp, path, overwrite: true);
         }
         finally
@@ -78,7 +121,7 @@ internal sealed class AccountStore
     {
         try
         {
-            return JsonSerializer.Deserialize<StoredAccount>(File.ReadAllText(path), Json);
+            return JsonSerializer.Deserialize(File.ReadAllText(path), AccountJson.Default.StoredAccount);
         }
         catch (JsonException)
         {

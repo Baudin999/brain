@@ -5,7 +5,7 @@ using Brain.Search;
 namespace Brain.Installing;
 
 /// <summary>
-/// Where <c>brain install</c> puts things and where it reads them from: Claude Code's config directory, the directory
+/// Where an install puts things and where it reads them from: Claude Code's config directory, the directory
 /// on PATH the CLI is linked into, the machine's guard, the brain root used when BRAIN_HOME is unset, the root of the
 /// embedding models' directories, every model brain ships, the mirror they download from when
 /// one is set, the checkout the binary was built from, when it was built from one, the harness a package put
@@ -67,19 +67,29 @@ internal sealed record Installation(
     }
 
     /// <summary>
-    /// The installation of this process: CLAUDE_CONFIG_DIR, LOCAL_BIN, XDG_CONFIG_HOME and BRAIN_MODEL_URL move the
-    /// targets.
+    /// The installation of this process, the binary's: CLAUDE_CONFIG_DIR, LOCAL_BIN, XDG_CONFIG_HOME and BRAIN_MODEL_URL
+    /// move the targets.
     /// </summary>
-    public static Installation FromProcess(BrainEnv env) => new(
+    public static Installation FromProcess(BrainEnv env) =>
+        Of(env.UserHome, ProcessEnv.ModelDirectory(), ProcessEnv.Checkout(), ProcessEnv.PackagedHarness());
+
+    /// <summary>
+    /// The installation of the checkout at <paramref name="checkout"/>, as its installer makes it: the models in its
+    /// cache/model, beside the cache/publish its build goes to, and no package's harness.
+    /// </summary>
+    public static Installation OfCheckout(string userHome, string checkout) =>
+        Of(userHome, Path.Combine(checkout, "cache", "model"), checkout, null);
+
+    private static Installation Of(string userHome, string modelDirectory, string? checkout, string? packagedHarness) => new(
         ProcessEnv.ClaudeHome(),
-        Variable(LocalBinVariable) ?? Path.Combine(env.UserHome, ".local", "bin"),
-        Path.Combine(Variable(ConfigVariable) ?? Path.Combine(env.UserHome, ".config"), "brain", "guard"),
+        Variable(LocalBinVariable) ?? Path.Combine(userHome, ".local", "bin"),
+        Path.Combine(Variable(ConfigVariable) ?? Path.Combine(userHome, ".config"), "brain", "guard"),
         ProcessEnv.DefaultHome(),
-        ProcessEnv.ModelDirectory(),
+        modelDirectory,
         EmbedderProfiles.All,
         Mirror(),
-        ProcessEnv.Checkout(),
-        ProcessEnv.PackagedHarness(),
+        checkout,
+        packagedHarness,
         Environment.GetEnvironmentVariable(PathVariable) ?? string.Empty,
         ServeCommand.Port());
 

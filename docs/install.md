@@ -1,24 +1,26 @@
 # Install, update and uninstall
 
 This file covers getting brain onto a machine and off it again: prerequisites, a first install and a restore after a
-wipe, what `./install.sh` and `./install-aot.sh` do, every step and every change of [`brain install`](cli.md#brain-install),
-the restart of a running window, backups and the install record, updating, [`brain uninstall`](cli.md#brain-uninstall), and
-developing brain itself with `./link.sh`. Where everything lands on disk is in [graph.md](graph.md#layout).
+wipe, what `./install.sh` and brain's installer do, its three sections and every change it makes, the restart of a
+running window, backups and the install record, publishing after a change, the Gmail connections,
+[`brain uninstall`](cli.md#brain-uninstall), and developing brain itself. Where everything lands on disk is in
+[graph.md](graph.md#layout).
 
 ## Prerequisites
 
 - bash 3.2 or newer, git, jq and the claude CLI.
-- The .NET 10 SDK, to build the CLI: https://dotnet.microsoft.com/download.
-- A Chromium-family browser for brain's window, where you answer every graph write (see
-  [window.md](window.md#the-browser)).
+- The .NET 10 SDK, to build brain: https://dotnet.microsoft.com/download. A Native AOT build, the default, also needs a
+  C toolchain.
+- A Chromium-family browser. The installer is a window, and so is brain's own, where you answer every graph write
+  (see [window.md](window.md#the-browser)).
 
 Linux, macOS with its stock bash 3.2, and WSL are supported, with or without systemd. On Windows, clone brain inside
-WSL, not under `/mnt`, and run claude from WSL. `./install.sh` and `brain install` both stop on Windows itself, and
-`./install.sh` warns when a WSL checkout is under `/mnt`, where builds and hooks are slow and links may not work.
+WSL, not under `/mnt`, and run claude from WSL. `./install.sh` stops on Windows itself, and warns when a WSL checkout
+is under `/mnt`, where builds and hooks are slow and links may not work.
 
-Each installer names every missing prerequisite before it stops, so one round of installs fixes them all.
-`./install.sh` checks bash, git and, when the CLI needs a build, the .NET SDK of the target framework. `brain install`
-checks git, jq and the claude CLI.
+Each check names every missing prerequisite before it stops, so one round of installs fixes them all. `./install.sh`
+checks bash, git and the .NET SDK of the target framework. The installer's window checks git, jq and the claude CLI,
+and installs nothing until they are there.
 
 ## A first install, and a restore after a wipe
 
@@ -31,48 +33,65 @@ git clone <your private data remote> ~/.local/share/brain    # restore only; ski
 There is no flag to clone the data. It becomes the agent's memory with your authority, so an install step that loads
 someone else's data would be prompt injection.
 
-## ./install.sh
+## ./install.sh and the installer
 
-`./install.sh` is the bootstrap of a checkout, until brain ships as a binary.
+`./install.sh` checks the prerequisites, builds brain's installer, a quick JIT build of `src/installer`, and starts it.
+The installer opens one window on 127.0.0.1, drawn from the stylebook every brain window shares, and that window is the
+only way to install brain. Everything it shows comes from one query, and everything it changes is a command you give
+it there. Nothing changes before you press continue.
 
-1. It asks whether you install as a user or for brain's own development. An empty answer is a user.
-2. It checks for bash, git and, when the CLI needs a build, the .NET SDK, and names each one missing.
-3. It builds the CLI into `cache/publish` when it is missing or was built from other source. `./build.sh` stamps each
-   build with a hash of the source it was built from, the harness included, so after a pull it rebuilds, and when
-   nothing changed it builds nothing. The build touches nothing outside the checkout.
-4. It hands every argument over: a user's to `brain install --harness-parts none`, a developer's to `./link.sh`.
+The window has three sections, which `1`, `2` and `3` reach:
 
-`./install.sh` takes `--yes` and `--permission-mode <mode>`, which it passes on.
+1. **Build.** brain, and every plugin under `src/plugins/` that holds one project, each with its live progress and its
+   last lines. A new plugin needs no change to the installer. Native AOT is on by default: one self-contained native
+   binary per target. Off, it builds JIT, as `scripts/build.sh` does. `cache/publish/build.kind` says which kind is
+   there, and a build of the other kind empties the folder first. The build stamps `cache/publish/source.stamp` with
+   the hash of the source it was built from, plus ` aot` for an AOT build, which is how brain code and a restarted
+   window tell a new build.
+2. **Settings.** What brain is: that Claude Code, in every project, then starts as brain's open agent, which talks
+   with you and sends closed agents to build, and never writes code itself; that brain is a beta under development;
+   and what it costs: the installed settings default to Opus, and every graph write calls a Sonnet judge. Then the
+   choices:
+   - user or development: development links the harness parts you pick to this checkout, the rest to the installed
+     harness;
+   - the permission mode Claude Code starts in, for `permissions.defaultMode`. A first install offers the mode your
+     settings.json sets now, but never `auto`: `auto` is yours to pick, never a default;
+   - where your personal files go, the data repo, `BRAIN_HOME` or `~/.local/share/brain` by default. A data repo
+     anywhere else goes into the installed settings.json as `env.BRAIN_HOME`, so Claude Code finds it. Your own shell
+     needs `export BRAIN_HOME=<dir>` too, and the install says so;
+   - replace or keep, where a CLAUDE.md or settings.json of your own stands, your edit of brain's settings.json
+     included. Replaced, yours is backed up for the uninstall. Kept, the window says what brain then lacks. Continue
+     waits until you answered.
 
-### ./install-aot.sh
+   Below the choices it shows every change on disk, each with its diff, or the whole new file where nothing stood. A
+   link that changes target, or a copy that becomes a link, says so in words. Last it names every target already in
+   place, says that editing the installed harness is at your own risk, since installing again overwrites it, and that
+   `brain uninstall` puts everything back.
+3. **Gmail.** The guided setup of the read-only Gmail connections, below.
 
-`./install-aot.sh` is a trial of the same install with a Native AOT build of the CLI for this machine's runtime, on
-Linux. It runs `./build.sh --aot` into `cache/publish`, which needs the .NET SDK and a C toolchain, then hands over to
-`brain install` as `./install.sh` does. The AOT build's stamp ends in ` aot`, so `./install.sh` builds the JIT CLI again
-over it. A build over the other kind empties `cache/publish` first, so nothing of the other stays; a build over its own
-kind publishes over the folder as before.
+Continue, or Enter, builds what is not built yet, makes every change, registers each Gmail connection that works,
+restarts a running window of this brain on the new build, and stores every choice.
 
-## brain install
+### The stored choices
 
-`brain install` is the guided installer, in the terminal. It checks that git, jq and the claude CLI are on PATH, and
-stops on Windows itself. Then, in this order:
+The installer stores every choice in `${XDG_CONFIG_HOME:-~/.config}/brain/install.json`, so a second `./install.sh`
+opens on them. `--settings <path>` reads and writes another file. A flag presets one value over the stored ones, and
+`./install.sh --help` names them all:
 
-1. It says what brain is: that Claude Code, in every project, then starts as brain's open agent, which talks with you
-   and sends closed agents to build, and never writes code itself; that brain is a beta under development; and what it
-   costs: the installed settings default to Opus, and every graph write calls a Sonnet judge.
-2. It asks where to keep your personal files, the data repo, `BRAIN_HOME` or `~/.local/share/brain` by default. A data
-   repo anywhere else goes into the installed settings.json as `env.BRAIN_HOME`, so Claude Code finds it. Your own
-   shell needs `export BRAIN_HOME=<dir>` too, and the install says so.
-3. It asks which permission mode Claude Code starts in, for `permissions.defaultMode`. On a first install the menu
-   offers the mode your settings.json sets now, but never `auto`: `auto` is yours to pick, never a default. On a
-   reinstall it offers the mode you have, `auto` included.
-4. It shows every change on disk, each with its diff, or the whole new file where nothing stood. A link that changes
-   target, or a copy that becomes a link, says so in words. Where a CLAUDE.md or settings.json of your own stands, your
-   edit of brain's settings.json included, it asks: replace it, and yours is backed up for the uninstall, or keep it,
-   and it says what brain then lacks. Last it names every target already in place.
-5. When a part links into the installed harness, it says once that editing those files is at your own risk: running
-   `brain install` again overwrites an unpacked harness, and an update of the package overwrites a packaged one. Then
-   it asks `Do you want to continue? [y/N]`. Anything but yes exits, and nothing has been changed.
+| Flag | What it presets |
+|---|---|
+| `--user`, `--development` | user or development |
+| `--harness-parts <list>` | the parts development links to this checkout, comma-separated from `CLAUDE.md`, `agents`, `hooks`, `skills`, or `none` |
+| `--permission-mode <mode>` | `default`, `acceptEdits`, `plan`, `auto`, `dontAsk` or `bypassPermissions` |
+| `--data <dir>` | the data repo |
+| `--replace-claude-md`, `--keep-claude-md` | replace or keep your own CLAUDE.md |
+| `--replace-settings`, `--keep-settings` | replace or keep your own settings.json |
+| `--aot`, `--jit` | the kind of build |
+| `--gmail <names>` | the Gmail connections, comma-separated |
+
+install.json holds choices only, never a secret. The installer keeps its window's own files, its key, launch files,
+browser profile and log, in `${XDG_STATE_HOME:-~/.local/state}/brain-installer`, never in the data repo, which may not
+exist yet.
 
 ### The installed harness
 
@@ -113,7 +132,7 @@ a bare binary alike.
 
 ### Restarting a running window
 
-Last, it restarts a running window. When a `brain serve` of `BRAIN_HOME` answers on `BRAIN_PORT`, `brain ui --restart`
+Last, the install restarts a running window. When a `brain serve` of `BRAIN_HOME` answers on `BRAIN_PORT`, `brain ui --restart`
 asks it to restart. It starts its successor on this build, in its own directory and project, and the window that is
 open moves onto the successor in place, so it is the same window on the new build and no second one opens. Only when
 no window was open does the successor open one. Every write waiting for your answer stays waiting and shows in the
@@ -121,35 +140,58 @@ window, and a `brain land` blocked on one keeps waiting for it. When no window s
 
 It runs from a Claude Code session too: the successor is a child of the old server, never of the session, and the call
 carries nothing that shapes it. When the window cannot restart, such as a `brain serve` from before this step existed,
-the install ends by saying so, with the one command that fixes it, such as `kill <pid> && brain ui`.
+the install's log says so, with the one command that fixes it, such as `kill <pid> && brain ui`.
 
-### Backups, the record and flags
+### Backups and the record
 
 Whatever of yours stood in the way moves to `backups/pre-install-<epoch>/` in the config directory, and nothing of
 yours is deleted. What was brain's, such as a link brain made, is replaced without a backup, so a backup directory
 holds only what was yours. Each install records what it made, the directories it created and what it backed up in
-`backups/brain-install.tsv`. A second run changes nothing.
+`backups/brain-install.tsv`. A second install on the same choices changes nothing. `CLAUDE_CONFIG_DIR`, `LOCAL_BIN`,
+`BRAIN_HOME`, `XDG_CONFIG_HOME` and `XDG_STATE_HOME` move the targets, which is how `tests/drill.sh` installs into temp
+dirs.
 
-- `--yes` answers every question with its default and replaces an existing CLAUDE.md and settings.json.
-- `--permission-mode <mode>` picks the mode without the menu.
-- `CLAUDE_CONFIG_DIR`, `LOCAL_BIN` and `BRAIN_HOME` move the targets, which is how `tests/drill.sh` installs into temp
-  dirs.
+## Publish after a change
 
-## Update
+`scripts/publish.sh` is the update: after a pull, or after a change has landed, it rebuilds brain and every plugin,
+makes the changes, registers again and restarts the window, on the stored choices, without a press. It starts the same
+installer with `--publish`, and its window shows the run. When a choice is still yours to make, such as replace or
+keep a CLAUDE.md that appeared since, it runs nothing and waits for your continue. With no stored choices it opens as a
+first install.
 
-Getting a new binary is the package manager's job. Then run `brain install` again: it is the update. It asks what a
-reinstall asks, offering the data repo and the permission mode you have, and asks replace or keep for a CLAUDE.md or
-settings.json of your own. A bare binary unpacks its harness again, which overwrites edits to the installed harness
-files, and every link is put right. A part linked to a checkout by `./link.sh` stays linked there, and only the parts
-linked to the installed harness follow it. `--harness-parts none` links every part to the installed harness, as
-`./install.sh` does when you pick user.
+`scripts/build.sh` only builds the CLI, JIT, into `cache/publish`, for development and the gate. It installs nothing.
+
+## Gmail
+
+The Gmail section sets up each read-only connection, a [brain-gmail](../src/plugins/gmail/README.md) server for one
+account. A connection has a local name of your choosing, in lowercase and hyphens: `work` becomes the scheme
+`gmail-work` and the server `brain-gmail-work`. The section lists each connection with its name, its address and
+whether it works, and the one next step it needs:
+
+1. No OAuth client yet: it opens each Cloud console page in turn and says what to click there, then takes the client
+   JSON you downloaded. The client is your own, in your own Google Cloud project.
+2. No token: it runs the login, opening Google's consent page itself, and waits for Google to send the browser back to
+   it on 127.0.0.1. It asks for `gmail.readonly` only, and refuses a login that Google granted more.
+3. It reads the account's address from Gmail's profile and stores it beside the token. A second local name for an
+   address another connection holds is refused, and its token removed.
+4. It makes one test call. When Google refuses it, the step names why and fixes it. The Gmail API not enabled opens the
+   enable page Google's error names, and you press done once it is on. A scope not granted runs the consent again. A
+   revoked or expired token logs in again.
+
+Only a connection that works is registered, each step skipped when it is registered the same already:
+`claude mcp add --scope user brain-gmail-<name> -- <checkout>/cache/plugins/gmail/brain-gmail serve <name>`, and
+`brain connector add gmail-<name> brain-gmail-<name>`. A connection that works before brain is built is registered by
+the install.
+
+The installer opens each Google page in your own browser, with `xdg-open`, or `open` on macOS, or the program
+`BRAIN_OPEN` names.
+
+The secrets stay in `${XDG_CONFIG_HOME:-~/.config}/brain-gmail/<name>.json`, mode 0600: the client id and secret, the
+refresh token and the address. They are never in install.json and never in git.
 
 ## Uninstall
 
-Run `brain uninstall` before you remove brain's package: a package manager runs nothing per user, so it cannot take
-brain out of your config directory.
-
-`brain uninstall` reads the install record, says what it will undo and asks the same way. It removes every link brain
+`brain uninstall` reads the install record, says what it will undo and asks `Do you want to continue? [y/N]`; `--yes` answers yes. It removes every link brain
 made that still points where brain pointed it, and every file or directory brain wrote that still holds what brain
 wrote, the unpacked harness included; one you edited since moves to `backups/uninstall-<epoch>/`, so no edit is lost.
 It removes the embedding model and puts back every file of yours as it was before brain. A later backup of it, such as
@@ -158,22 +200,28 @@ it removes the record, every backup directory left empty and every directory bra
 uninstall that put everything back leaves no `backups/` behind. It never touches the data repo's graph, and says where
 it is.
 
-## Developing brain: ./link.sh
+## Developing brain
 
-Pick development in `./install.sh`, or run `./link.sh` once the CLI is built. It asks which parts of the harness link to
-this checkout: CLAUDE.md, agents, hooks and skills, all of them by default. The parts you do not pick link to the
-installed harness. It hands over to `brain install --harness <checkout>/harness --harness-parts <parts>`, so one install
-record and one `brain uninstall` cover it all; `brain install` itself has no development mode.
+Pick development in the installer's settings, or run `./install.sh --development`. It links the parts of the harness
+you pick, CLAUDE.md, agents, hooks and skills, all of them by default, to this checkout, and the rest to the installed
+harness. It is the same install, so one install record and one `brain uninstall` cover it all.
 
 A change to a linked part goes live when it lands on the default branch. Build it in a worktree like any other change
 (see [gates.md](gates.md)). settings.json is written from the checkout's `harness/settings.json`, not linked, so the
-tracked file never changes: run `./link.sh` again after it does, and after a new child of `hooks`, `skills` or `agents`.
-Running `brain install` again keeps each part where it links. To switch a part back to the installed harness, run
-`./link.sh` again without it, or `./install.sh` and pick user. Commit the data with `git -C` on `BRAIN_HOME`.
+tracked file never changes: run `scripts/publish.sh` after it does, and after a new child of `hooks`, `skills` or
+`agents`. A publish keeps each part where it links. To switch a part back to the installed harness, pick it off in the
+settings, or pick user. Commit the data with `git -C` on `BRAIN_HOME`.
+
+## Packages
+
+A package manager, pacman or Homebrew, puts a binary and its harness on the machine and runs nothing per user, and the
+installer runs from a checkout only. Run `brain uninstall` before you remove brain's package, so it takes brain out of
+your config directory.
 
 ## Related
 
 - [graph.md](graph.md#layout): the layout of this repo and of the data repo.
 - [gates.md](gates.md): the gate and the guard.
 - [search.md](search.md#the-embedding-model): the embedding model the install downloads.
-- [cli.md](cli.md#brain-install): `brain install` and `brain uninstall`, with their flags.
+- [cli.md](cli.md#brain-uninstall): `brain uninstall`, with its flag.
+- [src/plugins/gmail/README.md](../src/plugins/gmail/README.md): the Gmail server.
