@@ -33,8 +33,9 @@ internal sealed record ExecuteDocument(IReadOnlyList<string>? Commands)
 /// <summary>
 /// The commands of one <c>brain execute</c>, as the window draws them: their id in the session, how many of the asker's
 /// events were written when they were given, so the window draws them after those, when they were given, the commands,
-/// whether they wait for the user's click, run, or what their last run came to, or that he stopped it, how many times he ran them, and the
-/// last run's end. Call is the id of the Agent call that sent the agent that gave them, null for the session's own.
+/// whether they wait for the user's click, run, or what their last run came to, or that he stopped it, how many times
+/// he ran them, and the last run's end. Call is the id of the Agent call that sent the agent that gave them, null for
+/// the session's own.
 /// </summary>
 internal sealed record CodeExecute(
     string Id,
