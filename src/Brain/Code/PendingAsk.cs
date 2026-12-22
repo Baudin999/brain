@@ -3,14 +3,18 @@ using System.Text.RegularExpressions;
 namespace Brain.Code;
 
 /// <summary>
-/// A <c>brain ask</c> Bash call in a transcript that has no result yet: the agent that made it still waits on it, or
-/// went on without waiting. <see cref="Call"/> is the Agent call that sent the agent whose transcript holds it, null for
+/// A <c>brain ask</c> or <c>brain execute</c> Bash call in a transcript that has no result yet: the agent that made it
+/// still waits on it, or went on without waiting. <see cref="Call"/> is the Agent call that sent the agent whose transcript holds it, null for
 /// the session's own, <see cref="At"/> how many events that transcript holds, <see cref="Bash"/> the call's id and
 /// <see cref="Command"/> its command.
 /// </summary>
 internal sealed record PendingAsk(string? Call, int At, string Bash, string Command)
 {
-    private static readonly Regex AskCommand = new(@"(^|[\s;&|(])brain\s+ask(\s|$)", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    /// <summary>A command line that runs <c>brain ask</c>.</summary>
+    public static readonly Regex Ask = Of("ask");
+
+    /// <summary>A command line that runs <c>brain execute</c>.</summary>
+    public static readonly Regex Execute = Of("execute");
 
     /// <summary>
     /// Whether the command holds <paramref name="lead"/>, as the ask's JSON writes it: a quote or a backslash in the
@@ -27,8 +31,11 @@ internal sealed record PendingAsk(string? Call, int At, string Bash, string Comm
         return Command.Contains(lead, StringComparison.Ordinal) || Command.Contains(escaped, StringComparison.Ordinal);
     }
 
-    /// <summary>The asks waiting in <paramref name="events"/>, an agent's transcript, leaving out the calls in <paramref name="claimed"/>.</summary>
-    public static List<PendingAsk> In(IReadOnlyList<CodeEvent> events, string? call, IReadOnlySet<string> claimed)
+    /// <summary>
+    /// The calls of <paramref name="command"/> waiting in <paramref name="events"/>, an agent's transcript, leaving out
+    /// the calls in <paramref name="claimed"/>.
+    /// </summary>
+    public static List<PendingAsk> In(IReadOnlyList<CodeEvent> events, string? call, Regex command, IReadOnlySet<string> claimed)
     {
         var answered = events.Where(one => one.Kind == CodeEvent.Result && one.Id is not null).Select(one => one.Id!).ToHashSet(StringComparer.Ordinal);
         var waiting = new List<PendingAsk>();
@@ -39,15 +46,18 @@ internal sealed record PendingAsk(string? Call, int At, string Bash, string Comm
                 continue;
             }
 
-            var command = one.Input?.GetValueOrDefault("command") ?? string.Empty;
-            if (!AskCommand.IsMatch(command) || answered.Contains(one.Id) || claimed.Contains(one.Id))
+            var line = one.Input?.GetValueOrDefault("command") ?? string.Empty;
+            if (!command.IsMatch(line) || answered.Contains(one.Id) || claimed.Contains(one.Id))
             {
                 continue;
             }
 
-            waiting.Add(new PendingAsk(call, events.Count, one.Id, command));
+            waiting.Add(new PendingAsk(call, events.Count, one.Id, line));
         }
 
         return waiting;
     }
+
+    private static Regex Of(string verb) =>
+        new(@"(^|[\s;&|(])brain\s+" + verb + @"(\s|$)", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 }

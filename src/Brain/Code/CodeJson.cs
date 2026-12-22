@@ -87,8 +87,8 @@ internal sealed record CodeConversation(int From, IReadOnlyList<CodeEvent> Event
 /// <summary>
 /// One session as the window lists it: its id, which is Claude Code's session id, its agent and folder, whether its
 /// claude still runs and is answering, why it stopped, when it started, what runs under it, the permission requests
-/// that wait for the user, the questions it asked him through <c>brain ask</c>, open and answered, and how many of the
-/// agents it sent still run. Its name is the title the user gave it with <c>/rename</c>, its prompt the first words he
+/// that wait for the user, the questions it asked him through <c>brain ask</c>, open and answered, the commands it gave
+/// him to run through <c>brain execute</c>, and how many of the agents it sent still run. Its name is the title the user gave it with <c>/rename</c>, its prompt the first words he
 /// said, cut when long, and its title what the list heads it with: the name, or else the prompt's first words.
 /// </summary>
 internal sealed record CodeSessionView(
@@ -102,6 +102,7 @@ internal sealed record CodeSessionView(
     IReadOnlyList<RunningJob> Running,
     IReadOnlyList<CodeAsk> Asks,
     IReadOnlyList<CodeQuestions> Questions,
+    IReadOnlyList<CodeExecute> Executes,
     int Agents,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Name,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Title,
@@ -435,6 +436,12 @@ internal sealed record CodeAgents(IReadOnlyList<string> Agents);
 [JsonSerializable(typeof(CodeQuestionsOut))]
 [JsonSerializable(typeof(CodeReply))]
 [JsonSerializable(typeof(CodeDismiss))]
+[JsonSerializable(typeof(ExecuteDocument))]
+[JsonSerializable(typeof(CodeExecuteIn))]
+[JsonSerializable(typeof(CodeExecuteOut))]
+[JsonSerializable(typeof(CodeExecuteRef))]
+[JsonSerializable(typeof(CodeExecuteRun))]
+[JsonSerializable(typeof(CodeExecuteRan))]
 [JsonSerializable(typeof(CodeSentList))]
 [JsonSerializable(typeof(CodeAgentView))]
 [JsonSerializable(typeof(CodePastList))]

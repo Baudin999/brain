@@ -54,9 +54,19 @@ per terminal and kept with its scrollback as its tab comes and goes, in the `--t
 draws with xterm's WebGL renderer, since its DOM renderer writes inline styles the page's policy refuses; without WebGL
 the text shows without its colours.
 
+A terminal may open with a chain of commands, which [`brain execute`](cli.md#brain-execute) gives and brain code's
+window hands the workspace at your press of Run, as the arguments of `terminal.open`. Its login bash runs them one at a
+time, each as bash runs a line typed, printing each before it runs, and stops at the first that exits other than 0;
+then it becomes your login shell, in the folder and with the variables the commands left. Ctrl+C stops the command
+that runs and ends the chain with exit code 130, and the shell stays. Once the chain ended the terminal's stream says
+the command it ended on, its exit code and its last 40 lines of output, without their escapes, and the workspace tells
+brain code's window.
+
 A terminal runs a shell, so its calls answer only the workspace's own page: they need the page's session, a POST names
 the page's origin, and a call the browser marks as coming from any other page, brain code's window included, is
-refused.
+refused. The host, brain code's window, executes a command in the workspace only by a message to its frame: the
+workspace takes one only from the window that frames it, at the origin the browser says frames it, and only a command a
+plugin lets the host execute. `terminal.open` is the one.
 
 ## Keys
 
@@ -124,12 +134,13 @@ The workspace is built of five things:
 - commands, each a name, a title, a budget and a run against the workspace;
 - the keymap: a key, the focus it applies in and a command;
 - views, which draw from the state with lit-html and never change it;
-- plugins, which register commands, keys, views, renderers and kinds of buffer, as a file and a terminal.
+- plugins, which register commands, keys, views, renderers and kinds of buffer, as a file and a terminal, and say which
+  of their commands the host may execute.
 
-A key, the bar, a click, a link and a change on disk all end in executing a command. The tree, the reader, the bar, the
-probe, git and the terminals are plugins, and plugins come only from this codebase. A plugin can also say what a path
-is, as git says changed, add entries a folder no longer holds, as git adds a deleted file, and mark the open file's
-lines.
+A key, the bar, a click, a link, a change on disk and the host's message all end in executing a command. The tree, the
+reader, the bar, the probe, git and the terminals are plugins, and plugins come only from this codebase. A plugin can
+also say what a path is, as git says changed, add entries a folder no longer holds, as git adds a deleted file, and
+mark the open file's lines.
 ## Records and budgets
 
 Every command executed is a record: its name, its arguments, its source, how long it took until the change was on

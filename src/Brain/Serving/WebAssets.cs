@@ -41,6 +41,8 @@ internal static class WebAssets
         ("/components/permission-request.css", "shared/components/permission-request.css", Sheet),
         ("/components/question.js", "shared/components/question.js", Script),
         ("/components/question.css", "shared/components/question.css", Sheet),
+        ("/components/commands.js", "shared/components/commands.js", Script),
+        ("/components/commands.css", "shared/components/commands.css", Sheet),
         ("/components/stop-confirm.js", "shared/components/stop-confirm.js", Script),
         ("/components/stop-confirm.css", "shared/components/stop-confirm.css", Sheet),
         ("/components/image-thumb.js", "shared/components/image-thumb.js", Script),

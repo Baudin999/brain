@@ -7,7 +7,7 @@
 // between them fold into one tool run, or stand as one tool call line when there is one; a click on a call asks the
 // information panel to show it, and the call's input and output are never drawn here. A kind the user turned off in
 // the settings is not drawn at all. The questions a session asked the
-// user stand among the events, where they were asked. The events are brain's own shape of them, from the server, never
+// user and the commands it gave him to run stand among the events, where they were asked and given. The events are brain's own shape of them, from the server, never
 // text the component scrapes. The text the agent is writing now follows the events, drawn through the same markdownView
 // as it grows; once it is an event, that event takes the very element it was drawn in, so the text neither jumps nor
 // shows twice. A turn the user interrupted is a quiet line. The images the user's words carry are thumbnails under
@@ -128,20 +128,27 @@ function isCall(event) {
   return event.kind === 'tool' && !MESSAGE_TOOLS.has(event.name);
 }
 
-// The events and the questions in the order they came: the questions of each brain ask after the events its session
-// had when they were asked, and after every event when the window has read fewer than that.
-function placed(events, questions) {
+// The questions and the commands as items, in the order they stand: by the events their session had when they were
+// asked or given, and of two at one place, a question first.
+function asidesOf(questions, executes) {
+  const asides = [...questions.map((asked) => ({ at: asked.at, asked })), ...executes.map((executed) => ({ at: executed.at, executed }))];
+  return asides.sort((one, other) => one.at - other.at);
+}
+
+// The events and the questions and commands in the order they came: each after the events its session had when it was
+// asked or given, and after every event when the window has read fewer than that.
+function placed(events, asides) {
   const items = [];
   let next = 0;
   for (let index = 0; index < events.length; index++) {
-    while (next < questions.length && questions[next].at <= index) {
-      items.push({ asked: questions[next] });
+    while (next < asides.length && asides[next].at <= index) {
+      items.push(asides[next]);
       next++;
     }
     items.push({ event: events[index] });
   }
-  while (next < questions.length) {
-    items.push({ asked: questions[next] });
+  while (next < asides.length) {
+    items.push(asides[next]);
     next++;
   }
   return items;
@@ -172,16 +179,18 @@ function blocksOf(items, results, kinds) {
 
 // A conversation's events as a list, with the agents the session sent, as the server lists them, and the text its
 // agent is writing now after them; onAgent(tool) opens the agent an Agent call sent, by the call's id. The questions a
-// session asked the user are drawn among the events by questionView(asked). kinds says which kinds of the second flow
-// are drawn, { tools, brain }; selected is the id of the call the panel shows, and onCall(call) asks the panel to show a call.
-export function conversationView({ events, live: writing }, agents, { onAgent, onCall, selected = null, kinds, questions = [], questionView = null }) {
-  const blocks = blocksOf(placed(events, questions), resultsOf(events), kinds);
-  const view = (block) => blockView(block, agents, { onAgent, onCall, selected, questionView });
+// session asked the user are drawn among the events by questionView(asked), and the commands it gave him to run by
+// executeView(executed). kinds says which kinds of the second flow are drawn, { tools, brain }; selected is the id of
+// the call the panel shows, and onCall(call) asks the panel to show a call.
+export function conversationView({ events, live: writing }, agents, { onAgent, onCall, selected = null, kinds, questions = [], questionView = null, executes = [], executeView = null }) {
+  const blocks = blocksOf(placed(events, asidesOf(questions, executes)), resultsOf(events), kinds);
+  const view = (block) => blockView(block, agents, { onAgent, onCall, selected, questionView, executeView });
   return html`<div class="code-events">${blocks.map(view)}${liveView(writing)}</div>`;
 }
 
-function blockView(block, agents, { onAgent, onCall, selected, questionView }) {
+function blockView(block, agents, { onAgent, onCall, selected, questionView, executeView }) {
   if (block.asked) return questionView(block.asked);
+  if (block.executed) return executeView(block.executed);
   if (block.run) return runView(block.run, { onCall, selected });
   if (block.event.kind === 'tool') return messageView(block.event);
   return eventView(block.event, agents, onAgent);

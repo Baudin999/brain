@@ -1,14 +1,16 @@
 using System.Collections;
 using System.Collections.Concurrent;
+using System.Text.Json;
 using Microsoft.Win32.SafeHandles;
 
 namespace Brain.Workspace;
 
 /// <summary>
-/// One shell of the opened project: <c>bash -l</c> on a terminal of its own, started in the project's folder. A thread
-/// reads what the shell writes and says it, as an event of base64, to every window that listens, after the last
-/// <see cref="Backlog"/> bytes of it, so a window that listens late still sees the prompt. Hanging up ends the shell,
-/// and a shell that is still there a moment later is killed.
+/// One shell of the opened project: <c>bash -l</c> on a terminal of its own, started in the project's folder, which may
+/// first run a <see cref="Chain"/> of commands. A thread reads what the shell writes and says it, as an event of base64,
+/// to every window that listens, after the last <see cref="Backlog"/> bytes of it, so a window that listens late still
+/// sees the prompt. Once a chain ended it says how, as a chain event, to every window that listens and to each that
+/// listens later. Hanging up ends the shell, and a shell that is still there a moment later is killed.
 /// </summary>
 internal sealed class Terminal
 {
@@ -29,19 +31,35 @@ internal sealed class Terminal
     private readonly Queue<byte[]> kept = new();
     private readonly List<BlockingCollection<string>> listeners = [];
     private readonly TaskCompletionSource ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly Chain? chain;
+    private string? chained;
     private int keptBytes;
 
-    private Terminal(SafeFileHandle master, int pid)
+    private Terminal(SafeFileHandle master, int pid, Chain? chain)
     {
         this.master = master;
         this.pid = pid;
+        this.chain = chain;
     }
 
-    /// <summary>Starts a login shell in <paramref name="folder"/> on a terminal of <paramref name="columns"/> by <paramref name="rows"/>.</summary>
-    public static Terminal Start(string folder, int columns, int rows)
+    /// <summary>
+    /// Starts a login shell in <paramref name="folder"/> on a terminal of <paramref name="columns"/> by <paramref name="rows"/>,
+    /// which first runs <paramref name="commands"/> as a chain when there are any.
+    /// </summary>
+    public static Terminal Start(string folder, int columns, int rows, IReadOnlyList<string> commands)
     {
-        var (master, pid) = Pty.Start(["bash", "-l"], folder, Environment(folder), columns, rows);
-        var terminal = new Terminal(master, pid);
+        var environment = Environment(folder);
+        IReadOnlyList<string> argv = ["bash", "-l"];
+        Chain? chain = null;
+        if (commands.Count > 0)
+        {
+            chain = Chain.Fresh();
+            argv = Chain.Argv(commands);
+            environment.Add(Chain.MarkVariable + "=" + chain.Mark);
+        }
+
+        var (master, pid) = Pty.Start(argv, folder, environment, columns, rows);
+        var terminal = new Terminal(master, pid, chain);
         var reader = new Thread(terminal.Read) { IsBackground = true, Name = "terminal " + pid };
         reader.Start();
         return terminal;
@@ -82,6 +100,11 @@ internal sealed class Terminal
             if (keptBytes > 0)
             {
                 listener.Add(Output([.. kept.SelectMany((chunk) => chunk)]));
+            }
+
+            if (chained is not null)
+            {
+                listener.Add(chained);
             }
 
             if (ended.Task.IsCompleted)
@@ -148,7 +171,10 @@ internal sealed class Terminal
 
     private static string Output(byte[] bytes) => "event: output\ndata: " + Convert.ToBase64String(bytes) + "\n\n";
 
-    /// <summary>Reads what the shell writes until its side of the terminal closes, then reaps it.</summary>
+    /// <summary>
+    /// Reads what the shell writes until its side of the terminal closes, then reaps it; a chain that had not ended
+    /// ends with the shell's exit code.
+    /// </summary>
     private void Read()
     {
         var buffer = new byte[Chunk];
@@ -159,11 +185,37 @@ internal sealed class Terminal
             read = Pty.Read(master, buffer);
         }
 
-        Pty.Wait(pid);
+        var exit = Pty.Wait(pid);
+        Chained(chain?.Lost(exit));
         Finish();
     }
 
     private void Publish(byte[] bytes)
+    {
+        PublishOutput(bytes);
+        Chained(chain?.Read(bytes));
+    }
+
+    /// <summary>Says how the chain ended, once it did, to every window that listens now and to each that listens later.</summary>
+    private void Chained(ChainEnd? end)
+    {
+        if (end is null)
+        {
+            return;
+        }
+
+        var said = "event: chain\ndata: " + JsonSerializer.Serialize(end, WorkspaceJson.Default.ChainEnd) + "\n\n";
+        lock (gate)
+        {
+            chained = said;
+            foreach (var listener in listeners)
+            {
+                listener.Add(said);
+            }
+        }
+    }
+
+    private void PublishOutput(byte[] bytes)
     {
         var said = Output(bytes);
         lock (gate)

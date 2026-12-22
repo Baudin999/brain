@@ -9,9 +9,10 @@ namespace Brain.Workspace;
 
 /// <summary>
 /// The terminals of the opened project, each a <see cref="Terminal"/> by its number, as many as the window opens, and the
-/// calls under <see cref="Calls"/> that open, type into, resize, listen to and close them. They belong to the project,
-/// not to a window: every window of the workspace may type into one and listen to it. A terminal stays until it is
-/// closed, and every one ends with the server.
+/// calls under <see cref="Calls"/> that open, type into, resize, listen to and close them. A terminal may open with a
+/// chain of commands it runs first, which the page hands it at the user's click on commands an agent gave. They belong
+/// to the project, not to a window: every window of the workspace may type into one and listen to it. A terminal stays
+/// until it is closed, and every one ends with the server.
 /// </summary>
 /// <remarks>
 /// A terminal runs a shell, so only the workspace's own page calls one. The workspace's server hands these calls on only
@@ -76,7 +77,7 @@ internal sealed class Terminals(string root, Records records)
         switch (path[Calls.Length..])
         {
             case "open":
-                Send(response, new TerminalOpened(Open(call.Columns, call.Rows)), WorkspaceJson.Default.TerminalOpened);
+                Send(response, new TerminalOpened(Open(call.Columns, call.Rows, Commands(call.Commands))), WorkspaceJson.Default.TerminalOpened);
                 return;
             case "input":
                 Write(call.Id, call.Data);
@@ -95,11 +96,14 @@ internal sealed class Terminals(string root, Records records)
         response.StatusCode = (int)HttpStatusCode.NoContent;
     }
 
-    /// <summary>Starts a new terminal of <paramref name="columns"/> by <paramref name="rows"/> and says its number.</summary>
-    private string Open(int columns, int rows)
+    /// <summary>
+    /// Starts a new terminal of <paramref name="columns"/> by <paramref name="rows"/>, which first runs
+    /// <paramref name="commands"/> when there are any, and says its number.
+    /// </summary>
+    private string Open(int columns, int rows, IReadOnlyList<string> commands)
     {
         Fit(columns, rows);
-        var terminal = records.Time("terminal.open", root, null, () => Terminal.Start(root, columns, rows));
+        var terminal = records.Time("terminal.open", root, null, () => Terminal.Start(root, columns, rows, commands));
         lock (gate)
         {
             last++;
@@ -188,6 +192,23 @@ internal sealed class Terminals(string root, Records records)
         }
 
         Parallel.ForEach(all, (terminal) => terminal.HangUp());
+    }
+
+    /// <summary>The commands a new terminal runs first, none when the call names none; refused when one is empty.</summary>
+    private static List<string> Commands(IReadOnlyList<string?>? named)
+    {
+        var commands = new List<string>();
+        foreach (var command in named ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(command))
+            {
+                throw new BrainException("a terminal runs no empty command");
+            }
+
+            commands.Add(command);
+        }
+
+        return commands;
     }
 
     /// <summary>Refuses a size a terminal cannot have.</summary>

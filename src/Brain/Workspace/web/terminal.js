@@ -3,6 +3,10 @@
 // as a tab beside the files every time, and the tabs' commands reach it as they reach a file. Closing its tab ends its
 // shell, and every shell ends with the server.
 //
+// The host, brain code's window, may execute terminal.open too, with commands an agent gave and the user pressed Run on:
+// the new terminal runs them one at a time before its shell is his, and stops at the first that fails. Once they ended,
+// the terminal's stream says how, and the workspace tells the host, which tells the agent of a command that failed.
+//
 // A shell wants every key, so while a terminal is current the main pane's focus is the terminal's own, which holds the
 // keys: each goes to the shell but the terminal's few bindings, Alt+Escape, which leaves it for the tree, and Alt+] and
 // Alt+[, which step to the next and the previous tab. Tab from the tree goes back in. What the shell is typed is the
@@ -52,9 +56,10 @@ let terminalSheet = null;
 // Whether the window draws WebGL, once a terminal asked.
 let terminalHasWebgl = null;
 
-async function terminalOpen(ws) {
-  const { id } = await ask('/api/terminal/open', { columns: 80, rows: 24 });
-  const buffer = { kind: TERMINAL_KIND, path: `terminal:${id}`, id };
+// Opens a new terminal, which first runs commands when the host gives any; ran names the host's run of them.
+async function terminalOpen(ws, { commands = [], ran = null } = {}) {
+  const { id } = await ask('/api/terminal/open', { columns: 80, rows: 24, commands });
+  const buffer = { kind: TERMINAL_KIND, path: `terminal:${id}`, id, ran };
   ws.buffers.push(buffer);
   await showBuffer(ws, buffer);
   ws.focus = 'terminal';
@@ -160,15 +165,23 @@ async function terminalListen(id, view) {
       signal: view.stream.signal,
     });
     if (!response.ok) return;
-    await windowReadEvents(response.body.getReader(), (event, data) => terminalHeard(view, event, data));
+    await windowReadEvents(response.body.getReader(), (event, data) => terminalHeard(id, view, event, data));
   } catch {
     // The stream ended with its tab or its server.
   }
 }
 
-function terminalHeard(view, event, data) {
+function terminalHeard(id, view, event, data) {
   if (event === 'output') view.term.write(Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0)));
   if (event === 'ended') view.term.write('\r\n[the shell ended]\r\n');
+  if (event === 'chain') terminalRan(id, JSON.parse(data));
+}
+
+// Tells the host how the commands it gave terminal id ended: the command they ended on, its exit code and its output.
+function terminalRan(id, end) {
+  const buffer = workspace.buffers.find((one) => one.kind === TERMINAL_KIND && one.id === id);
+  if (!buffer?.ran) return;
+  tellHost({ workspace: 'ran', ...buffer.ran, at: end.at, exit: end.exit, tail: end.tail });
 }
 
 // Lets go of the view of each terminal whose tab is gone: its stream, its sizing and its xterm.
@@ -215,6 +228,7 @@ const terminalKeys = (key) => ['tree', 'reader'].map((focus) => ({ key, focus, c
 plugin({
   name: 'terminal',
   holds: ['terminal'],
+  hosted: ['terminal.open'],
   commands: [
     { name: 'terminal.open', title: 'Terminal: open a new one', budget: 200, run: terminalOpen },
     { name: 'terminal.leave', title: 'Terminal: leave it for the tree', run: terminalLeave },

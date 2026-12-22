@@ -4,8 +4,8 @@ This file covers [`brain code`](cli.md#brain-code): a window that runs Claude Co
 brain's styling, in place of a terminal. It says how a session starts and moves in, how the window draws a conversation
 and its tool calls, how a session's folder shows as its workspace, how live text streams, how a turn is stopped, how
 images are attached, the jobs and permission requests a session raises, how an agent asks you questions with
-[`brain ask`](cli.md#brain-ask), how the agents a session sent are shown, the window's keys, and how the window's server
-reloads onto a new build. The agents themselves are described in [gates.md](gates.md#how-work-lands) and in
+[`brain ask`](cli.md#brain-ask) and gives you commands to run with [`brain execute`](cli.md#brain-execute), how the
+agents a session sent are shown, the window's keys, and how the window's server reloads onto a new build. The agents themselves are described in [gates.md](gates.md#how-work-lands) and in
 `harness/agents`.
 
 ## Starting a session
@@ -281,6 +281,31 @@ do; a click on it opens that agent's conversation. The server finds the agent, s
 `brain ask` Bash call that waits in its transcript; an ask it cannot place stays with the session's own agent. Asking
 never takes the view. A question still open when its session ends is ended, and a waiting `brain ask` fails with why. Each question and its answer is a
 record in `perf/code/`.
+
+## brain execute
+
+An agent in a session gives you commands to run with `brain execute`, one JSON document on stdin,
+`{"commands": ["scripts/build.sh", "tests/run.sh"]}`. It returns at once and never waits for you. Outside a session of a
+window it refuses, and the agent gives the commands in prose. The server places the commands as it places an ask, by
+the `brain execute` Bash call in the transcripts.
+
+The window draws them in the conversation where they were given, each command as the line bash runs, with Run under
+them. Nothing an agent does runs them: only your press of Run does, and you may press it again. Run shows the code of
+the session's folder, beside the conversation or in its tab, and its workspace opens a new terminal that runs the
+commands one at a time and stops at the first that fails, then leaves you its shell (see
+[workspace.md](workspace.md#terminals)). The commands then say whether every one succeeded, or which failed and with
+what exit code.
+
+A command that fails reaches the session as your next message: its command line, its exit code, whether commands after
+it did not run, and the last 40 lines of its output. Commands that all succeed send nothing. A session that ended hears
+nothing, and its commands still run. Each command given, each run and how each ended is a record in `perf/code/`.
+
+brain code's window reaches the workspace only through the workspace's frame: it posts the run to the frame at the
+frame's origin, and the workspace takes it only from the window that frames it, at the origin the browser says frames
+it, which the page's `frame-ancestors` lets only brain code's origin be, as its keyed launch named. It takes only the
+commands its plugins let the host run, `terminal.open` alone, so its terminal's calls still answer only its own page.
+The frame says it is ready once it has its session, and a run waits for that. It says how the run ended the same way,
+to its host's origin only.
 
 ## The agents a session sent
 

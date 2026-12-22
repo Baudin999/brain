@@ -17,7 +17,9 @@ namespace Brain.Code;
 /// until he answers in the window; once the session ends or its turn is interrupted, each is denied. Its claude runs
 /// with <see cref="AskVariable"/> set to its id and <see cref="ProjectVariable"/> to its folder, so a <c>brain ask</c> it
 /// runs finds its project's window and its session there; what it asks stays in its <see cref="SessionQuestions"/>, and
-/// once the session ends, each open ask ends with it and goes to <c>unanswered</c>. A session that had ended when brain
+/// once the session ends, each open ask ends with it and goes to <c>unanswered</c>. The commands a <c>brain execute</c>
+/// it runs gives the user stay in its <see cref="SessionExecutes"/>, and a command of them that failed in his terminal
+/// reaches claude as his next message. A session that had ended when brain
 /// code reloaded on a new build comes back as it was shown: ended, with no claude, and its conversation read from its
 /// transcript.
 /// </summary>
@@ -48,6 +50,7 @@ internal sealed class CodeSession : IDisposable
     private readonly SessionStats stats = new();
     private readonly PermissionAsks asks = new();
     private readonly SessionQuestions questions = new();
+    private readonly SessionExecutes executes = new();
 
     private CodeSession(string id, string agent, string cwd, ClaudeFiles claude, SessionClaude running, DateTimeOffset started, Action<string> changed, Action<string> streamed, Action<string, CodeQuestions> unanswered)
     {
@@ -148,7 +151,7 @@ internal sealed class CodeSession : IDisposable
             title = Transcript.FirstWords(prompt);
         }
 
-        return new CodeSessionView(Id, Agent, Cwd, now.Alive, now.Working, now.Problem, started, jobs, asks.All(), questions.All(), agents, name, title, prompt);
+        return new CodeSessionView(Id, Agent, Cwd, now.Alive, now.Working, now.Problem, started, jobs, asks.All(), questions.All(), executes.All(), agents, name, title, prompt);
     }
 
     /// <summary>The claudes that can run the agents the session sent.</summary>
@@ -196,12 +199,53 @@ internal sealed class CodeSession : IDisposable
         var by = new AskedBy(null, 0, null);
         if (Follow() is { } read)
         {
-            by = AskedBy.Find(read, sent, document, questions.Claimed());
+            by = AskedBy.Find(read, sent, PendingAsk.Ask, document.FirstLine(), questions.Claimed());
         }
 
         var wait = questions.Add(document, by, asked);
         changed(Id);
         return wait;
+    }
+
+    /// <summary>
+    /// Gives the user the commands of <paramref name="document"/> to run, after the events the asker's transcript holds
+    /// now, where the window draws them.
+    /// </summary>
+    public CodeExecute Execute(ExecuteDocument document, DateTimeOffset given)
+    {
+        var by = new AskedBy(null, 0, null);
+        if (Follow() is { } read)
+        {
+            by = AskedBy.Find(read, sent, PendingAsk.Execute, document.FirstLine(), executes.Claimed());
+        }
+
+        var executed = executes.Add(document, by, given);
+        changed(Id);
+        return executed;
+    }
+
+    /// <summary>Starts a run of the commands <paramref name="id"/>, at the user's click; refused when there are none.</summary>
+    public CodeExecute Run(string? id)
+    {
+        var run = executes.Run(id);
+        changed(Id);
+        return run;
+    }
+
+    /// <summary>
+    /// The end of a run of commands the session gave, <paramref name="ran"/>: a command that failed reaches claude as the
+    /// user's next message, while the session runs; a run that succeeded sends nothing.
+    /// </summary>
+    public CodeExecute Ran(CodeExecuteRan ran)
+    {
+        var (ended, failed) = executes.Ran(ran);
+        if (failed is not null && running.State().Alive)
+        {
+            Say(failed, []);
+        }
+
+        changed(Id);
+        return ended;
     }
 
     /// <summary>Answers the request <paramref name="ask"/> with <paramref name="decision"/>; false when none of that id waits.</summary>

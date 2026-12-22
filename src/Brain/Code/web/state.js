@@ -33,8 +33,13 @@ export const state = {
   settings: { tools: true, brain: true, agents: 'flow', beside: false, stats: false, totals: 'together' },
   // The tab in view while the two are not side by side: 'conversation' or 'code', the workspace of the session's folder.
   view: 'conversation',
-  // The workspace of each folder that showed one, by the folder: { url } its frame opens on, or { problem }.
+  // The workspace of each folder that showed one, by the folder: { url } its frame opens on, with ready once its frame
+  // said it takes runs, or { problem }.
   workspaces: new Map(),
+  // The runs of commands the user started that wait for their folder's frame to be ready: each { folder, command, args }.
+  runs: [],
+  // The commands whose run the user started and the server has not numbered yet, each as its session's id and its own.
+  starting: new Set(),
   // Where the keys are: 'conversation', brain code's own, or 'workspace', the frame of the workspace in view.
   focus: 'conversation',
   // The selected text the Quote button offers to put in the composer, { text, top, left }, or null.

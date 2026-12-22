@@ -2,7 +2,9 @@
 // it reachable from the keys. It opens in a frame of brain code's window, its host, which shows a session's folder so;
 // it has no window of its own. Its keys work while the frame has the focus, and the panes show the focus line only
 // then. A key with Alt that no binding takes is the host's, such as the one that shows the conversation again, and goes
-// to it; so does word that the workspace ended.
+// to it; so does word that the workspace ended, and that it is ready for the host's commands. The host may execute only
+// the commands a plugin lets it, and only from the window that frames the workspace, at its own origin, which only the
+// origin the host's keyed launch named may be.
 //
 // The core is five things, and everything else is a plugin on them. The workspace holds all state: the root, the file
 // open, the focus, the layout and each plugin's own part. A command has a name, a title, a budget and a run against the
@@ -32,7 +34,9 @@ const RECORDS_KEPT = 400;
 // The foci that hold every key, as the plugins declare them: while the workspace is in one, only its own keys apply.
 const holding = new Set();
 // The sources a command is executed from.
-const FROM = { key: 'key', bar: 'bar', click: 'click', link: 'link', file: 'file', start: 'start' };
+const FROM = { key: 'key', bar: 'bar', click: 'click', link: 'link', file: 'file', start: 'start', host: 'host' };
+// The commands the host may execute, as the plugins let it.
+const hosted = new Set();
 
 // The workspace: all state there is. Each plugin keeps its own part under its name.
 const workspace = {
@@ -78,8 +82,8 @@ class Refusal extends Error {}
 
 // ---- Plugins ----
 
-// plugin({ name, state, commands, keys, holds, views, renderers, kinds, refresh, start, opened, tone, entries, marks })
-// adds a plugin. state becomes the workspace's part under name. A command is { name, title, budget, run(workspace,
+// plugin({ name, state, commands, keys, holds, hosted, views, renderers, kinds, refresh, start, opened, tone, entries,
+// marks }) adds a plugin. hosted lists the plugin's commands the host may execute, with the arguments it gives. state becomes the workspace's part under name. A command is { name, title, budget, run(workspace,
 // args) }; budget is in milliseconds, one frame unless it says, and Infinity for one that waits on the network. A key
 // is { key, focus, command, args(workspace), when(workspace) }; focus is tree, reader, bar, a plugin's own or * for
 // any. holds lists the plugin's own foci that hold every key, as a page over the whole window does: in one, only its
@@ -98,6 +102,7 @@ function plugin(added) {
   for (const command of added.commands || []) commands.set(command.name, command);
   keymap.push(...(added.keys || []));
   for (const focus of added.holds || []) holding.add(focus);
+  for (const name of added.hosted || []) hosted.add(name);
   views.push(...(added.views || []));
   renderers.push(...(added.renderers || []));
   for (const kind of added.kinds || []) kinds.set(kind.name, kind);
@@ -304,6 +309,16 @@ function tellHost(said) {
   window.parent.postMessage(said, host);
 }
 
+// A command the host asks for, executed only when it comes from the window that frames the workspace, at the origin
+// the browser says frames it, and only when a plugin lets the host execute it.
+function heardHost(event) {
+  if (window.parent === window || event.source !== window.parent) return;
+  if (event.origin !== location.ancestorOrigins?.[0]) return;
+  const said = event.data ?? {};
+  if (!hosted.has(said.command)) return;
+  execute(said.command, said.args ?? {}, FROM.host);
+}
+
 // The keys went into the frame, or out to the host's window: the panes' focus line follows them.
 function keysMoved(away) {
   if (workspace.away === away) return;
@@ -494,6 +509,8 @@ async function start() {
   listen();
   for (const starter of starters) await starter(workspace);
   await execute('workspace.refresh', { all: true }, FROM.start);
+  window.addEventListener('message', heardHost);
+  tellHost({ workspace: 'ready' });
 }
 
 window.addEventListener('pagehide', () => {

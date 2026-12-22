@@ -119,8 +119,25 @@ internal static unsafe partial class Pty
     /// <summary>Kills <paramref name="pid"/>; false when it is gone.</summary>
     public static bool End(int pid) => Signal(pid, Kill) == 0;
 
-    /// <summary>Waits until <paramref name="pid"/>, a child of this process, ended, and reaps it.</summary>
-    public static void Wait(int pid) => _ = WaitPid(pid, out _, 0);
+    /// <summary>
+    /// Waits until <paramref name="pid"/>, a child of this process, ended, reaps it, and gives its exit code as a shell
+    /// says it: its status, or 128 and the signal that killed it.
+    /// </summary>
+    public static int Wait(int pid)
+    {
+        if (WaitPid(pid, out var status, 0) != pid)
+        {
+            return -1;
+        }
+
+        var signal = status & 0x7f;
+        if (signal != 0)
+        {
+            return 128 + signal;
+        }
+
+        return (status >> 8) & 0xff;
+    }
 
     /// <summary>The path of the terminal's other side, as /dev/pts/3.</summary>
     private static string SideOf(SafeFileHandle master)

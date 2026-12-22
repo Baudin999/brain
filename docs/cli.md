@@ -39,7 +39,7 @@ one command's usage, flags, notes and examples. `--help` counts only right after
   [connector](#brain-connector), [connectors](#brain-connectors)
 - [Your yes, and the window](#your-yes-and-the-window): [land](#brain-land), [serve](#brain-serve), [ui](#brain-ui)
 - [Read a project](#read-a-project): [workspace](#brain-workspace)
-- [Work with agents](#work-with-agents): [code](#brain-code), [ask](#brain-ask)
+- [Work with agents](#work-with-agents): [code](#brain-code), [ask](#brain-ask), [execute](#brain-execute)
 - [Conversations](#conversations): [conversation](#brain-conversation), [dream](#brain-dream)
 - [Upkeep](#upkeep): [check](#brain-check), [voices](#brain-voices), [migrate](#brain-migrate), [init](#brain-init)
 - [Your use of brain](#your-use-of-brain): [stats](#brain-stats), [record](#brain-record)
@@ -108,6 +108,8 @@ Work with agents
                                       in a folder, here unless named.
   ask                                 Ask the user questions in brain code's window, as JSON on
                                       stdin; only in a brain code session.
+  execute                             Give the user commands to run from brain code's window, as
+                                      JSON on stdin; only in a session.
 
 Conversations
   conversation start <scope|project>  Start a conversation in personal, global or a project, with
@@ -955,6 +957,43 @@ With `wait` false it prints `brain ask: your questions <id> wait for the user in
 
 Exit 0; 1 outside a brain code session, with no running brain code window, or on a bad document.
 
+### brain execute
+
+Lets an agent in a brain code session give you commands to run, as one JSON document on stdin, which brain code's
+window draws in the conversation where they were given, each command as the line bash runs. It is for agents, not for
+you: outside a brain code session it refuses and the agent gives you the commands in prose.
+
+```
+brain execute < commands.json
+```
+
+It takes no arguments. The document is:
+
+```json
+{
+  "commands": ["scripts/dotnet-guard.sh build brain.slnx --nologo", "tests/run.sh"]
+}
+```
+
+| Field | Needed | What it holds |
+|---|---|---|
+| `commands` | yes, at least one | The command lines, in the order they run. None may be empty. |
+
+A field brain does not know is refused. A bad document is refused with every problem it has, one per line, before it
+reaches the window.
+
+It never waits. It prints `brain execute: your commands <id> wait for the user's click in brain code's window. ...` and
+returns. Nothing runs until you press Run. Run opens a new terminal in the workspace of the session's project and runs
+the commands there one at a time, each as bash would run the line you typed, in a login shell. The first that exits
+other than 0 stops them, and the shell stays open after them, in the folder and with the variables the commands left.
+Ctrl+C in a command stops it, which stops the chain with exit code 130. You may run the commands again.
+
+When a command fails, its command line, its exit code and the last 40 lines of its output, at most 4000 characters,
+reach the session as your next message. Commands that all succeed send nothing. Closing the terminal while they run
+sends nothing either.
+
+Exit 0; 1 outside a brain code session, with no running brain code window, or on a bad document.
+
 ## Conversations
 
 A conversation is one topic, talked through over days with an agent in brain's window, in sittings. Each lives in its
@@ -1284,8 +1323,8 @@ $ brain --project ~/Projects/lens subjects project
 | `BRAIN_MODEL_URL` | the urls each model pins | A mirror `install` downloads the embedding model from, at the same paths. The hashes stay pinned. |
 | `LOCAL_BIN` | `~/.local/bin` | Where `install` links `brain` when the binary was built from a checkout. |
 | `XDG_CONFIG_HOME` | `~/.config` | `install` links the data repo's `harness/guard` to `brain/guard` under it, when there is one. |
-| `BRAIN_CODE_SESSION` | none | Set by brain code's server in each session it runs, so `brain ask` finds its session. Do not set it yourself. |
-| `BRAIN_CODE_PROJECT` | none | Set by brain code's server in each session it runs, so `brain ask` finds its project's window. Do not set it yourself. |
+| `BRAIN_CODE_SESSION` | none | Set by brain code's server in each session it runs, so `brain ask` and `brain execute` find their session. Do not set it yourself. |
+| `BRAIN_CODE_PROJECT` | none | Set by brain code's server in each session it runs, so `brain ask` and `brain execute` find their project's window. Do not set it yourself. |
 | `HYPRLAND_INSTANCE_SIGNATURE` | none | Set by Hyprland. With it, `code` brings its open window forward through `hyprctl`; without it, `code` opens a fresh one. |
 
 One command is not in the help: `brain keep-agent`, the keeper brain puts between itself and every `claude` it starts,

@@ -85,8 +85,11 @@ internal sealed record WorkspaceLaunch(string Url);
 /// <summary>The number of a terminal the window opened.</summary>
 internal sealed record TerminalOpened(string Id);
 
-/// <summary>A terminal by its number, and what the window types into it, or the size it opens or resizes it to.</summary>
-internal sealed record TerminalCall(string? Id, string? Data, int Columns, int Rows);
+/// <summary>
+/// A terminal by its number, and what the window types into it, or the size it opens or resizes it to, with the
+/// commands a new one runs first as a chain, if any.
+/// </summary>
+internal sealed record TerminalCall(string? Id, string? Data, int Columns, int Rows, IReadOnlyList<string?>? Commands = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(TreeListing))]
@@ -104,4 +107,5 @@ internal sealed record TerminalCall(string? Id, string? Data, int Columns, int R
 [JsonSerializable(typeof(WorkspaceLaunch))]
 [JsonSerializable(typeof(TerminalOpened))]
 [JsonSerializable(typeof(TerminalCall))]
+[JsonSerializable(typeof(ChainEnd))]
 internal sealed partial class WorkspaceJson : JsonSerializerContext;

@@ -42,7 +42,7 @@ internal static class Help
         ("Edges", ["link", "unlink", "faded", "fold", "connector", "connectors"]),
         ("Your yes, and the window", ["land", "serve", "ui"]),
         ("Read a project", ["workspace"]),
-        ("Work with agents", ["code", "ask"]),
+        ("Work with agents", ["code", "ask", "execute"]),
         ("Conversations", ["conversation", "dream"]),
         ("Upkeep", ["check", "voices", "migrate", "init"]),
         ("Your use of brain", ["stats", "record"]),
@@ -236,6 +236,18 @@ internal static class Help
                 "A bad document, or one outside a brain code session, is refused before it reaches the window, with what is wrong.",
             ],
             Examples = ["brain ask < ask.json"],
+        },
+        new("execute", string.Empty, "Give the user commands to run from brain code's window, as JSON on stdin; only in a session.")
+        {
+            Notes =
+            [
+                "The JSON is {\"commands\": [\"...\", ...]}: one command line or more, run in order by bash in the session's project.",
+                "It never waits: it prints that the commands wait for the user's click and returns. Nothing runs until he clicks them.",
+                "A click opens a new terminal in the workspace of the session's project and runs the commands one at a time; the first that fails stops them. The shell stays open after them.",
+                "When a command fails, its command line, its exit code and the last of its output come to the session as the user's next message. Commands that all succeed send nothing.",
+                "A bad document, or one outside a brain code session, is refused before it reaches the window, with what is wrong.",
+            ],
+            Examples = ["brain execute < commands.json"],
         },
         new("conversation", "start <scope|project>", "Start a conversation in personal, global or a project, with its first sitting.")
         {

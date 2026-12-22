@@ -25,6 +25,7 @@ import { framesWanted, layoutOf, showView, toggleBeside } from '/views.js';
 import { askClose, cancelRename, confirmClose, keepOpen, pick, reload, rename, say, start, startRename } from '/sessions.js';
 import { askInterrupt, confirmInterrupt, confirmOf, endProcess, fold, folded, isEnding, isStopping, keepRunning } from '/turns.js';
 import { answer, dismiss, isAnswering, reply } from '/answers.js';
+import { isStarting, runCommands } from '/executes.js';
 import { back, openAgent, show, showQuestion } from '/agents.js';
 import { closePanel, openCall, setKind, setShows, setTotals, showQuestions, showSettings, toggleStats } from '/navigate.js';
 import { closeHistory, leavePast, readPast, showHistory } from '/past.js';
@@ -81,9 +82,15 @@ function conversationActions() {
   };
 }
 
+// The actions of the commands a session gave, wherever they are drawn.
+function commandActions() {
+  return { starting: isStarting, onRun: runCommands };
+}
+
 function sessionActions() {
   return {
     ...questionActions(),
+    ...commandActions(),
     ...conversationActions(),
     onSend: say,
     onClose: askClose,
@@ -104,7 +111,7 @@ function sessionActions() {
 }
 
 function agentActions() {
-  return { ...questionActions(), ...conversationActions(), onBack: back, onShow: show };
+  return { ...questionActions(), ...commandActions(), ...conversationActions(), onBack: back, onShow: show };
 }
 
 function mainView() {

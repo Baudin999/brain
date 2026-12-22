@@ -11,6 +11,7 @@ import { html, nothing } from '/lit-html.js';
 import { conversationView, toEndView } from '/components/conversation.js';
 import { asksView } from '/components/asks.js';
 import { sessionQuestionView } from '/components/session-question.js';
+import { sessionCommandsView } from '/components/session-commands.js';
 import { kindLabel, ranFor, clockOf } from '/components/agent-row.js';
 import { verdictView } from '/components/verdict.js';
 import { proseOf, trailView, trailLead, trailDetails } from '/components/trail.js';
@@ -122,11 +123,11 @@ function happenedView(view, asks, away, onToEnd) {
   `;
 }
 
-function conversationSection(conversation, agents, asks, { onAgent, onCall, selected, kinds, questions, questionView, away, onToEnd }) {
+function conversationSection(conversation, agents, asks, { onAgent, onCall, selected, kinds, questions, questionView, executes, executeView, away, onToEnd }) {
   return html`
     <div class="code-frame">
       <section id="conversation" class="code-scroll" aria-label="The agent's conversation">
-        ${conversationView(conversation, agents, { onAgent, onCall, selected, kinds, questions, questionView })}
+        ${conversationView(conversation, agents, { onAgent, onCall, selected, kinds, questions, questionView, executes, executeView })}
         ${conversation.found ? nothing : html`<p class="code-none">The agent has written nothing yet.</p>`}
         ${asks}
       </section>
@@ -148,10 +149,13 @@ export function agentPage(session, agent, view, conversation, agents, actions) {
   const permissions = asksView(session, session.asks.filter((ask) => ask.call === agent.id), { onAnswer, answering });
   const questions = session.questions.filter((asked) => asked.call === agent.id);
   const questionView = (asked) => sessionQuestionView(session, asked, actions);
-  // The agent's questions stand where they were asked in its conversation, and at the end of what happened.
-  const asks = html`${permissions}${questions.map(questionView)}`;
+  const executes = session.executes.filter((executed) => executed.call === agent.id);
+  const executeView = (executed) => sessionCommandsView(session, executed, actions);
+  // The agent's questions and commands stand where they were asked and given in its conversation, and at the end of
+  // what happened.
+  const asks = html`${permissions}${questions.map(questionView)}${executes.map(executeView)}`;
   let body = happenedView(view, asks, away, onToEnd);
-  if (agent.shows === 'conversation') body = conversationSection(conversation, agents, permissions, { onAgent, onCall, selected, kinds, questions, questionView, away, onToEnd });
+  if (agent.shows === 'conversation') body = conversationSection(conversation, agents, permissions, { onAgent, onCall, selected, kinds, questions, questionView, executes, executeView, away, onToEnd });
   let lead = nothing;
   if (view) lead = html`<p class="code-agent-lead">${leadOf(view)}</p>`;
   return html`

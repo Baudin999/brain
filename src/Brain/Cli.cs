@@ -37,6 +37,7 @@ internal static class Cli
             [WorkspaceCommand.Name] = WorkspaceCommand.Run,
             [CodeCommand.Name] = CodeCommand.Run,
             [AskCommand.Name] = AskCommand.Run,
+            [ExecuteCommand.Name] = ExecuteCommand.Run,
             [ConversationCommand.Name] = ConversationCommand.Run,
             [DreamCommand.Name] = DreamCommand.Run,
             [CheckCommand.Name] = CheckCommand.Run,

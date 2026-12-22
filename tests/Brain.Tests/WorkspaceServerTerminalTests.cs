@@ -97,6 +97,54 @@ public sealed partial class WorkspaceServerTests
         await Send(HttpMethod.Post, "/api/terminal/close", Json(new { id = "1" }), token: token, origin: server.Origin);
     }
 
+    /// <summary>
+    /// A terminal opened with commands runs them one at a time and stops at the first that fails; its stream says the
+    /// command the chain ended on, its exit code and the last of its output, and the shell stays open in the folder the
+    /// commands left.
+    /// </summary>
+    [Fact]
+    public async Task ATerminalOpenedWithCommandsRunsThemUntilOneFailsAndLeavesItsShell()
+    {
+        var token = await Trade(Code(await Launch()));
+        var id = await OpenTerminal(token, 80, 24, ["cd src", "echo \"made $((6*7))\"; false", "touch never"]);
+        using var stream = await TerminalOutput(token, id);
+        using var output = new StreamReader(await stream.Content.ReadAsStreamAsync());
+
+        using var chain = await Chained(output);
+        await Type(token, id, "echo \"now in $(pwd)\"\n");
+        var after = await Until(output, "the shell after the chain", (text) => text.Contains("now in " + Path.Combine(project, "src"), StringComparison.Ordinal));
+
+        Assert.Equal(2, chain.RootElement.GetProperty("at").GetInt32());
+        Assert.Equal(1, chain.RootElement.GetProperty("exit").GetInt32());
+        Assert.Equal("made 42", chain.RootElement.GetProperty("tail").GetString());
+        Assert.Contains("now in", after, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(project, "src", "never")));
+        await Send(HttpMethod.Post, "/api/terminal/close", Json(new { id }), token: token, origin: server.Origin);
+    }
+
+    /// <summary>
+    /// Commands reach a terminal only from the workspace's own page: an open with commands from another origin, or one
+    /// the browser marks as from another page, is refused and runs nothing.
+    /// </summary>
+    [Fact]
+    public async Task AForgedOpenWithCommandsFromAnotherOriginRunsNothing()
+    {
+        var token = await Trade(Code(await Launch()));
+        var forged = Json(new { columns = 80, rows = 24, commands = ForgedCommands });
+
+        var elsewhere = await Send(HttpMethod.Post, "/api/terminal/open", forged, token: token, origin: "http://evil.example");
+        var framer = await Send(HttpMethod.Post, "/api/terminal/open", forged, token: token, origin: Frame);
+        var crossSite = await SendFrom("cross-site", HttpMethod.Post, "/api/terminal/open", forged, token);
+        var sessionless = await Send(HttpMethod.Post, "/api/terminal/open", forged, origin: server.Origin);
+        await Task.Delay(500);
+
+        Assert.Equal(HttpStatusCode.Forbidden, elsewhere.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, framer.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, crossSite.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, sessionless.StatusCode);
+        Assert.False(File.Exists(Path.Combine(project, "forged")));
+    }
+
     [Fact]
     public async Task ATerminalThatIsNotOpenIsRefused()
     {
@@ -156,6 +204,33 @@ public sealed partial class WorkspaceServerTests
         }
     }
 
+    /// <summary>
+    /// The workspace executes a host's command only from the window that frames it: a message that comes from any other
+    /// window, here the page's own with no frame around it, opens no terminal and runs nothing.
+    /// </summary>
+    [WindowFact]
+    public async Task AMessageFromAWindowThatDoesNotFrameTheWorkspaceRunsNothing()
+    {
+        var window = await Headless.Open(await Launch().ConfigureAwait(false), Path.Combine(brain.Root, "chromium")).ConfigureAwait(false);
+        try
+        {
+            await window.Until("document.querySelectorAll('.row.tree').length > 0", "true").ConfigureAwait(false);
+            await window.Eval("window.postMessage({ command: 'terminal.open', args: { commands: ['touch forged'] } }, '*')").ConfigureAwait(false);
+            await Task.Delay(500).ConfigureAwait(false);
+
+            await window.Until("workspace.buffers.length + ' ' + workspace.records.filter((one) => one.source === 'host').length", "0 0").ConfigureAwait(false);
+            Assert.False(File.Exists(Path.Combine(project, "forged")));
+            Assert.Empty(window.Exceptions);
+        }
+        finally
+        {
+            await window.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>What a forged open would run, were it let: a file it leaves behind.</summary>
+    private static readonly string[] ForgedCommands = ["touch forged"];
+
     /// <summary>The text on the current terminal's screen and in its scrollback, as a script the window evaluates.</summary>
     private const string Screen =
         "(() => { const lines = terminalViews.get(workspace.current.id).term.buffer.active; let text = ''; "
@@ -189,9 +264,9 @@ public sealed partial class WorkspaceServerTests
     private const string FitSha256 = "ba3ea256ce0620a0992a197d6c9baea64823fc93d8da07a9e366ca9943c18527";
     private const string WebglSha256 = "b85f8d4b3e9756bebb757e3fe47134d70f03ea3d6b187624426d2e2b65dec06c";
 
-    private async Task<string> OpenTerminal(string token, int columns, int rows)
+    private async Task<string> OpenTerminal(string token, int columns, int rows, string[]? commands = null)
     {
-        var reply = await Send(HttpMethod.Post, "/api/terminal/open", Json(new { columns, rows }), token: token, origin: server.Origin).ConfigureAwait(false);
+        var reply = await Send(HttpMethod.Post, "/api/terminal/open", Json(new { columns, rows, commands }), token: token, origin: server.Origin).ConfigureAwait(false);
         Assert.Equal(HttpStatusCode.OK, reply.StatusCode);
         using var json = await Json(reply).ConfigureAwait(false);
         return json.RootElement.GetProperty("id").GetString()!;
@@ -225,6 +300,27 @@ public sealed partial class WorkspaceServerTests
         request.Headers.Add(WindowServer.SessionHeader, token);
         request.Headers.Add("Sec-Fetch-Site", site);
         return await client.SendAsync(request).ConfigureAwait(false);
+    }
+
+    /// <summary>What the terminal's stream says of how its chain ended; it fails after a wait.</summary>
+    private static async Task<JsonDocument> Chained(StreamReader output)
+    {
+        using var limit = new CancellationTokenSource(Wait);
+        var named = string.Empty;
+        while (await output.ReadLineAsync(limit.Token).ConfigureAwait(false) is { } line)
+        {
+            if (line.StartsWith("event: ", StringComparison.Ordinal))
+            {
+                named = line["event: ".Length..];
+            }
+
+            if (named == "chain" && line.StartsWith("data: ", StringComparison.Ordinal))
+            {
+                return JsonDocument.Parse(line["data: ".Length..]);
+            }
+        }
+
+        throw new InvalidOperationException("the terminal's stream ended before its chain did");
     }
 
     /// <summary>

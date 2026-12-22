@@ -1,0 +1,28 @@
+/* The commands: what an agent gives the user to run, a raised box with a bar at its start, as the question has, so it
+   stands out of the conversation it sits in. Its head is small muted type. Each command is a line of code on the
+   canvas, wrapped, in the order they run. Run sits at its foot beside a muted note of what happens or happened. The bar
+   is the focus color while they wait for a click, the rule color while they run, the yes color once every one
+   succeeded and the no color once one failed; starting, the box dims. */
+
+.commands {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--rule-strong);
+  border-left: 3px solid var(--focus);
+  border-radius: var(--radius-3);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+
+.commands[data-state="running"] { border-left-color: var(--rule-strong); box-shadow: none; }
+.commands[data-state="succeeded"] { border-left-color: var(--yes); box-shadow: none; }
+.commands[data-state="failed"] { border-left-color: var(--no); box-shadow: none; }
+.commands[data-state="starting"] { opacity: .6; }
+.commands-head { color: var(--muted); font: 600 var(--text-1)/1.4 var(--sans); letter-spacing: .04em; text-transform: uppercase; }
+.commands-list { display: grid; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.commands-line { margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-2); background: var(--canvas); color: var(--ink); font: var(--text-2)/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.commands-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.commands-note { flex: 1; margin: 0; color: var(--muted); font-size: var(--text-2); }

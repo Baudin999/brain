@@ -4,11 +4,11 @@
 // or under the cursor, focused, and disabled. components.css draws most; a component a module uses is drawn by its own
 // sheet in components/, and its head names that sheet. The option list, the model selector and the embedding model
 // picker are drawn here by their own functions, which their modules offer on window, and so are the markdown component,
-// the image viewer, and brain code's image thumbnail, file explorer, permission request, question, stop confirm,
-// process fold, agent row, agent flow, user message, agent message, trail step, Navarone signal, verdict, tool call,
-// tool run, information panel and tool detail, and the usage totals, composition bar, per-agent rows and quota both
-// windows draw what brain costs with. A component shown hovered carries data-hover and one shown focused data-focus,
-// which its sheet draws as the pointer's hover and the keys' focus.
+// the image viewer, and brain code's image thumbnail, file explorer, permission request, question, commands, stop
+// confirm, process fold, agent row, agent flow, user message, agent message, trail step, Navarone signal, verdict, tool
+// call, tool run, information panel and tool detail, and the usage totals, composition bar, per-agent rows and quota
+// both windows draw what brain costs with. A component shown hovered carries data-hover and one shown focused
+// data-focus, which its sheet draws as the pointer's hover and the keys' focus.
 'use strict';
 
 const STYLEBOOK = ':stylebook';
@@ -496,6 +496,19 @@ function demoQuestion(asked, answering = false, state = asked.state, choice = nu
   return h('div', { class: 'sb-pane sb-pane-wide' }, node);
 }
 
+// The commands an agent gave, as brain code's window draws them in a conversation: two that wait for the click, and
+// in each state a run leaves them.
+const DEMO_COMMANDS = { id: 'commands-1', commands: ['scripts/dotnet-guard.sh build brain.slnx --nologo', 'tests/run.sh'], state: 'open', runs: 0 };
+
+function demoCommands(state, starting = false) {
+  let shown = { ...DEMO_COMMANDS, state };
+  if (state !== 'open') shown = { ...shown, runs: 1 };
+  if (state === 'failed') shown = { ...shown, last: { at: 2, exit: 1 } };
+  if (state === 'succeeded') shown = { ...shown, last: { at: 2, exit: 0 } };
+  const view = commandsView(shown, { starting, onRun: () => {} });
+  return h('div', { class: 'sb-pane sb-pane-wide' }, templateNode(view));
+}
+
 // The stop confirm as the windows ask it: before an interrupt stops the agents a brain code session sent, and before
 // closing a chat stops what it started, a build that holds a slot among it; asking or stopping.
 const DEMO_STOPS = {
@@ -867,6 +880,10 @@ function componentsView() {
       stateRow('what it asks', [['options, recommended', demoQuestion(DEMO_QUESTIONS.options)], ['several, own words', demoQuestion(DEMO_QUESTIONS.multiple)], ['own words only', demoQuestion(DEMO_QUESTIONS.words)]]),
       stateRow('a choice', [['hover', demoQuestion(DEMO_QUESTIONS.options, false, 'open', { index: 1, attrs: { 'data-hover': '' } })], ['pressed', demoQuestion(DEMO_QUESTIONS.options, false, 'open', { index: 0, attrs: { 'aria-pressed': 'true' } })]]),
       stateRow('answered', [['answering', demoQuestion(DEMO_QUESTIONS.options, true)], ['answered', demoQuestion(DEMO_QUESTIONS.answered)], ['closed', demoQuestion(DEMO_QUESTIONS.options, false, 'closed')], ['ended', demoQuestion(DEMO_QUESTIONS.options, false, 'ended')]])),
+    h('section', { class: 'doc-section sb-group' },
+      h('h2', {}, 'Commands, .commands, shared/components/commands.css'),
+      stateRow('before the click', [['waiting', demoCommands('open')], ['starting', demoCommands('open', true)]]),
+      stateRow('a run', [['running', demoCommands('running')], ['succeeded', demoCommands('succeeded')], ['failed', demoCommands('failed')]])),
     h('section', { class: 'doc-section sb-group' },
       h('h2', {}, 'Stop confirm, .stop-confirm, shared/components/stop-confirm.css'),
       stateRow('what it stops', [['agents a session sent', demoStopConfirm(DEMO_STOPS.agents, false)], ['a build slot held', demoStopConfirm(DEMO_STOPS.chat, false)]]),

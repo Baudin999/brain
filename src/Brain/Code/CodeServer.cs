@@ -23,7 +23,9 @@ namespace Brain.Code;
 /// code reads nothing of it. A session's permission hook, <c>brain code --permission</c>, hands each request in through
 /// the keyed <c>/api/key/permission</c>, which answers once the user did, or deny once the session ended or a week went
 /// by. A session's <c>brain ask</c> hands its questions in through the keyed <c>/api/key/ask</c>, which answers at once
-/// for an agent that goes on, and once the user answered, or the session ended, for one that waits. The window hears on
+/// for an agent that goes on, and once the user answered, or the session ended, for one that waits. Its
+/// <c>brain execute</c> hands its commands in through the keyed <c>/api/key/execute</c>, which answers at once; the
+/// user's click starts a run, which the window hands to the workspace's frame, and the window says how the run ended. The window hears on
 /// its event stream which session changed, at most once each 50 ms, and which one a <c>brain code</c> started. Every
 /// call, each request with its answer, and each question with its answer, is a record in the project's <see
 /// cref="WindowLog"/> of <c>perf/code</c>.
@@ -50,7 +52,7 @@ internal sealed class CodeServer : IDisposable
     /// <summary>A conversation read past this many milliseconds is over its budget.</summary>
     private const double ReadBudgetMs = 100;
 
-    /// <summary>The most of a question's first line its records keep.</summary>
+    /// <summary>The most of a question's or a command's first line its records keep.</summary>
     private const int HeadlineLength = 80;
 
     /// <summary>Changes of one session within this long reach the window as one.</summary>
@@ -225,7 +227,8 @@ internal sealed class CodeServer : IDisposable
     /// <summary>
     /// The calls <c>brain code</c> makes with the key: read a session, start one, which the window then shows, bring
     /// the window forward, and hand in a permission request, which waits for the user's answer; and the call
-    /// <c>brain ask</c> makes, which hands in a session's questions.
+    /// <c>brain ask</c> makes, which hands in a session's questions, and <c>brain execute</c>'s, which hands in its
+    /// commands.
     /// </summary>
     // navarone: 0000181
     private void Keyed(HttpListenerRequest request, HttpListenerResponse response, string path)
@@ -246,6 +249,9 @@ internal sealed class CodeServer : IDisposable
                 break;
             case (Post, "/api/key/ask"):
                 Answering(response, () => Asked(Read(request, CodeJson.Default.CodeQuestionsIn)), CodeJson.Default.CodeQuestionsOut);
+                break;
+            case (Post, "/api/key/execute"):
+                Answering(response, () => Executed(Read(request, CodeJson.Default.CodeExecuteIn)), CodeJson.Default.CodeExecuteOut);
                 break;
             default:
                 Refuse(response, HttpStatusCode.NotFound, "no such call");
@@ -379,6 +385,12 @@ internal sealed class CodeServer : IDisposable
                 break;
             case "/api/dismiss":
                 Acting(response, () => Dismiss(request));
+                break;
+            case "/api/execute/run":
+                Answering(response, () => RunCommands(request), CodeJson.Default.CodeExecuteRun);
+                break;
+            case "/api/execute/ran":
+                Acting(response, () => Ran(request));
                 break;
             case "/api/attached-from":
                 Acting(response, () => AttachedFrom(request));
@@ -738,6 +750,44 @@ internal sealed class CodeServer : IDisposable
         return new CodeQuestionsOut(questions.Id, wait.Answers.GetAwaiter().GetResult());
     }
 
+    /// <summary>
+    /// Gives the user the commands a session's <c>brain execute</c> handed in, a record, and says at once that they wait
+    /// for his click. Refused for commands that are no good and a session the window does not have.
+    /// </summary>
+    private CodeExecuteOut Executed(CodeExecuteIn? given)
+    {
+        var document = ExecuteContract.Checked(given?.Execute);
+        var session = sessions.Of(given?.Session);
+        var executed = session.Execute(document, time.GetUtcNow());
+        records.Add("execute", $"{session.Id} {executed.Id} {Cut(document.FirstLine())}", 0, WindowRecord.Ok, null);
+        return new CodeExecuteOut(executed.Id);
+    }
+
+    /// <summary>
+    /// The user's click on a session's commands, a record: a new run of them, which the window hands to the workspace of
+    /// the session's folder to run in a new terminal.
+    /// </summary>
+    private CodeExecuteRun RunCommands(HttpListenerRequest request)
+    {
+        var clicked = Read(request, CodeJson.Default.CodeExecuteRef);
+        var session = sessions.Of(clicked?.Session);
+        var run = session.Run(clicked?.Execute);
+        records.Add("execute.run", $"{session.Id} {run.Id} {run.Runs}", 0, WindowRecord.Ok, null);
+        return new CodeExecuteRun(run.Runs, session.Cwd, run.Commands);
+    }
+
+    /// <summary>
+    /// How a run of a session's commands ended, as the workspace's terminal said, a record: a command that failed reaches
+    /// the session as the user's next message.
+    /// </summary>
+    private void Ran(HttpListenerRequest request)
+    {
+        var ran = Read(request, CodeJson.Default.CodeExecuteRan) ?? throw new BrainException("the end of a run names its session, its commands and its run");
+        var session = sessions.Of(ran.Session);
+        var ended = session.Ran(ran);
+        records.Add("execute.ran", $"{session.Id} {ended.Id} {ran.Run} {ended.State} {ran.At} {ran.Exit}", 0, WindowRecord.Ok, null);
+    }
+
     /// <summary>The user's answers to a session's open questions, each a record with how long its question waited for it.</summary>
     private void Reply(HttpListenerRequest request)
     {
@@ -776,13 +826,18 @@ internal sealed class CodeServer : IDisposable
     private static string Headline(string session, CodeQuestions questions, int at)
     {
         var text = questions.Questions[at].Text ?? string.Empty;
-        var line = text.Split('\n')[0];
+        return $"{session} {questions.Id} {at + 1} {Cut(text.Split('\n')[0])}";
+    }
+
+    /// <summary>The most of <paramref name="line"/> a record keeps.</summary>
+    private static string Cut(string line)
+    {
         if (line.Length > HeadlineLength)
         {
-            line = line[..HeadlineLength];
+            return line[..HeadlineLength];
         }
 
-        return $"{session} {questions.Id} {at + 1} {line}";
+        return line;
     }
 
     private bool Close(HttpListenerRequest request)

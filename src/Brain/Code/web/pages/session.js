@@ -7,13 +7,15 @@
 // subagents', waits under the conversation, where the session stands now. The questions the session asked the user
 // stand in its conversation where they were asked, and the open ones are listed over the composer, which never scrolls
 // away; a click on one shows it in the conversation. A question an agent the session sent asked stands in that agent's
-// view, and is listed over the composer with the agent's name.
+// view, and is listed over the composer with the agent's name. The commands the session gave the user to run stand in
+// its conversation where they were given, and run only at his press of Run.
 import { html, nothing } from '/lit-html.js';
 import { conversationView, toEndView } from '/components/conversation.js';
 import { composerView } from '/components/composer.js';
 import { asksView } from '/components/asks.js';
 import { openQuestionsView } from '/components/open-questions.js';
 import { sessionQuestionView } from '/components/session-question.js';
+import { sessionCommandsView } from '/components/session-commands.js';
 import { agentListView } from '/components/agent-list.js';
 import { processFoldView } from '/components/process-fold.js';
 import { statsPanelView } from '/components/stats-panel.js';
@@ -40,6 +42,8 @@ export function sessionPage(session, conversation, agents, actions) {
     onShowQuestion, away, onToEnd, onExplore, onChange, shows, stats, onTotals,
   } = actions;
   const questionView = (asked) => sessionQuestionView(session, asked, actions);
+  const executeView = (executed) => sessionCommandsView(session, executed, actions);
+  const own = { questions: session.questions.filter((asked) => !asked.call), executes: session.executes.filter((executed) => !executed.call) };
   return html`
     <header class="pane-head code-head">
       <div class="code-head-line">
@@ -56,7 +60,7 @@ export function sessionPage(session, conversation, agents, actions) {
       <div class="code-talk">
         <div class="code-frame">
           <section id="conversation" class="code-scroll" aria-label="Conversation">
-            ${conversationView(conversation, agents, { onAgent, onCall, selected, kinds, questions: session.questions.filter((asked) => !asked.call), questionView })}
+            ${conversationView(conversation, agents, { onAgent, onCall, selected, kinds, ...own, questionView, executeView })}
             ${conversation.found || session.problem ? nothing : html`<p class="code-none">Nothing said yet.</p>`}
             ${asksView(session, session.asks, { onAnswer, answering })}
             ${problemView(session)}

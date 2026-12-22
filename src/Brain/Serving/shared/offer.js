@@ -1,15 +1,16 @@
 // The shared components for the classic scripts of both windows, as globals: markdownView, through which a classic
 // script draws markdown, the image viewer's functions, which each window uses on the instance in its own state and the
-// Stylebook draws, the permission request, the question, the stop confirm, the process fold, the image thumbnail, the
-// file explorer, the agent row, the agent flow, the agent message, the trail step, the Navarone signal, the verdict,
-// the tool call, the tool run, the information panel and the tool detail, which brain code's window draws and the
-// Stylebook shows, the usage totals, composition bar, per-agent rows and quota, which both windows draw and the
+// Stylebook draws, the permission request, the question, the commands, the stop confirm, the process fold, the image
+// thumbnail, the file explorer, the agent row, the agent flow, the agent message, the trail step, the Navarone signal,
+// the verdict, the tool call, the tool run, the information panel and the tool detail, which brain code's window draws
+// and the Stylebook shows, the usage totals, composition bar, per-agent rows and quota, which both windows draw and the
 // Stylebook shows, and resolved, the token as the browser resolves it. Besides seam.js and lit.js, it is the only code
 // that writes to window.
 import { imageViewer, imageViewerDo, imageViewerKey, imageViewerKeys, imageViewerPaint, imageViewerView } from '/components/image-viewer.js';
 import { markdownView } from '/components/markdown.js';
 import { permissionRequestView } from '/components/permission-request.js';
 import { questionView } from '/components/question.js';
+import { commandsView } from '/components/commands.js';
 import { stopConfirmView } from '/components/stop-confirm.js';
 import { imageThumbView } from '/components/image-thumb.js';
 import { fileExplorer, fileExplorerShow, fileExplorerThumb, fileExplorerView } from '/components/file-explorer.js';
@@ -42,6 +43,7 @@ Object.assign(window, {
   imageViewerView,
   permissionRequestView,
   questionView,
+  commandsView,
   stopConfirmView,
   imageThumbView,
   fileExplorer,

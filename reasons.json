@@ -1381,11 +1381,11 @@
       "id": "0000176",
       "check": "control-coupling",
       "symbol": "brain::Brain.Code.CodeServer.Acts(HttpListenerRequest, HttpListenerResponse, string)",
-      "fingerprint": "d0c22b5eecf0659603e5f53f9f6a7f375e6e71c15742651011e2093b9181ebb0",
+      "fingerprint": "5872da9e41d3aced28f506f689bdb4b6f957e60e6bf736d8ec8dc56e86a89277",
       "value": 1,
       "resolution": {
-        "reason": "Acts picks the window\u0027s action by the request\u0027s path, a route table with one call per case and no logic of its own; the path is the request\u0027s own, not a flag the caller chose. The rename joins the table as one more case.",
-        "fingerprint": "d0c22b5eecf0659603e5f53f9f6a7f375e6e71c15742651011e2093b9181ebb0",
+        "reason": "Acts picks the window\u0027s action by the request\u0027s path, a route table with one call per case and no logic of its own; the path is the request\u0027s own, not a flag the caller chose. The run of a session\u0027s commands and the end of a run join the table as two more cases.",
+        "fingerprint": "5872da9e41d3aced28f506f689bdb4b6f957e60e6bf736d8ec8dc56e86a89277",
         "value": 1
       }
     },
@@ -1437,12 +1437,12 @@
       "id": "0000181",
       "check": "cyclomatic",
       "symbol": "brain::Brain.Code.CodeServer.Keyed(HttpListenerRequest, HttpListenerResponse, string)",
-      "fingerprint": "644ddc5c8d6f7d8831d86b37e03555cc357d7b6202a40640004b50cb3bbe1a94",
-      "value": 16,
+      "fingerprint": "b788d903319f02fca0bb5a37ab0e391df5e511e107231068837d4ae4911254d1",
+      "value": 19,
       "resolution": {
-        "reason": "Keyed is the route table of the keyed calls: one arm per call, read a session, start one, raise the window, hand in a permission request, hand in a session\u0027s questions, and the refusal of any other. Its paths are the switch\u0027s arms and the tuple patterns they match on method and path; each arm is one call to the step that does the work. Raise moved here from the shared plumbing, since only brain code\u0027s window raises.",
-        "fingerprint": "644ddc5c8d6f7d8831d86b37e03555cc357d7b6202a40640004b50cb3bbe1a94",
-        "value": 16
+        "reason": "Keyed is the route table of the keyed calls: one arm per call, read a session, start one, raise the window, hand in a permission request, hand in a session\u0027s questions, hand in its commands, and the refusal of any other. Its paths are the switch\u0027s arms and the tuple patterns they match on method and path; each arm is one call to the step that does the work. brain execute\u0027s call joins it as one more arm.",
+        "fingerprint": "b788d903319f02fca0bb5a37ab0e391df5e511e107231068837d4ae4911254d1",
+        "value": 19
       }
     },
     {
@@ -1641,8 +1641,8 @@
       "id": "0000211",
       "check": "cyclomatic",
       "symbol": "brain::Brain.Code.CodeServer.Acts(HttpListenerRequest, HttpListenerResponse, string)",
-      "fingerprint": "d0c22b5eecf0659603e5f53f9f6a7f375e6e71c15742651011e2093b9181ebb0",
-      "value": 14,
+      "fingerprint": "5872da9e41d3aced28f506f689bdb4b6f957e60e6bf736d8ec8dc56e86a89277",
+      "value": 16,
       "resolution": {
         "reason": "Acts is the window\u0027s route table: one case per endpoint, each a call to the handler of that path, with no logic of its own. A case that closes an ask joins it, as every endpoint did before it; its count is the endpoints, and a table of them is read straight down.",
         "fingerprint": "441bf87acaa076fa2d26a240f9dde0a8844979fcd3d12ef43e418b445c24d640",
@@ -1734,22 +1734,6 @@
       "check": "split-complexity",
       "symbol": "brain::Brain.Code.CodeServer.CodeServer(string, string, string, string, ClaudeFiles, TextWriter, Func\u003Cstring, bool\u003E, Func\u003Cstring, bool\u003E, TimeProvider, OmarchyTheme, CodeBuild, Action, Func\u003Cstring, string\u003E)",
       "fingerprint": "77c2fbebda08832bc9ab92ca053181c5f727c3e2c99700106a3b3d46e5dca817",
-      "value": 12,
-      "resolution": null
-    },
-    {
-      "id": "0000228",
-      "check": "split-complexity",
-      "symbol": "brain::Brain.Code.AskedBy.Find(Transcript, SentAgents, AskDocument, IReadOnlySet\u003Cstring\u003E)",
-      "fingerprint": "ff7d1aa652303b17d198e6bfdb19e535632c4d90395e4420cfbe72c6e649dd62",
-      "value": 11,
-      "resolution": null
-    },
-    {
-      "id": "0000229",
-      "check": "split-complexity",
-      "symbol": "brain::Brain.Code.PendingAsk.In(IReadOnlyList\u003CCodeEvent\u003E, string, IReadOnlySet\u003Cstring\u003E)",
-      "fingerprint": "bf1dd1085016d064b864c182dcdb9c2f3e75325c6de2672fcddefc55acfbf83c",
       "value": 12,
       "resolution": null
     },
@@ -2213,11 +2197,11 @@
       "id": "0000279",
       "check": "lcom4",
       "symbol": "brain::Brain.Workspace.Pty",
-      "fingerprint": "a414c84fe5467be41ef4a925f18b4ff5db597fbca653df997483e7bbaccfd021",
+      "fingerprint": "41ddfa5325b74a144a85b791a19e39cb803572fb0b67c6af642f1de098228578",
       "value": 5,
       "resolution": {
-        "reason": "Pty is the few libc calls .NET lacks for a pseudo-terminal: posix_openpt, ptsname_r, ioctl, posix_spawn, read, write, kill and waitpid, each a static wrapper over one master fd or one pid. It holds no state, so lcom4 counts each call that shares no private helper as a job; they are one job, the terminal\u0027s system interface, as Children.Posix is the keeper\u0027s. Spreading the calls into Terminal would mix libc with the shell\u0027s lifetime.",
-        "fingerprint": "a414c84fe5467be41ef4a925f18b4ff5db597fbca653df997483e7bbaccfd021",
+        "reason": "Pty is the few libc calls .NET lacks for a pseudo-terminal, each a static wrapper over one master fd or one pid, with no state, so lcom4 counts each call that shares no private helper as a job; they are one job, the terminal\u0027s system interface. This change lets Wait give the exit code waitpid already reads, which the chain needs when its shell ends.",
+        "fingerprint": "41ddfa5325b74a144a85b791a19e39cb803572fb0b67c6af642f1de098228578",
         "value": 5
       }
     },
@@ -2233,12 +2217,12 @@
       "id": "0000281",
       "check": "split-complexity",
       "symbol": "brain::Brain.Workspace.Terminals.Answer(HttpListenerRequest, HttpListenerResponse, string)",
-      "fingerprint": "566706a6af92a618c1ac12c555a115748cf178b17f6b4165cd54da22195f0c25",
-      "value": 29,
+      "fingerprint": "4f8db981c7cd917955249de8eb9fa98f1d5506f52c5e4a57d4788697241d64cb",
+      "value": 32,
       "resolution": {
-        "reason": "Answer is the terminals\u0027 route: the guard against another page, the one GET, which streams, the guard that a POST names an origin, and Posted\u0027s table of four POSTs, each one call to the operation it names. Open, Write, Resize, Close and Stream are those operations, private because the route is the class\u0027s whole API; Find refuses a terminal that is not open and Fit a size out of range, each shared by two operations so the refusal reads the same and lives in one place. Inlining them into Answer would make one long method of five jobs, and splitting the route further would scatter a table that reads top to bottom.",
-        "fingerprint": "566706a6af92a618c1ac12c555a115748cf178b17f6b4165cd54da22195f0c25",
-        "value": 29
+        "reason": "Answer is the terminals\u0027 route: the guard against another page, the one GET, which streams, the guard that a POST names an origin, and Posted\u0027s table of four POSTs, each one call to the operation it names. Open, Write, Resize, Close and Stream are those operations; Find, Fit and Commands are the refusals of a terminal not open, a size out of range and an empty command, each a guard that names its rule. Commands joins as the open\u0027s check of the chain it is handed. Inlining them would make one long method of five jobs.",
+        "fingerprint": "4f8db981c7cd917955249de8eb9fa98f1d5506f52c5e4a57d4788697241d64cb",
+        "value": 32
       }
     },
     {
