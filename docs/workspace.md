@@ -53,7 +53,7 @@ workspace too (see [brain-code.md](brain-code.md#keys)).
 | reader | `j`, `k`, `Space`, `u`, `g`, `G` | scroll |
 | reader | `n`, `N` | step through its links |
 | reader | `Enter` | follow a link |
-| tree, reader | `]`, `[` | the next and the previous tab |
+| tree, reader | `]`, `[`, `1` to `9` | the next and the previous tab, or the tab by its place |
 | tree, reader | `x` | close the tab |
 | anywhere | `Tab` | move between the panes |
 | anywhere | `Backspace` | open the file before |
