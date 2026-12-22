@@ -11,7 +11,7 @@ const TABS = [
 
 function tab(each, shown, onShow) {
   return html`
-    <button class="row vertical" aria-current=${String(shown[each.view])} title=${`${each.label}, ${each.key}`} @click=${() => onShow(each.view)}>
+    <button class="tab vertical" aria-current=${String(shown[each.view])} title=${`${each.label}, ${each.key}`} @click=${() => onShow(each.view)}>
       ${each.label}
     </button>
   `;
@@ -25,10 +25,10 @@ export function viewStripView(shown, { beside, stats }, { onShow, onBeside, onSt
     <nav class="strip" aria-label="Views">
       ${TABS.map((each) => tab(each, shown, onShow))}
       <span class="strip-gap"></span>
-      <button class="row vertical" aria-pressed=${String(beside)} title="Side by side, Alt+V" @click=${onBeside}>
+      <button class="tab vertical" aria-pressed=${String(beside)} title="Side by side, Alt+V" @click=${onBeside}>
         Side by side
       </button>
-      <button class="row vertical" aria-pressed=${String(stats)} title="Statistics: tokens, cache and quota" @click=${onStats}>
+      <button class="tab vertical" aria-pressed=${String(stats)} title="Statistics: tokens, cache and quota" @click=${onStats}>
         Statistics
       </button>
     </nav>

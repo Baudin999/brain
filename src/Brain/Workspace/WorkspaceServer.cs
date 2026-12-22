@@ -31,6 +31,7 @@ internal sealed class WorkspaceServer
         ("/workspace.css", "workspace/workspace.css", WebAssets.Sheet),
         ("/core.js", "workspace/core.js", WebAssets.Script),
         ("/tree.js", "workspace/tree.js", WebAssets.Script),
+        ("/buffers.js", "workspace/buffers.js", WebAssets.Script),
         ("/reader.js", "workspace/reader.js", WebAssets.Script),
         ("/bar.js", "workspace/bar.js", WebAssets.Script),
         ("/help.js", "workspace/help.js", WebAssets.Script),

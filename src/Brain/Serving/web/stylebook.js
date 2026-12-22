@@ -144,17 +144,42 @@ function demoSwitch(kind, on, extra = {}) {
   );
 }
 
-// A row as the queue shows one, its title over its small print; a vertical row as the strip shows its tab.
+// A row as the queue shows one, its title over its small print.
 function demoRow(cls, attrs = {}) {
-  if (cls.includes('vertical')) {
-    return h('button', { class: cls, type: 'button', tabindex: '-1', ...attrs }, h('span', {}, 'Inbox'), h('span', { class: 'strip-count' }, '3'));
-  }
   return h(
     'button',
     { class: cls, type: 'button', tabindex: '-1', ...attrs },
     h('span', { class: 'queue-title' }, 'A write waits'),
     h('span', { class: 'queue-sub' }, '2 hours ago'),
   );
+}
+
+// A tab as the strip shows it, its label and its count; a horizontal one as a row of tabs shows it.
+function demoTab(cls, attrs = {}) {
+  if (cls.includes('vertical')) {
+    return h('button', { class: cls, type: 'button', tabindex: '-1', ...attrs }, h('span', {}, 'Inbox'), h('span', { class: 'strip-count' }, '3'));
+  }
+  return h('button', { class: cls, type: 'button', tabindex: '-1', ...attrs }, 'Fold.cs');
+}
+
+// A closable tab: the tab and its close control.
+function demoTabGroup(attrs = {}, closeAttrs = {}) {
+  return h(
+    'span',
+    { class: 'tab-group' },
+    demoTab('tab', attrs),
+    h('button', { class: 'tab-close', type: 'button', tabindex: '-1', 'aria-label': 'Close Fold.cs', ...closeAttrs }, '×'),
+  );
+}
+
+function tabStates(cls) {
+  return [
+    ['rest', demoTab(cls)],
+    ['hover', demoTab(cls, { 'data-hover': true })],
+    ['focus', demoTab(cls, { 'data-focus': true })],
+    ['current', demoTab(cls, { 'aria-current': 'true' })],
+    ['disabled', demoTab(cls, { disabled: true })],
+  ];
 }
 
 function rowStates(cls, current) {
@@ -937,6 +962,17 @@ function componentsView() {
       stateRow('pressed', [['rest', demoSwitch('group', 0)], ['hover', demoSwitch('group', 0, { 1: { 'data-hover': true } })]]),
       stateRow('checked', [['rest', demoSwitch('radio', 1)], ['disabled', demoSwitch('radio', 1, { 2: { disabled: true } })]])),
     h('section', { class: 'doc-section sb-group' },
+      h('h2', {}, 'Tab, .tab'),
+      stateRow('horizontal, in a row of tabs', tabStates('tab')),
+      stateRow('a row of tabs, .tabs', [['three open', h('div', { class: 'tabs' }, demoTabGroup(), demoTabGroup({ 'aria-current': 'true' }), demoTabGroup())]]),
+      stateRow('with its close', [
+        ['rest', demoTabGroup()],
+        ['current', demoTabGroup({ 'aria-current': 'true' })],
+        ['close hover', demoTabGroup({}, { 'data-hover': true })],
+        ['close focus', demoTabGroup({}, { 'data-focus': true })],
+      ]),
+      stateRow('vertical, a tab of the strip', [...tabStates('tab vertical'), ['pressed, a toggle on', demoTab('tab vertical', { 'aria-pressed': 'true' })]])),
+    h('section', { class: 'doc-section sb-group' },
       h('h2', {}, 'Row, .row'),
       stateRow('plain', rowStates('row queue-item', true)),
       stateRow('option', [
@@ -945,7 +981,6 @@ function componentsView() {
       ]),
       stateRow('compact', rowStates('row compact queue-item', false)),
       stateRow('menu', [['rest', demoRow('row menu queue-item')], ['focus', demoRow('row menu queue-item', { 'data-focus': true })], ['hover', demoRow('row menu queue-item', { 'data-hover': true })]]),
-      stateRow('vertical, a tab of the strip', [...rowStates('row vertical', true), ['pressed, a toggle on', demoRow('row vertical', { 'aria-pressed': 'true' })]]),
       stateRow('tree, a workspace’s', inPlace('sb-pane', [
         ['folder', demoTreeRow(0, 'src', true)],
         ['shut', demoTreeRow(0, 'docs', false)],

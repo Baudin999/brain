@@ -89,7 +89,7 @@ function gitHunkMarks(hunks) {
 // The marks of the file open, made afresh from the status and, for a file git tracks, its diff, which is read again only
 // when fresh says the file or git moved. A new file is marked whole in its state.
 async function gitMarks(ws, fresh) {
-  const file = ws.open;
+  const file = fileOf(ws);
   const entry = file && ws.git.byPath.get(file.path);
   if (!entry) {
     ws.git.marks = null;
@@ -153,7 +153,7 @@ async function gitReload(ws) {
 async function gitRefresh(ws, { all, paths, git }) {
   await gitStatus(ws);
   if (!ws.git.repo) return;
-  await gitMarks(ws, all || git || paths.includes(ws.open?.path));
+  await gitMarks(ws, all || git || paths.includes(ws.current?.path));
   if (!gitShown(ws)) return;
   const chosen = gitSelected(ws);
   await gitPatch(ws, all || git || paths.includes(chosen?.path));
@@ -200,7 +200,7 @@ async function gitScreen(ws) {
 async function gitEnter(ws) {
   ws.git.before = ws.focus === 'bar' ? 'tree' : ws.focus;
   ws.git.scrolled = {
-    path: ws.open?.path ?? null,
+    path: ws.current?.path ?? null,
     reader: document.getElementById('reader')?.scrollTop ?? 0,
     tree: document.querySelector('.ws-tree')?.scrollTop ?? 0,
   };
@@ -239,7 +239,7 @@ async function gitSide(ws, { side, path }) {
 // has changes not staged, or unstages it when all its changes are staged. The cursor stays on the place the file left.
 async function gitStage(ws, args) {
   const here = gitShown(ws) && !args.path;
-  let path = args.path ?? ws.open?.path ?? null;
+  let path = args.path ?? ws.current?.path ?? null;
   if (here) path = gitSelected(ws)?.path ?? null;
   const file = ws.git.byPath.get(path);
   if (!file) throw new Refusal(`${path ?? 'no file'} has no changes to stage`);
@@ -276,9 +276,9 @@ async function gitOpenFile(ws) {
 
 // Reads the diff of the file open: the screen opens on it, in the list that holds its changes.
 async function gitDiff(ws) {
-  if (!ws.open) throw new Refusal('no file is open');
-  const file = ws.git.byPath.get(ws.open.path);
-  if (!file) throw new Refusal(`${ws.open.path} has no changes against HEAD`);
+  if (!ws.current) throw new Refusal('no file is open');
+  const file = ws.git.byPath.get(ws.current.path);
+  if (!file) throw new Refusal(`${ws.current.path} has no changes against HEAD`);
   const side = file.unstaged ? 'unstaged' : 'staged';
   ws.git.side = side;
   ws.git.cursor[side] = file.path;
@@ -567,7 +567,7 @@ function gitPaintedBack(host) {
   if (!back || workspace.screen !== null) return;
   workspace.git.restore = null;
   const reader = host.querySelector('#reader');
-  if (reader && back.path === workspace.open?.path) reader.scrollTop = back.reader;
+  if (reader && back.path === workspace.current?.path) reader.scrollTop = back.reader;
   const tree = host.querySelector('.ws-tree');
   if (tree) tree.scrollTop = back.tree;
 }

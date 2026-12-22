@@ -105,8 +105,7 @@ button.chip:is(:hover, [data-hover]):not(:disabled) { background: var(--select);
    option is a listbox's entry, which the keys move a cursor over: aria-selected is the cursor and the pointer lights
    nothing, so one entry is lit at a time. A menu row is an entry of a menu the keys move focus over: the focus is its
    cursor and lights it as the pointer does, in place of the focus ring. A data-focus attribute draws that focus, so
-   the Stylebook can show it. A vertical row is a tab of the window's strip, its label turned a quarter left
-   to read upward; on a narrow window the strip lies flat and so does its tab. */
+   the Stylebook can show it. */
 
 .row {
   display: flex;
@@ -124,17 +123,50 @@ button.chip:is(:hover, [data-hover]):not(:disabled) { background: var(--select);
 
 .row:not(.option):is(:hover, [data-hover]):not(:disabled, [aria-disabled="true"]) { background: var(--select); }
 .row:is([aria-current="true"], [aria-selected="true"]) { background: var(--select); }
-.row:is([aria-current="true"], .vertical[aria-pressed="true"])::before { content: ""; position: absolute; inset: var(--sp-1) auto var(--sp-1) 0; width: 3px; border-radius: var(--radius-1); background: var(--accent, var(--focus)); }
+.row[aria-current="true"]::before { content: ""; position: absolute; inset: var(--sp-1) auto var(--sp-1) 0; width: 3px; border-radius: var(--radius-1); background: var(--accent, var(--focus)); }
 .row:is(:disabled, [aria-disabled="true"]) { opacity: .45; cursor: default; }
 .row.compact { padding: var(--sp-1) var(--sp-2); }
 .row.menu:is(:focus, [data-focus]) { background: var(--select); outline: none; }
-.row.vertical { align-items: center; gap: var(--sp-2); white-space: nowrap; writing-mode: vertical-rl; transform: rotate(180deg); padding: var(--sp-3) 0; color: var(--ink-soft); font-size: var(--text-2); }
-.row.vertical:is([aria-current="true"], [aria-pressed="true"]) { color: var(--ink); font-weight: 600; }
-.row.vertical:is([aria-current="true"], [aria-pressed="true"])::before { inset: var(--sp-1) 0 var(--sp-1) auto; }
 
-/* The strip: the tabs down a window's left edge, as an editor's side strip, each a vertical row; brain's window lists
-   its inboxes in it, and brain code a session's views. Its gap pushes what follows to its far end. A tab's label keeps to
-   one line, and a tab that toggles, rather than picks, is pressed while it is on. */
+/* The tab: one of a row of choices where one is current, as an editor's tabs, the one component of every tab in the
+   app. Horizontal it sits in a row across the top of a pane; hovered, or focused by the keys through a data-focus
+   attribute, it takes the select color, and the current one is bold with a bar of the accent along its foot. A
+   closable tab sits in a tab group with its close control, the tab's close, after it. Vertical it is a tab of a window's
+   strip, its label turned a quarter left to read upward, its bar along its inner edge; on a narrow window the strip
+   lies flat and so does its tab. A tab that toggles, rather than picks, is pressed while it is on, and takes the
+   current look. A tab's label keeps to one line. */
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  position: relative;
+  min-width: 0;
+  border: 0;
+  border-radius: var(--radius-2);
+  background: none;
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--ink-soft);
+  font-size: var(--text-2);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab:is(:hover, :focus-visible, [data-hover], [data-focus]):not(:disabled) { background: var(--select); outline: none; }
+.tab:is([aria-current="true"], [aria-pressed="true"]) { background: var(--select); color: var(--ink); font-weight: 600; }
+.tab:is([aria-current="true"], [aria-pressed="true"])::before { content: ""; position: absolute; inset: auto var(--sp-2) 0; height: 2px; border-radius: var(--radius-1); background: var(--accent, var(--focus)); }
+.tab:disabled { opacity: .45; cursor: default; }
+.tabs { display: flex; flex: none; overflow-x: auto; border-bottom: 1px solid var(--rule); background: var(--canvas); }
+.tab-group { display: flex; align-items: center; flex: none; max-width: 16rem; }
+.tab-group > .tab { overflow: hidden; text-overflow: ellipsis; }
+.tab-close { border: 0; border-radius: var(--radius-2); background: none; padding: 0 var(--sp-2); color: var(--muted); font-size: var(--text-2); cursor: pointer; }
+.tab-close:is(:hover, :focus-visible, [data-hover], [data-focus]) { background: var(--select); color: var(--ink); outline: none; }
+.tab.vertical { width: 100%; writing-mode: vertical-rl; transform: rotate(180deg); padding: var(--sp-3) 0; }
+.tab.vertical:is([aria-current="true"], [aria-pressed="true"])::before { inset: var(--sp-1) 0 var(--sp-1) auto; width: 3px; height: auto; }
+
+/* The strip: the tabs down a window's left edge, as an editor's side strip, each a vertical tab; brain's window lists
+   its inboxes in it, and brain code a session's views. Its gap pushes what follows to its far end. */
 
 .strip {
   display: flex;
@@ -148,8 +180,8 @@ button.chip:is(:hover, [data-hover]):not(:disabled) { background: var(--select);
 .strip-gap { flex: 1 1 auto; }
 
 @media (max-width: 760px) {
-  .row.vertical { writing-mode: horizontal-tb; transform: none; width: auto; padding: var(--sp-1) var(--sp-2); }
-  .row.vertical:is([aria-current="true"], [aria-pressed="true"])::before { inset: auto var(--sp-1) 0; width: auto; height: 3px; }
+  .tab.vertical { writing-mode: horizontal-tb; transform: none; width: auto; padding: var(--sp-1) var(--sp-2); }
+  .tab.vertical:is([aria-current="true"], [aria-pressed="true"])::before { inset: auto var(--sp-1) 0; width: auto; height: 3px; }
   .strip { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--rule); }
 }
 

@@ -231,7 +231,7 @@ function renderStrip() {
     state.sources.length
       ? h(
           'button',
-          { class: 'row vertical', disabled: state.asking, title: 'Run every source in sources.tsv again, F5', onclick: askAgain },
+          { class: 'tab vertical', disabled: state.asking, title: 'Run every source in sources.tsv again, F5', onclick: askAgain },
           h('span', { class: 'strip-ask' }, state.asking ? 'Asking' : 'Ask again'),
         )
       : null,
@@ -245,7 +245,7 @@ function stripItem(inbox) {
   return h(
     'button',
     {
-      class: 'row vertical',
+      class: 'tab vertical',
       'aria-current': String(inbox === shownInbox()),
       'data-failing': error ? 'true' : null,
       title: error || inbox.label,

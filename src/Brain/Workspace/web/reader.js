@@ -1,4 +1,4 @@
-// The reader: the file open, in the main pane, drawn by the renderer that takes it. Markdown reads as brain draws it,
+// The reader: the current buffer's file, in the main pane, drawn by the renderer that takes it. Markdown reads as brain draws it,
 // its mermaid diagrams drawn and its links to other files followed as commands. Code and any other text read plain, in
 // the monospace font, with no colouring by keyword, which leaves colour free for the marks the plugins give the file:
 // a marked run of code lines takes its tone's wash behind its text and a bar in the margin, a marked block of markdown
@@ -9,7 +9,8 @@
 const READER_STEP = 64;
 const READER_PAGE = 0.9;
 
-// What the reader drew last, so a file opened afresh starts at its top: the view's own memory, not the workspace's.
+// The buffer the reader drew last, so a buffer newly shown starts where it was left: the view's own memory, not the
+// workspace's.
 let readerShown = null;
 // Each file's markdown element, and each file's runs of lines, made once per read of it and its marks.
 const readerHtml = new WeakMap();
@@ -178,10 +179,10 @@ function readerProblem(file) {
 }
 
 function readerView(ws) {
-  if (!ws.open) {
+  const file = fileOf(ws);
+  if (!file) {
     return html`<p class="ws-empty">No file is open.</p>`;
   }
-  const file = ws.open;
   let body = html`<p class="ws-empty">${readerProblem(file)}</p>`;
   const renderer = rendererOf(file, ws);
   if (renderer) body = renderer.draw(file, ws);
@@ -191,12 +192,12 @@ function readerView(ws) {
   `;
 }
 
-// A file opened afresh starts at its top.
+// A buffer newly shown starts where the reader left it, at its top when it is new.
 function readerPainted(host) {
   const reader = host.querySelector('#reader');
   if (!reader) return;
-  if (workspace.open.path !== readerShown) reader.scrollTop = 0;
-  readerShown = workspace.open.path;
+  if (workspace.current !== readerShown) reader.scrollTop = workspace.current.scroll;
+  readerShown = workspace.current;
 }
 
 function readerScroll(ws, by) {

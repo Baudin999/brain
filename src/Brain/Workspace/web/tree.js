@@ -157,7 +157,7 @@ function treeRow(ws, row) {
         role="treeitem"
         tabindex="-1"
         aria-selected=${String(row.path === ws.tree.cursor)}
-        aria-current=${String(row.path === ws.open?.path)}
+        aria-current=${String(row.path === ws.current?.path)}
         aria-expanded=${row.dir ? String(row.open) : nothing}
         data-change=${toneOf(ws, row.path) ?? nothing}
         @click=${() => treeClick(row)}

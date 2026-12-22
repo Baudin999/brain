@@ -1,4 +1,4 @@
-// A workspace: one project folder, its file tree beside the file open in it, live as files change on disk, and all of
+// A workspace: one project folder, its file tree beside the buffers open in it, live as files change on disk, and all of
 // it reachable from the keys. It opens in a frame of brain code's window, its host, which shows a session's folder so;
 // it has no window of its own. Its keys work while the frame has the focus, and the panes show the focus line only
 // then. A key with Alt that no binding takes is the host's, such as the one that shows the conversation again, and goes
@@ -11,7 +11,7 @@
 // and the condition it takes from the workspace. A view draws from the workspace's state with lit-html and never
 // changes it; a click in a view executes a command. A plugin registers commands, keys, views and renderers, which turn
 // a file into a view, and what it knows of a path: its tone, such as changed, entries the folder lists not, such as a
-// deleted file, and the marks of the file open. A plugin may also own a screen: while the workspace shows it, it fills
+// deleted file, and the marks of the file the current buffer holds. A plugin may also own a screen: while the workspace shows it, it fills
 // the window and the tree and the reader are not drawn. The tree, the reader, the bar, the probe and git are plugins on
 // this same API, all from this codebase.
 //
@@ -38,7 +38,10 @@ const workspace = {
   session: null,
   root: '',
   name: '',
-  open: null,
+  // The buffers: each a file loaded into the workspace, { path, file, scroll }, in the order they were opened, and the
+  // one the reader draws, or null with none. A file is the server's read of it; scroll is where the reader left it.
+  buffers: [],
+  current: null,
   focus: 'tree',
   // The plugin whose screen fills the window, or null for the tree and the reader.
   screen: null,
@@ -82,7 +85,7 @@ class Refusal extends Error {}
 // refresh(workspace, changes) runs when files changed on disk or git moved, start(workspace) once the window has its
 // session and opened(workspace) once a file opened. tone(workspace, path) says what a path is, such as changed, or null;
 // entries(workspace, folder) lists entries a folder no longer holds on disk, such as a deleted file; marks(workspace,
-// file) gives the open file's marked lines, { lines: [{ from, to, tone }], gaps: [line] }, lines counted from 0 and a gap
+// file) gives the current file's marked lines, { lines: [{ from, to, tone }], gaps: [line] }, lines counted from 0 and a gap
 // before the line it names, or null.
 function plugin(added) {
   if (added.state) workspace[added.name] = added.state;
@@ -113,7 +116,7 @@ function entriesOf(ws, folder) {
   return entriers.flatMap((entrier) => entrier(ws, folder));
 }
 
-// The marks the plugins give the file open, or null.
+// The marks the plugins give the current buffer's file, or null.
 function marksOf(ws, file) {
   for (const marker of markers) {
     const marks = marker(ws, file);
@@ -334,20 +337,42 @@ function shut(message) {
 
 // ---- The core's own commands ----
 
-async function openFile(ws, { path }) {
+// The file the reader draws, or null when no buffer is current.
+function fileOf(ws) {
+  return ws.current?.file ?? null;
+}
+
+// Makes a buffer current, or none with null, keeping where the reader had the one it leaves, and lets the plugins know.
+async function showBuffer(ws, buffer) {
+  const reader = document.getElementById('reader');
+  if (ws.current && reader) ws.current.scroll = reader.scrollTop;
+  ws.current = buffer;
+  for (const opener of openers) await opener(ws);
+}
+
+// Loads a file into the buffer it already has, or into a new one after the others, and makes it current.
+async function openBuffer(ws, path) {
   const file = await ask(`/api/file?path=${encodeURIComponent(path)}`);
   ws.screen = null;
-  if (ws.open && ws.open.path !== path) ws.history.push(ws.open.path);
-  ws.open = file;
-  for (const opener of openers) await opener(ws);
+  let buffer = ws.buffers.find((one) => one.path === path);
+  if (!buffer) {
+    buffer = { path, file, scroll: 0 };
+    ws.buffers.push(buffer);
+  }
+  buffer.file = file;
+  await showBuffer(ws, buffer);
+}
+
+async function openFile(ws, { path }) {
+  const before = ws.current?.path;
+  await openBuffer(ws, path);
+  if (before && before !== path) ws.history.push(before);
 }
 
 async function back(ws) {
   const path = ws.history.pop();
   if (!path) throw new Refusal('nothing was open before');
-  ws.screen = null;
-  ws.open = await ask(`/api/file?path=${encodeURIComponent(path)}`);
-  for (const opener of openers) await opener(ws);
+  await openBuffer(ws, path);
 }
 
 // Files changed on disk, git moved, or a key asked: the open file reads again when it changed, and each plugin
@@ -356,7 +381,9 @@ async function refresh(ws, changes) {
   const all = changes.all !== false;
   const paths = changes.paths || [];
   const git = changes.git === true;
-  if (ws.open && (all || paths.includes(ws.open.path))) ws.open = await ask(`/api/file?path=${encodeURIComponent(ws.open.path)}`);
+  for (const buffer of ws.buffers) {
+    if (all || paths.includes(buffer.path)) buffer.file = await ask(`/api/file?path=${encodeURIComponent(buffer.path)}`);
+  }
   for (const refresher of refreshers) await refresher(ws, { all, paths, git });
 }
 
@@ -378,7 +405,7 @@ function toggleTree(ws) {
 }
 
 function statusView(ws) {
-  const open = ws.open ? ws.open.path : 'no file open';
+  const open = ws.current ? ws.current.path : 'no file open';
   return html`
     <span class="ws-name">${ws.name}</span>
     <span class="ws-path">${open}</span>

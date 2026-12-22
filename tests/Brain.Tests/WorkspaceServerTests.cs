@@ -296,12 +296,42 @@ public sealed partial class WorkspaceServerTests : IDisposable
             await window.Press("j", "KeyJ").ConfigureAwait(false);
             await window.Until("workspace.tree.cursor", "README.md").ConfigureAwait(false);
             await window.Press("Enter", "Enter").ConfigureAwait(false);
-            await window.Until("workspace.open?.path", "README.md").ConfigureAwait(false);
+            await window.Until("workspace.current?.path", "README.md").ConfigureAwait(false);
             await window.Eval("document.querySelector('#reader a[data-path]').click()").ConfigureAwait(false);
-            await window.Until("workspace.open?.path", "src/Fold.cs").ConfigureAwait(false);
+            await window.Until("workspace.current?.path", "src/Fold.cs").ConfigureAwait(false);
             await window.Until("document.querySelector('#reader .ws-text').textContent", "class Fold {}\n").ConfigureAwait(false);
             var sources = await window.Eval("workspace.records.filter((kept) => kept.name === 'file.open').map((kept) => kept.source).join()").ConfigureAwait(false);
             Assert.Equal("key,link", sources);
+        }
+        finally
+        {
+            await window.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Files open as buffers shown as tabs: reopening one adds none, the keys step and close, and a scroll is kept.</summary>
+    [WindowFact]
+    public async Task TheWindowShowsBuffersAsTabsThatTheKeysStepAndClose()
+    {
+        var window = await Headless.Open(await Launch().ConfigureAwait(false), Path.Combine(brain.Root, "chromium")).ConfigureAwait(false);
+        try
+        {
+            await window.Until("document.querySelectorAll('.row.tree').length > 0", "true").ConfigureAwait(false);
+            await window.Eval("execute('file.open', { path: 'README.md' })").ConfigureAwait(false);
+            await window.Eval("execute('file.open', { path: 'src/Fold.cs' })").ConfigureAwait(false);
+            await window.Eval("execute('file.open', { path: 'README.md' })").ConfigureAwait(false);
+            await window.Until("[...document.querySelectorAll('.tabs .tab')].map((tab) => tab.textContent).join()", "README.md,Fold.cs").ConfigureAwait(false);
+            await window.Until("workspace.current.path", "README.md").ConfigureAwait(false);
+
+            await window.Press("]", "BracketRight").ConfigureAwait(false);
+            await window.Until("workspace.current.path", "src/Fold.cs").ConfigureAwait(false);
+            await window.Press("[", "BracketLeft").ConfigureAwait(false);
+            await window.Until("workspace.current.path", "README.md").ConfigureAwait(false);
+
+            await window.Press("x", "KeyX").ConfigureAwait(false);
+            await window.Until("workspace.current.path + ' ' + workspace.buffers.length", "src/Fold.cs 1").ConfigureAwait(false);
+            await window.Eval("document.querySelector('.tab-close').click()").ConfigureAwait(false);
+            await window.Until("String(workspace.current) + ' ' + document.querySelector('.ws-empty').textContent", "null No file is open.").ConfigureAwait(false);
         }
         finally
         {

@@ -9,7 +9,7 @@ brain code's in [brain-code.md](brain-code.md).
 ## A session's folder
 
 Each session of [brain code](brain-code.md#a-sessions-folder-its-workspace) runs in a folder, and that folder has its
-workspace: its file tree on the left and the file open on the right, live as files change on disk. Sessions in the
+workspace: its file tree on the left and its open files on the right, as tabs, live as files change on disk. Sessions in the
 same folder share one workspace. brain code shows it in a tab of its own, or beside the conversation; there is no
 window of a workspace's own.
 
@@ -32,7 +32,11 @@ The tree lists a folder's entries once it is open, folders first, without `.git`
 git ignores. The reader draws markdown as brain's window does, mermaid diagrams included, and follows a link to another
 file. Code and other text read plain, in the monospace font with their line numbers, and with no colour by keyword. A
 binary file, or one over 2 MB, says so in place of its text. The server watches the folder through the system's file
-events, inotify on Linux, and never polls; the tree and the open file follow what changed.
+events, inotify on Linux, and never polls; the tree and the open files follow what changed.
+
+A file opens as a buffer, shown as a tab in a row across the top of the reader, in the order they were opened. Opening a
+file that has a buffer makes it current and never opens a second. A buffer is read only, keeps its own scroll position
+and lives as long as the workspace's frame does. A file gone from disk keeps its tab, and the reader says so.
 
 ## Keys
 
@@ -49,6 +53,8 @@ workspace too (see [brain-code.md](brain-code.md#keys)).
 | reader | `j`, `k`, `Space`, `u`, `g`, `G` | scroll |
 | reader | `n`, `N` | step through its links |
 | reader | `Enter` | follow a link |
+| tree, reader | `]`, `[` | the next and the previous tab |
+| tree, reader | `x` | close the tab |
 | anywhere | `Tab` | move between the panes |
 | anywhere | `Backspace` | open the file before |
 | anywhere | `Ctrl+B` | show or hide the tree |
