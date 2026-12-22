@@ -1897,11 +1897,11 @@
       "id": "0000245",
       "check": "cyclomatic",
       "symbol": "brain-installer::BrainInstaller.InstallerOptions.Parse(IReadOnlyList\u003Cstring\u003E, string)",
-      "fingerprint": "bf7e7eddbafefc2237ab3a4175b648d18e49c6be52182d6c4b5ef57cbba781a5",
+      "fingerprint": "fc0198adfc364261110c5330338327ad87f8f71ba801484a83ba35d16dc7c892",
       "value": 16,
       "resolution": {
-        "reason": "Parse is one case per flag the installer takes, each the same shape: preset one choice through Choice.Make, the parser the window\u0027s choose uses too. The paths are the flags.",
-        "fingerprint": "bf7e7eddbafefc2237ab3a4175b648d18e49c6be52182d6c4b5ef57cbba781a5",
+        "reason": "Parse is one case per flag: a flag without a value presets its one choice directly, and a flag with a value the user typed goes through Choice.Make, the parser the window\u0027s choose uses. The paths are the flags.",
+        "fingerprint": "fc0198adfc364261110c5330338327ad87f8f71ba801484a83ba35d16dc7c892",
         "value": 16
       }
     },
@@ -2165,11 +2165,11 @@
       "id": "0000273",
       "check": "split-complexity",
       "symbol": "brain-installer::BrainInstaller.Setup.StartInstall(CancellationToken)",
-      "fingerprint": "b8f3f5b29247c7be5f1acc9e6739676b4c494fbe352f4fc72157cc8fa789a5a2",
+      "fingerprint": "e059c48268da840efbb46678b2034ca88ffec12b8ef19f360feae691ed9c65c5",
       "value": 14,
       "resolution": {
-        "reason": "StartInstall admits and starts under one lock and runs none of the work itself. Install is the work it starts; Apply, Register, Restart and Store are that work\u0027s steps in order, and Shown, now with a branch for whose each change is, turns a preview into the text Apply compares, leaving out the timed backup name.",
-        "fingerprint": "b8f3f5b29247c7be5f1acc9e6739676b4c494fbe352f4fc72157cc8fa789a5a2",
+        "reason": "StartInstall admits and starts under one lock and hands the work the preview it admitted; it runs none of the work itself. Install is that work; Apply, Register, Restart and Store are its steps in order, and Shown turns a preview into the text Apply compares with what was admitted.",
+        "fingerprint": "e059c48268da840efbb46678b2034ca88ffec12b8ef19f360feae691ed9c65c5",
         "value": 14
       }
     },

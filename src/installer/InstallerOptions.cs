@@ -46,10 +46,10 @@ internal sealed record InstallerOptions(string? Settings, bool Publish, InstallC
                     publish = true;
                     break;
                 case "--user":
-                    presets = Choice.Make(presets, Choice.Development, "false", userHome);
+                    presets = presets with { Development = false };
                     break;
                 case "--development":
-                    presets = Choice.Make(presets, Choice.Development, "true", userHome);
+                    presets = presets with { Development = true };
                     break;
                 case "--harness-parts":
                     presets = Choice.Make(presets, Choice.Parts, Value(args, ref at), userHome);
@@ -61,22 +61,22 @@ internal sealed record InstallerOptions(string? Settings, bool Publish, InstallC
                     presets = Choice.Make(presets, Choice.Data, Value(args, ref at), userHome);
                     break;
                 case "--replace-claude-md":
-                    presets = Choice.Make(presets, Choice.KeepClaudeMd, "false", userHome);
+                    presets = presets with { KeepClaudeMd = false };
                     break;
                 case "--keep-claude-md":
-                    presets = Choice.Make(presets, Choice.KeepClaudeMd, "true", userHome);
+                    presets = presets with { KeepClaudeMd = true };
                     break;
                 case "--replace-settings":
-                    presets = Choice.Make(presets, Choice.KeepSettings, "false", userHome);
+                    presets = presets with { KeepSettings = false };
                     break;
                 case "--keep-settings":
-                    presets = Choice.Make(presets, Choice.KeepSettings, "true", userHome);
+                    presets = presets with { KeepSettings = true };
                     break;
                 case "--aot":
-                    presets = Choice.Make(presets, Choice.Aot, "true", userHome);
+                    presets = presets with { Aot = true };
                     break;
                 case "--jit":
-                    presets = Choice.Make(presets, Choice.Aot, "false", userHome);
+                    presets = presets with { Aot = false };
                     break;
                 case "--gmail":
                     presets = Choice.Make(presets, Choice.Gmail, Value(args, ref at), userHome);

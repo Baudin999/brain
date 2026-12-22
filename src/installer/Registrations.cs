@@ -14,14 +14,14 @@ internal sealed class Registrations(string checkout, string claudeHome, string u
     private const string Claude = "claude";
 
     /// <summary>The built server of the gmail plugin.</summary>
-    public string Server => Path.Combine(checkout, global::Brain.CheckoutLayout.Plugins, "gmail", "brain-gmail");
+    public string Server => Path.Combine(checkout, CheckoutLayout.Plugins, "gmail", "brain-gmail");
 
     /// <summary>The brain CLI of the checkout, which runs the build in cache/publish.</summary>
-    private string Brain => Path.Combine(checkout, "bin", "brain");
+    private string Cli => Path.Combine(checkout, "bin", "brain");
 
     /// <summary>True once brain and the server are built and the data repo is there, so a connection can be registered.</summary>
     public bool Ready(string brainHome) =>
-        File.Exists(Server) && File.Exists(Path.Combine(checkout, global::Brain.CheckoutLayout.Publish, "brain")) && Directory.Exists(brainHome);
+        File.Exists(Server) && File.Exists(Path.Combine(checkout, CheckoutLayout.Publish, "brain")) && Directory.Exists(brainHome);
 
     /// <summary>Registers the connection <paramref name="name"/> with Claude Code and with the brain at <paramref name="brainHome"/>, saying each step to <paramref name="said"/>.</summary>
     public async Task<bool> Register(string name, string brainHome, Action<string> said, CancellationToken cancel)
@@ -41,7 +41,7 @@ internal sealed class Registrations(string checkout, string claudeHome, string u
         }
 
         var variables = new Dictionary<string, string> { ["BRAIN_HOME"] = brainHome };
-        var code = await machine.Run(Brain, ["connector", "add", scheme, server], checkout, variables, said, cancel).ConfigureAwait(false);
+        var code = await machine.Run(Cli, ["connector", "add", scheme, server], checkout, variables, said, cancel).ConfigureAwait(false);
         return code == 0;
     }
 

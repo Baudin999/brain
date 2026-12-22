@@ -70,7 +70,6 @@ internal sealed class Setup
     private readonly Action changed;
     private InstallChoices choices;
     private InstallPreview? preview;
-    private string? admitted;
     private string? refusal;
     private string status = Choosing;
     private string? problem;
@@ -257,7 +256,10 @@ internal sealed class Setup
     }
 
     /// <summary>The choices the user must still make: replace or keep each file of his own the plan asks about.</summary>
-    private List<string> Asks() => [.. Own().Where(file => file.Kept is null).Select(file => file.Field)];
+    private List<string> Asks() => [.. Open().Select(file => file.Field)];
+
+    /// <summary>Each file of the user's own he has not yet said to replace or keep.</summary>
+    private List<OwnView> Open() => [.. Own().Where(file => file.Kept is null)];
 
     private InstallRequest Request()
     {
@@ -345,14 +347,14 @@ internal sealed class Setup
                 throw new InstallerException(refusal);
             }
 
-            var waiting = Own().Where(file => file.Kept is null).Select(file => file.Name).ToList();
+            var waiting = Open().Select(file => file.Name).ToList();
             if (waiting.Count > 0)
             {
                 throw new InstallerException("choose to replace or keep your own " + string.Join(" and ", waiting) + " first");
             }
 
-            Start(() => Install(cancel));
-            admitted = Shown(preview);
+            var admitted = Shown(preview);
+            Start(() => Install(admitted, cancel));
         }
     }
 
@@ -401,7 +403,7 @@ internal sealed class Setup
     /// then each working connection registered, a running window of this brain restarted on the new build, and the
     /// choices stored.
     /// </summary>
-    private async Task Install(CancellationToken cancel)
+    private async Task Install(string admitted, CancellationToken cancel)
     {
         lock (gate)
         {
@@ -416,7 +418,7 @@ internal sealed class Setup
                 await Build(cancel).ConfigureAwait(false);
             }
 
-            Apply();
+            Apply(admitted);
             await Register(cancel).ConfigureAwait(false);
             await Restart(cancel).ConfigureAwait(false);
             Store();
@@ -433,7 +435,7 @@ internal sealed class Setup
     /// Makes every change the user continued on. When the changes moved since, such as a file of his that appeared
     /// during the build, it changes nothing and shows them again.
     /// </summary>
-    private void Apply()
+    private void Apply(string admitted)
     {
         Plan();
         lock (gate)
