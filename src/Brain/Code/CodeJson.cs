@@ -88,8 +88,9 @@ internal sealed record CodeConversation(int From, IReadOnlyList<CodeEvent> Event
 /// One session as the window lists it: its id, which is Claude Code's session id, its agent and folder, whether its
 /// claude still runs and is answering, why it stopped, when it started, what runs under it, the permission requests
 /// that wait for the user, the questions it asked him through <c>brain ask</c>, open and answered, the commands it gave
-/// him to run through <c>brain execute</c>, and how many of the agents it sent still run. Its name is the title the user gave it with <c>/rename</c>, its prompt the first words he
-/// said, cut when long, and its title what the list heads it with: the name, or else the prompt's first words.
+/// him to run through <c>brain execute</c>, and how many of the agents it sent still run. Its name is the title the
+/// user gave it with <c>/rename</c>, its prompt the first words he said, cut when long, and its title what the list
+/// heads it with: the name, or else the prompt's first words.
 /// </summary>
 internal sealed record CodeSessionView(
     string Id,
@@ -442,6 +443,7 @@ internal sealed record CodeAgents(IReadOnlyList<string> Agents);
 [JsonSerializable(typeof(CodeExecuteRef))]
 [JsonSerializable(typeof(CodeExecuteRun))]
 [JsonSerializable(typeof(CodeExecuteRan))]
+[JsonSerializable(typeof(CodeExecuteStopped))]
 [JsonSerializable(typeof(CodeSentList))]
 [JsonSerializable(typeof(CodeAgentView))]
 [JsonSerializable(typeof(CodePastList))]

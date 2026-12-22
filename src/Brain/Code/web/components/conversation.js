@@ -1,17 +1,17 @@
 // The conversation component: a session's events, or an agent's it sent, drawn in the order they were said. The
 // conversation has two flows. The main flow is what the user and the agent say: the user's words and the agent's text,
 // markdown through the one markdownView, so mermaid is drawn too; a call that sends a message, to another agent or as
-// the agent's report, and a message another agent sent, as a validator's findings, both as the shared agent message;
-// an agent the session sent, the shared agent row, in the state the server says, which opens its own view. The second
-// flow is what the user inspects: the tool calls, the brain queries among them. Calls in a row with no main-flow event
+// the agent's report, and a message another agent sent, as a validator's findings, both as the shared agent message; an
+// agent the session sent, the shared agent row, in the state the server says, which opens its own view. The second flow
+// is what the user inspects: the tool calls, the brain queries among them. Calls in a row with no main-flow event
 // between them fold into one tool run, or stand as one tool call line when there is one; a click on a call asks the
-// information panel to show it, and the call's input and output are never drawn here. A kind the user turned off in
-// the settings is not drawn at all. The questions a session asked the
-// user and the commands it gave him to run stand among the events, where they were asked and given. The events are brain's own shape of them, from the server, never
-// text the component scrapes. The text the agent is writing now follows the events, drawn through the same markdownView
-// as it grows; once it is an event, that event takes the very element it was drawn in, so the text neither jumps nor
-// shows twice. A turn the user interrupted is a quiet line. The images the user's words carry are thumbnails under
-// them, which a click opens in the image viewer; those a tool's result carries show in the information panel.
+// information panel to show it, and the call's input and output are never drawn here. A kind the user turned off in the
+// settings is not drawn at all. The questions a session asked the user and the commands it gave him to run stand among
+// the events, where they were asked and given. The events are brain's own shape of them, from the server, never text
+// the component scrapes. The text the agent is writing now follows the events, drawn through the same markdownView as
+// it grows; once it is an event, that event takes the very element it was drawn in, so the text neither jumps nor shows
+// twice. A turn the user interrupted is a quiet line. The images the user's words carry are thumbnails under them,
+// which a click opens in the image viewer; those a tool's result carries show in the information panel.
 //
 // Component state: the drawn markdown of each event, kept so a redraw never draws it, or its diagrams, again, and the
 // live text last drawn with its element.

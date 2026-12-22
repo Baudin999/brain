@@ -6,7 +6,7 @@
 // This module is the window itself: it starts it, hears the server's event stream and ends it. The rest is in modules
 // of one concern each: state.js holds the global state and draw(), server.js the reads, viewport.js the panes' scrolling,
 // records.js the records and the window's problem, keys.js the keys, draw.js the drawing, and sessions.js, turns.js,
-// answers.js, executes.js, agents.js, views.js, navigate.js, past.js, images.js and quoting.js the actions.
+// answers.js, executes.js, frames.js, agents.js, views.js, navigate.js, past.js, images.js and quoting.js the actions.
 //
 // The server says on the window's event stream which session changed; the window then reads only the events past those
 // it has. Nothing an agent does picks a session or opens a page, and a new agent or round only marks its session. A
@@ -27,8 +27,8 @@ import { listenToKeys } from '/keys.js';
 import { paint } from '/draw.js';
 import { pick } from '/sessions.js';
 import { foldAway } from '/turns.js';
-import { focusMoved, heardFrame } from '/views.js';
-import { heardRun } from '/executes.js';
+import { focusMoved } from '/views.js';
+import { heardFrame } from '/frames.js';
 import { draggedOver, dropped, openImage, pasted } from '/images.js';
 import { readQuote } from '/quoting.js';
 
@@ -141,7 +141,6 @@ async function boot() {
   document.addEventListener('drop', dropped);
   document.addEventListener('click', clicked);
   window.addEventListener('message', heardFrame);
-  window.addEventListener('message', heardRun);
   window.addEventListener('blur', () => setTimeout(focusMoved));
   window.addEventListener('focus', focusMoved);
   document.addEventListener('focusin', focusMoved);

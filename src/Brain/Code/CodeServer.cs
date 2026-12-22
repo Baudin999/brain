@@ -25,10 +25,10 @@ namespace Brain.Code;
 /// by. A session's <c>brain ask</c> hands its questions in through the keyed <c>/api/key/ask</c>, which answers at once
 /// for an agent that goes on, and once the user answered, or the session ended, for one that waits. Its
 /// <c>brain execute</c> hands its commands in through the keyed <c>/api/key/execute</c>, which answers at once; the
-/// user's click starts a run, which the window hands to the workspace's frame, and the window says how the run ended. The window hears on
-/// its event stream which session changed, at most once each 50 ms, and which one a <c>brain code</c> started. Every
-/// call, each request with its answer, and each question with its answer, is a record in the project's <see
-/// cref="WindowLog"/> of <c>perf/code</c>.
+/// user's click starts a run, which the window hands to the workspace's frame, and the window says how the run ended,
+/// or that he closed its terminal first. The window hears on its event stream which session changed, at most once each
+/// 50 ms, and which one a <c>brain code</c> started. Every call, each request with its answer, and each question with
+/// its answer, is a record in the project's <see cref="WindowLog"/> of <c>perf/code</c>.
 /// <para>
 /// Once a newer build is published beside it, its window hears so and its session list says whether a reload waits for
 /// a session that runs. The user's reload, refused while one runs, hands every session on in <see cref="Handover"/>, and
@@ -391,6 +391,9 @@ internal sealed class CodeServer : IDisposable
                 break;
             case "/api/execute/ran":
                 Acting(response, () => Ran(request));
+                break;
+            case "/api/execute/stopped":
+                Acting(response, () => Stopped(request));
                 break;
             case "/api/attached-from":
                 Acting(response, () => AttachedFrom(request));
@@ -777,15 +780,28 @@ internal sealed class CodeServer : IDisposable
     }
 
     /// <summary>
-    /// How a run of a session's commands ended, as the workspace's terminal said, a record: a command that failed reaches
-    /// the session as the user's next message.
+    /// How a run of a session's commands ended, as the workspace's terminal said, a record: one that did not succeed
+    /// reaches the session as the user's next message. The end of a run no longer heard, one he started again, is a
+    /// record of a stale end and nothing more.
     /// </summary>
     private void Ran(HttpListenerRequest request)
     {
         var ran = Read(request, CodeJson.Default.CodeExecuteRan) ?? throw new BrainException("the end of a run names its session, its commands and its run");
         var session = sessions.Of(ran.Session);
-        var ended = session.Ran(ran);
-        records.Add("execute.ran", $"{session.Id} {ended.Id} {ran.Run} {ended.State} {ran.At} {ran.Exit}", 0, WindowRecord.Ok, null);
+        var state = session.Ran(ran)?.State ?? "stale";
+        records.Add("execute.ran", $"{session.Id} {ran.Execute} {ran.Run} {state} {ran.At} {ran.Exit}", 0, WindowRecord.Ok, null);
+    }
+
+    /// <summary>
+    /// The user closed a run's terminal before the commands ended, a record; the session hears nothing. A run no longer
+    /// heard is a record of a stale stop and nothing more.
+    /// </summary>
+    private void Stopped(HttpListenerRequest request)
+    {
+        var stopped = Read(request, CodeJson.Default.CodeExecuteStopped) ?? throw new BrainException("a stop names its session, its commands and its run");
+        var session = sessions.Of(stopped.Session);
+        var state = session.Stopped(stopped)?.State ?? "stale";
+        records.Add("execute.stopped", $"{session.Id} {stopped.Execute} {stopped.Run} {state}", 0, WindowRecord.Ok, null);
     }
 
     /// <summary>The user's answers to a session's open questions, each a record with how long its question waited for it.</summary>

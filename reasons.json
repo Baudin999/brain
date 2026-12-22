@@ -1381,11 +1381,11 @@
       "id": "0000176",
       "check": "control-coupling",
       "symbol": "brain::Brain.Code.CodeServer.Acts(HttpListenerRequest, HttpListenerResponse, string)",
-      "fingerprint": "5872da9e41d3aced28f506f689bdb4b6f957e60e6bf736d8ec8dc56e86a89277",
+      "fingerprint": "bf6158e8e4efb2a81bafc37dfd38aa449dcc56b21af5ba314f1f993ac3988530",
       "value": 1,
       "resolution": {
-        "reason": "Acts picks the window\u0027s action by the request\u0027s path, a route table with one call per case and no logic of its own; the path is the request\u0027s own, not a flag the caller chose. The run of a session\u0027s commands and the end of a run join the table as two more cases.",
-        "fingerprint": "5872da9e41d3aced28f506f689bdb4b6f957e60e6bf736d8ec8dc56e86a89277",
+        "reason": "Acts picks the window\u0027s action by the request\u0027s path, a route table with one call per case and no logic of its own; the path is the request\u0027s own, not a flag the caller chose. The run of a session\u0027s commands, the end of a run and the stop of one join the table as three more cases.",
+        "fingerprint": "bf6158e8e4efb2a81bafc37dfd38aa449dcc56b21af5ba314f1f993ac3988530",
         "value": 1
       }
     },
@@ -1641,8 +1641,8 @@
       "id": "0000211",
       "check": "cyclomatic",
       "symbol": "brain::Brain.Code.CodeServer.Acts(HttpListenerRequest, HttpListenerResponse, string)",
-      "fingerprint": "5872da9e41d3aced28f506f689bdb4b6f957e60e6bf736d8ec8dc56e86a89277",
-      "value": 16,
+      "fingerprint": "bf6158e8e4efb2a81bafc37dfd38aa449dcc56b21af5ba314f1f993ac3988530",
+      "value": 17,
       "resolution": {
         "reason": "Acts is the window\u0027s route table: one case per endpoint, each a call to the handler of that path, with no logic of its own. A case that closes an ask joins it, as every endpoint did before it; its count is the endpoints, and a table of them is read straight down.",
         "fingerprint": "441bf87acaa076fa2d26a240f9dde0a8844979fcd3d12ef43e418b445c24d640",

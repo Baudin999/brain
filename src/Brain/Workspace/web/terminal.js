@@ -6,6 +6,7 @@
 // The host, brain code's window, may execute terminal.open too, with commands an agent gave and the user pressed Run on:
 // the new terminal runs them one at a time before its shell is his, and stops at the first that fails. Once they ended,
 // the terminal's stream says how, and the workspace tells the host, which tells the agent of a command that failed.
+// Closing the tab before they ended tells the host the run stopped, and the agent hears nothing.
 //
 // A shell wants every key, so while a terminal is current the main pane's focus is the terminal's own, which holds the
 // keys: each goes to the shell but the terminal's few bindings, Alt+Escape, which leaves it for the tree, and Alt+] and
@@ -71,7 +72,12 @@ function terminalLeave(ws) {
   ws.focus = 'tree';
 }
 
+// Ends the terminal's shell. A run of the host's commands whose chain had not ended stops with it, which the host
+// hears; an end the shell says as it goes is not heard.
 function terminalClose(ws, buffer) {
+  const view = terminalViews.get(buffer.id);
+  if (buffer.ran && !view?.chained) tellHost({ workspace: 'stopped', ...buffer.ran });
+  if (view) view.closing = true;
   return ask('/api/terminal/close', { id: buffer.id });
 }
 
@@ -174,11 +180,14 @@ async function terminalListen(id, view) {
 function terminalHeard(id, view, event, data) {
   if (event === 'output') view.term.write(Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0)));
   if (event === 'ended') view.term.write('\r\n[the shell ended]\r\n');
-  if (event === 'chain') terminalRan(id, JSON.parse(data));
+  if (event === 'chain') terminalRan(id, view, JSON.parse(data));
 }
 
-// Tells the host how the commands it gave terminal id ended: the command they ended on, its exit code and its output.
-function terminalRan(id, end) {
+// Tells the host how the commands it gave terminal id ended: the command they ended on, its exit code and its output;
+// nothing once its tab is closing, since the host heard the run stopped.
+function terminalRan(id, view, end) {
+  view.chained = true;
+  if (view.closing) return;
   const buffer = workspace.buffers.find((one) => one.kind === TERMINAL_KIND && one.id === id);
   if (!buffer?.ran) return;
   tellHost({ workspace: 'ran', ...buffer.ran, at: end.at, exit: end.exit, tail: end.tail });

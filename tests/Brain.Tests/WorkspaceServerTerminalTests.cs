@@ -228,6 +228,39 @@ public sealed partial class WorkspaceServerTests
         }
     }
 
+    /// <summary>
+    /// A terminal of the host's commands tells the host how they ended, and closing its tab before they ended tells the
+    /// host the run stopped, and nothing of the shell's end after it; a tab closed after they ended tells it nothing more.
+    /// </summary>
+    [WindowFact]
+    public async Task ATerminalOfTheHostsCommandsTellsTheHostHowTheyEndedOrThatItsTabClosedFirst()
+    {
+        var window = await Headless.Open(await Launch().ConfigureAwait(false), Path.Combine(brain.Root, "chromium")).ConfigureAwait(false);
+        try
+        {
+            await window.Until("document.querySelectorAll('.row.tree').length > 0", "true").ConfigureAwait(false);
+            await window.Eval("window.told = []; tellHost = (said) => told.push(said.workspace + ' ' + said.run + ' ' + (said.exit ?? ''))").ConfigureAwait(false);
+
+            await window.Eval("execute('terminal.open', { commands: ['false'], ran: { session: 's', execute: 'commands-1', run: 1 } })").ConfigureAwait(false);
+            await window.Until("told.join()", "ran 1 1").ConfigureAwait(false);
+            await window.Eval("execute('buffer.close', {})").ConfigureAwait(false);
+            await window.Until("workspace.buffers.length", "0").ConfigureAwait(false);
+
+            await window.Eval("execute('terminal.open', { commands: ['sleep 60'], ran: { session: 's', execute: 'commands-1', run: 2 } })").ConfigureAwait(false);
+            await window.Until("terminalViews.size", "1").ConfigureAwait(false);
+            await window.Eval("execute('buffer.close', {})").ConfigureAwait(false);
+            await window.Until("workspace.buffers.length", "0").ConfigureAwait(false);
+            await Task.Delay(500).ConfigureAwait(false);
+
+            await window.Until("told.join()", "ran 1 1,stopped 2 ").ConfigureAwait(false);
+            Assert.Empty(window.Exceptions);
+        }
+        finally
+        {
+            await window.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
     /// <summary>What a forged open would run, were it let: a file it leaves behind.</summary>
     private static readonly string[] ForgedCommands = ["touch forged"];
 

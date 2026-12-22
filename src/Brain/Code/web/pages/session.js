@@ -43,7 +43,8 @@ export function sessionPage(session, conversation, agents, actions) {
   } = actions;
   const questionView = (asked) => sessionQuestionView(session, asked, actions);
   const executeView = (executed) => sessionCommandsView(session, executed, actions);
-  const own = { questions: session.questions.filter((asked) => !asked.call), executes: session.executes.filter((executed) => !executed.call) };
+  const questions = session.questions.filter((asked) => !asked.call);
+  const executes = session.executes.filter((executed) => !executed.call);
   return html`
     <header class="pane-head code-head">
       <div class="code-head-line">
@@ -60,7 +61,7 @@ export function sessionPage(session, conversation, agents, actions) {
       <div class="code-talk">
         <div class="code-frame">
           <section id="conversation" class="code-scroll" aria-label="Conversation">
-            ${conversationView(conversation, agents, { onAgent, onCall, selected, kinds, ...own, questionView, executeView })}
+            ${conversationView(conversation, agents, { onAgent, onCall, selected, kinds, questions, questionView, executes, executeView })}
             ${conversation.found || session.problem ? nothing : html`<p class="code-none">Nothing said yet.</p>`}
             ${asksView(session, session.asks, { onAnswer, answering })}
             ${problemView(session)}

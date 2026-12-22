@@ -5,9 +5,10 @@ namespace Brain.Tests;
 
 /// <summary>
 /// brain execute in brain code's server: a session's commands wait in it for the user's click and nothing runs; a click
-/// starts a numbered run of them in the session's folder; a run that failed reaches claude as the user's next message
-/// with its command, its exit code and its output, and one that succeeded sends nothing; only the last run is heard,
-/// once; no page of another origin starts or ends a run; and in a real browser, Run runs the commands in a terminal of
+/// starts a numbered run of them in the session's folder; a run that did not reach its last command with exit code 0
+/// reaches claude as the user's next message with its command, its exit code and its output, one that succeeded sends
+/// nothing, and one whose terminal he closed first stops and sends nothing; only the last run is heard, once, and any
+/// other end is dropped quietly; no page of another origin starts or ends a run; and in a real browser, Run runs the commands in a terminal of
 /// the session's workspace and the agent hears of the one that failed.
 /// </summary>
 public sealed partial class CodeServerTests
@@ -35,7 +36,7 @@ public sealed partial class CodeServerTests
         Assert.Equal(project, run.RootElement.GetProperty("folder").GetString());
         Assert.Equal("scripts/build.sh", run.RootElement.GetProperty("commands")[0].GetString());
         Assert.Equal(HttpStatusCode.NoContent, failed.StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, again.StatusCode);
         var ended = after.RootElement.GetProperty("sessions")[0].GetProperty("executes")[0];
         Assert.Equal("failed", ended.GetProperty("state").GetString());
         Assert.Equal(3, ended.GetProperty("last").GetProperty("exit").GetInt32());
@@ -45,6 +46,52 @@ public sealed partial class CodeServerTests
         Assert.Contains("\"execute\"", records, StringComparison.Ordinal);
         Assert.Contains("\"execute.run\"", records, StringComparison.Ordinal);
         Assert.Contains("\"execute.ran\"", records, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A run that ends with exit code 0 before its last command, as a command that exits the shell does, did not
+    /// succeed: the agent hears that the commands after it did not run.
+    /// </summary>
+    [Fact]
+    public async Task ARunThatEndsWithZeroBeforeItsLastCommandDidNotSucceed()
+    {
+        var token = await Trade(Code(windows[0]));
+        var id = await StartSession();
+        var given = await Json(await Send(HttpMethod.Post, "/api/key/execute", Json(new { session = id, execute = Commands("exit", "tests/run.sh") }), key: Key()));
+        var execute = given.RootElement.GetProperty("id").GetString()!;
+
+        await Send(HttpMethod.Post, "/api/execute/run", Json(new { session = id, execute }), token: token, origin: server.Origin);
+        await Send(HttpMethod.Post, "/api/execute/ran", Ran(id, execute, 1, 1, 0, string.Empty), token: token, origin: server.Origin);
+        var after = await Json(await Send(HttpMethod.Get, "/api/sessions", token: token));
+
+        Assert.Equal("failed", after.RootElement.GetProperty("sessions")[0].GetProperty("executes")[0].GetProperty("state").GetString());
+        Assert.True(SpinWait.SpinUntil(() => Said().Contains("command 1 of 2 ended the chain with exit code 0", StringComparison.Ordinal), Wait), Said());
+        Assert.Contains("The commands after it did not run.", Said(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The user closed a run's terminal before the commands ended: the commands say it stopped, the agent hears nothing,
+    /// and the shell's end that comes after is not heard.
+    /// </summary>
+    [Fact]
+    public async Task ARunWhoseTerminalWasClosedStopsAndTellsTheAgentNothing()
+    {
+        var token = await Trade(Code(windows[0]));
+        var id = await StartSession();
+        var given = await Json(await Send(HttpMethod.Post, "/api/key/execute", Json(new { session = id, execute = Commands("sleep 60") }), key: Key()));
+        var execute = given.RootElement.GetProperty("id").GetString()!;
+
+        await Send(HttpMethod.Post, "/api/execute/run", Json(new { session = id, execute }), token: token, origin: server.Origin);
+        var stopped = await Send(HttpMethod.Post, "/api/execute/stopped", Json(new { session = id, execute, run = 1 }), token: token, origin: server.Origin);
+        var late = await Send(HttpMethod.Post, "/api/execute/ran", Ran(id, execute, 1, 1, 129, "hung up"), token: token, origin: server.Origin);
+        var after = await Json(await Send(HttpMethod.Get, "/api/sessions", token: token));
+
+        Assert.Equal(HttpStatusCode.NoContent, stopped.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, late.StatusCode);
+        Assert.Equal("stopped", after.RootElement.GetProperty("sessions")[0].GetProperty("executes")[0].GetProperty("state").GetString());
+        await Task.Delay(300);
+        Assert.DoesNotContain("your commands", Said(), StringComparison.Ordinal);
+        Assert.Contains("execute.stopped", Records(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -63,7 +110,7 @@ public sealed partial class CodeServerTests
         var after = await Json(await Send(HttpMethod.Get, "/api/sessions", token: token));
 
         Assert.Equal(2, second.RootElement.GetProperty("run").GetInt32());
-        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, stale.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, beyond.StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, succeeded.StatusCode);
         Assert.Equal("succeeded", after.RootElement.GetProperty("sessions")[0].GetProperty("executes")[0].GetProperty("state").GetString());

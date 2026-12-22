@@ -30,7 +30,7 @@ internal sealed class SessionQuestions
     }
 
     /// <summary>Adds the questions of <paramref name="document"/>, asked at <paramref name="asked"/> by <paramref name="by"/>, after the first events of the asker's transcript that <paramref name="by"/> counts.</summary>
-    public QuestionsWait Add(AskDocument document, AskedBy by, DateTimeOffset asked)
+    public QuestionsWait Add(AskDocument document, CalledBy by, DateTimeOffset asked)
     {
         var answers = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (gate)

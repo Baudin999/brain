@@ -11,12 +11,14 @@ internal sealed record ChainEnd(int At, int Exit, string Tail);
 
 /// <summary>
 /// A chain of commands a terminal runs before its shell is the user's: a login bash runs them one at a time, each as
-/// bash reads a line the user typed, stops at the first that exits other than 0, and then becomes the user's login
-/// shell, in the folder and with the variables the commands left. Before each command it says the command's number, and
-/// once the chain ends its last command's number and exit code, each as an escape sequence the terminal draws nothing
-/// of, carrying a mark of the chain's own, so output that only looks like one is not taken for it. The watch reads those
-/// out of what the terminal says and keeps the output of the command that runs, so the chain's end carries the last of
-/// it, its escapes left out.
+/// bash reads a line the user typed, stops at the first that exits other than 0, and then execs a new login shell for
+/// the user. That shell runs the login profile again and keeps the folder and the exported variables the commands left,
+/// not their plain shell variables, functions or aliases. A command that ends the runner itself, as <c>exit</c> or
+/// <c>exec</c> does, ends the chain at that command, and no new shell starts. Before each command it says the command's
+/// number, and once the chain ends its last command's number and exit code, each as an escape sequence the terminal
+/// draws nothing of, carrying a mark of the chain's own, so output that only looks like one is not taken for it. The
+/// watch reads those out of what the terminal says and keeps the output of the command that runs, so the chain's end
+/// carries the last of it, its escapes left out.
 /// </summary>
 internal sealed partial class Chain
 {

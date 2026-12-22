@@ -7,7 +7,7 @@
 import { state, draw, sessionInView, viewsShown } from '/state.js';
 import { act } from '/records.js';
 import { ask } from '/server.js';
-import { workspaceFolderOf, workspaceFrameOf } from '/components/workspace-pane.js';
+import { workspaceFrameOf } from '/components/workspace-pane.js';
 
 // The keys of the strip, by the key's place, since Alt can change the letter a layout types: the conversation, the
 // code, and side by side.
@@ -82,18 +82,8 @@ export function viewKeyed(event) {
   return true;
 }
 
-// A workspace's frame says something: a key of the strip it holds no binding for, or that its workspace ended, which
-// then starts again the next time it shows.
-export function heardFrame(event) {
-  const host = document.getElementById('app');
-  const folder = workspaceFolderOf(host, event);
-  if (!folder) return;
-  const said = event.data ?? {};
-  if (said.workspace === 'key') {
-    viewKeyed(said);
-    return;
-  }
-  if (said.workspace !== 'ended') return;
+// The workspace of folder ended, and starts again the next time it shows.
+export function workspaceEnded(folder) {
   state.workspaces.set(folder, { problem: 'The workspace’s server stopped. Alt+W starts it again.' });
   draw();
 }

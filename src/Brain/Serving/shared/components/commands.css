@@ -1,8 +1,8 @@
 /* The commands: what an agent gives the user to run, a raised box with a bar at its start, as the question has, so it
    stands out of the conversation it sits in. Its head is small muted type. Each command is a line of code on the
    canvas, wrapped, in the order they run. Run sits at its foot beside a muted note of what happens or happened. The bar
-   is the focus color while they wait for a click, the rule color while they run, the yes color once every one
-   succeeded and the no color once one failed; starting, the box dims. */
+   is the focus color while they wait for a click, the rule color while they run or once stopped, the yes color once
+   every one succeeded and the no color once one failed; starting, the box dims. */
 
 .commands {
   display: grid;
@@ -17,7 +17,7 @@
   box-shadow: var(--shadow);
 }
 
-.commands[data-state="running"] { border-left-color: var(--rule-strong); box-shadow: none; }
+.commands:is([data-state="running"], [data-state="stopped"]) { border-left-color: var(--rule-strong); box-shadow: none; }
 .commands[data-state="succeeded"] { border-left-color: var(--yes); box-shadow: none; }
 .commands[data-state="failed"] { border-left-color: var(--no); box-shadow: none; }
 .commands[data-state="starting"] { opacity: .6; }

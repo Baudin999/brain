@@ -15,13 +15,12 @@ namespace Brain.Code;
 /// Every change goes to <c>changed</c>, and the agent's text to <c>streamed</c>. An interrupt ends the agent's turn and
 /// leaves the session alive. A tool call that would ask the user's permission waits in its <see cref="PermissionAsks"/>
 /// until he answers in the window; once the session ends or its turn is interrupted, each is denied. Its claude runs
-/// with <see cref="AskVariable"/> set to its id and <see cref="ProjectVariable"/> to its folder, so a <c>brain ask</c> it
-/// runs finds its project's window and its session there; what it asks stays in its <see cref="SessionQuestions"/>, and
-/// once the session ends, each open ask ends with it and goes to <c>unanswered</c>. The commands a <c>brain execute</c>
-/// it runs gives the user stay in its <see cref="SessionExecutes"/>, and a command of them that failed in his terminal
-/// reaches claude as his next message. A session that had ended when brain
-/// code reloaded on a new build comes back as it was shown: ended, with no claude, and its conversation read from its
-/// transcript.
+/// with <see cref="AskVariable"/> set to its id and <see cref="ProjectVariable"/> to its folder, so a <c>brain ask</c>
+/// it runs finds its project's window and its session there; what it asks stays in its <see cref="SessionQuestions"/>,
+/// and once the session ends, each open ask ends with it and goes to <c>unanswered</c>. The commands a
+/// <c>brain execute</c> it runs gives the user stay in its <see cref="SessionExecutes"/>, and a run of them that did
+/// not succeed in his terminal reaches claude as his next message. A session that had ended when brain code reloaded on
+/// a new build comes back as it was shown: ended, with no claude, and its conversation read from its transcript.
 /// </summary>
 internal sealed class CodeSession : IDisposable
 {
@@ -196,10 +195,10 @@ internal sealed class CodeSession : IDisposable
     /// </summary>
     public QuestionsWait AskQuestions(AskDocument document, DateTimeOffset asked)
     {
-        var by = new AskedBy(null, 0, null);
+        var by = new CalledBy(null, 0, null);
         if (Follow() is { } read)
         {
-            by = AskedBy.Find(read, sent, PendingAsk.Ask, document.FirstLine(), questions.Claimed());
+            by = CalledBy.Find(read, sent, PendingCall.Ask, document.FirstLine(), questions.Claimed());
         }
 
         var wait = questions.Add(document, by, asked);
@@ -213,10 +212,10 @@ internal sealed class CodeSession : IDisposable
     /// </summary>
     public CodeExecute Execute(ExecuteDocument document, DateTimeOffset given)
     {
-        var by = new AskedBy(null, 0, null);
+        var by = new CalledBy(null, 0, null);
         if (Follow() is { } read)
         {
-            by = AskedBy.Find(read, sent, PendingAsk.Execute, document.FirstLine(), executes.Claimed());
+            by = CalledBy.Find(read, sent, PendingCall.Execute, document.FirstLine(), executes.Claimed());
         }
 
         var executed = executes.Add(document, by, given);
@@ -233,18 +232,40 @@ internal sealed class CodeSession : IDisposable
     }
 
     /// <summary>
-    /// The end of a run of commands the session gave, <paramref name="ran"/>: a command that failed reaches claude as the
-    /// user's next message, while the session runs; a run that succeeded sends nothing.
+    /// The end of a run of commands the session gave, <paramref name="ran"/>: one that did not succeed reaches claude as
+    /// the user's next message, while the session runs; one that succeeded sends nothing. Null for the end of a run that
+    /// is no longer heard, which changes nothing.
     /// </summary>
-    public CodeExecute Ran(CodeExecuteRan ran)
+    public CodeExecute? Ran(CodeExecuteRan ran)
     {
-        var (ended, failed) = executes.Ran(ran);
+        var heard = executes.Ran(ran);
+        if (heard is null)
+        {
+            return null;
+        }
+
+        var (ended, failed) = heard.Value;
         if (failed is not null && running.State().Alive)
         {
             Say(failed, []);
         }
 
         changed(Id);
+        return ended;
+    }
+
+    /// <summary>
+    /// The user closed the terminal of a run of commands the session gave before they ended; claude is told nothing.
+    /// Null for a run that is no longer heard, which changes nothing.
+    /// </summary>
+    public CodeExecute? Stopped(CodeExecuteStopped stopped)
+    {
+        var ended = executes.Stopped(stopped.Execute, stopped.Run);
+        if (ended is not null)
+        {
+            changed(Id);
+        }
+
         return ended;
     }
 

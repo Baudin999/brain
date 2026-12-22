@@ -2,13 +2,14 @@
 // server numbers the run and says the session's folder and the commands, and the window hands them to the workspace of
 // that folder, in its frame, as its terminal.open command, which opens a new terminal that runs them. The code shows,
 // beside the conversation or in its place, since he asked to run something there. A frame takes a run only once it
-// said it is ready, and only at its own origin; a run waits until then. The frame says how the run ended, and the
-// window tells the server, which sends a command that failed to the session as his next message.
+// said it is ready, and only at its own origin; a run waits until then. The frame says how the run ended, or that he
+// closed its terminal first, through frames.js, and the window tells the server, which sends a run that did not succeed
+// to the session as his next message.
 import { state, draw } from '/state.js';
 import { act } from '/records.js';
 import { ask, readSessions } from '/server.js';
 import { openWorkspace, showView } from '/views.js';
-import { workspaceFolderOf, workspaceFrameOf } from '/components/workspace-pane.js';
+import { workspaceFrameOf } from '/components/workspace-pane.js';
 
 function runKey(session, executed) {
   return `${session.id} ${executed.id}`;
@@ -61,22 +62,28 @@ function handRuns() {
   state.runs = waiting;
 }
 
-// A workspace's frame says it is ready for runs, or how one ended, which the server hears.
-export function heardRun(event) {
-  const host = document.getElementById('app');
-  const folder = workspaceFolderOf(host, event);
-  if (!folder) return;
-  const said = event.data ?? {};
-  if (said.workspace === 'ready') {
-    const workspace = state.workspaces.get(folder);
-    if (workspace) workspace.ready = true;
-    handRuns();
-    return;
-  }
-  if (said.workspace !== 'ran') return;
+// The frame of folder is ready for runs: each that waits for it is handed to it.
+export function frameReady(folder) {
+  const workspace = state.workspaces.get(folder);
+  if (workspace) workspace.ready = true;
+  handRuns();
+}
+
+// A frame says how a run ended, which the server hears; the end of a run no longer heard changes nothing there.
+export function runEnded(said) {
   const ended = { session: said.session, execute: said.execute, run: said.run, at: said.at, exit: said.exit, tail: said.tail };
   act('execute.ran', `${said.session} ${said.execute} ${said.exit}`, null, async () => {
     await ask('/api/execute/ran', ended);
+    await readSessions();
+  });
+}
+
+// A frame says the user closed a run's terminal before the commands ended, which the server hears; the agent hears
+// nothing.
+export function runStopped(said) {
+  const stopped = { session: said.session, execute: said.execute, run: said.run };
+  act('execute.stopped', `${said.session} ${said.execute}`, null, async () => {
+    await ask('/api/execute/stopped', stopped);
     await readSessions();
   });
 }

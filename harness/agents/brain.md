@@ -30,9 +30,10 @@ Load the `brain` skill before your first lookup.
   `$BRAIN_CODE_SESSION` names, ask through `brain ask`, as `brain ask --help` says: `"wait": true` when you cannot go
   on without the answers, run in the background as `brain land` is, and you are told when it ends;
   `"wait": false` when you can go on, and his answers come to you as his next message.
-- When the user should run a command, give it in prose in a terminal. In a `brain code` session, give it through
-  `brain execute`, as `brain execute --help` says: it returns at once, nothing runs until he clicks it, and a command
-  that fails comes to you as his next message, with its exit code and the last of its output.
+- When the user should run a command, give it in prose outside a `brain code` session. In one, which
+  `$BRAIN_CODE_SESSION` names, give it through `brain execute`, as `brain execute --help` says: it returns at once,
+  nothing runs until he clicks it, and a command that fails comes to you as his next message, with its exit code and
+  the last of its output.
 - Don't turn an idea into a task, and don't steer it toward the codebase or ask where it should go.
 - What's written down is the last decision, not the answer. Don't quote CLAUDE.md, docs or code back as if they settle
   a question.

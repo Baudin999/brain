@@ -985,12 +985,16 @@ reaches the window.
 It never waits. It prints `brain execute: your commands <id> wait for the user's click in brain code's window. ...` and
 returns. Nothing runs until you press Run. Run opens a new terminal in the workspace of the session's project and runs
 the commands there one at a time, each as bash would run the line you typed, in a login shell. The first that exits
-other than 0 stops them, and the shell stays open after them, in the folder and with the variables the commands left.
-Ctrl+C in a command stops it, which stops the chain with exit code 130. You may run the commands again.
+other than 0 stops them, and a new login shell then starts in that terminal for you: it runs your login profile again
+and keeps the folder and the exported variables the commands left, but not their plain shell variables, functions or
+aliases. A command that ends the shell that runs them, as `exit` or `exec` does, stops them at that command whatever
+its exit code, and no new shell starts. Ctrl+C in a command stops it, which stops the chain with exit code 130. You may
+run the commands again.
 
-When a command fails, its command line, its exit code and the last 40 lines of its output, at most 4000 characters,
-reach the session as your next message. Commands that all succeed send nothing. Closing the terminal while they run
-sends nothing either.
+When the chain does not reach its last command with exit code 0, the command it ended on, its exit code, whether the
+commands after it did not run and the last 40 lines of its output, at most 4000 characters, reach the session as your
+next message. Commands that all succeed send nothing. Closing the terminal while they run sends nothing either; the
+commands then say you closed it.
 
 Exit 0; 1 outside a brain code session, with no running brain code window, or on a bad document.
 

@@ -5,8 +5,8 @@ brain's styling, in place of a terminal. It says how a session starts and moves 
 and its tool calls, how a session's folder shows as its workspace, how live text streams, how a turn is stopped, how
 images are attached, the jobs and permission requests a session raises, how an agent asks you questions with
 [`brain ask`](cli.md#brain-ask) and gives you commands to run with [`brain execute`](cli.md#brain-execute), how the
-agents a session sent are shown, the window's keys, and how the window's server reloads onto a new build. The agents themselves are described in [gates.md](gates.md#how-work-lands) and in
-`harness/agents`.
+agents a session sent are shown, the window's keys, and how the window's server reloads onto a new build. The agents
+themselves are described in [gates.md](gates.md#how-work-lands) and in `harness/agents`.
 
 ## Starting a session
 
@@ -296,9 +296,11 @@ commands one at a time and stops at the first that fails, then leaves you its sh
 [workspace.md](workspace.md#terminals)). The commands then say whether every one succeeded, or which failed and with
 what exit code.
 
-A command that fails reaches the session as your next message: its command line, its exit code, whether commands after
-it did not run, and the last 40 lines of its output. Commands that all succeed send nothing. A session that ended hears
-nothing, and its commands still run. Each command given, each run and how each ended is a record in `perf/code/`.
+A run that does not reach its last command with exit code 0 reaches the session as your next message: the command it
+ended on, its exit code, whether commands after it did not run, and the last 40 lines of its output. Commands that all
+succeed send nothing. Closing the terminal before they ended sends nothing either, and the commands say you closed it.
+The end of a run you started again before it ended is not heard. A session that ended hears nothing, and its commands
+still run. Each command given, each run and how each ended is a record in `perf/code/`.
 
 brain code's window reaches the workspace only through the workspace's frame: it posts the run to the frame at the
 frame's origin, and the workspace takes it only from the window that frames it, at the origin the browser says frames

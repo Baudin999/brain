@@ -3,12 +3,12 @@ using System.Text.RegularExpressions;
 namespace Brain.Code;
 
 /// <summary>
-/// A <c>brain ask</c> or <c>brain execute</c> Bash call in a transcript that has no result yet: the agent that made it
-/// still waits on it, or went on without waiting. <see cref="Call"/> is the Agent call that sent the agent whose transcript holds it, null for
-/// the session's own, <see cref="At"/> how many events that transcript holds, <see cref="Bash"/> the call's id and
-/// <see cref="Command"/> its command.
+/// A pending call of a session command: a <c>brain ask</c> or <c>brain execute</c> Bash call in a transcript that has
+/// no result yet, since the agent that made it still waits on it or went on without waiting. <see cref="Call"/> is the
+/// Agent call that sent the agent whose transcript holds it, null for the session's own, <see cref="At"/> how many
+/// events that transcript holds, <see cref="Bash"/> the call's id and <see cref="Command"/> its command line.
 /// </summary>
-internal sealed record PendingAsk(string? Call, int At, string Bash, string Command)
+internal sealed record PendingCall(string? Call, int At, string Bash, string Command)
 {
     /// <summary>A command line that runs <c>brain ask</c>.</summary>
     public static readonly Regex Ask = Of("ask");
@@ -17,8 +17,9 @@ internal sealed record PendingAsk(string? Call, int At, string Bash, string Comm
     public static readonly Regex Execute = Of("execute");
 
     /// <summary>
-    /// Whether the command holds <paramref name="lead"/>, as the ask's JSON writes it: a quote or a backslash in the
-    /// text shows escaped. A command that writes its JSON some other way, as \u escapes, holds nothing and stays unplaced.
+    /// Whether the command line holds <paramref name="lead"/>, as the JSON it hands in writes it: a quote or a
+    /// backslash in the text shows escaped. A command that writes its JSON some other way, as \u escapes, holds nothing
+    /// and stays unplaced.
     /// </summary>
     public bool Holds(string lead)
     {
@@ -35,10 +36,10 @@ internal sealed record PendingAsk(string? Call, int At, string Bash, string Comm
     /// The calls of <paramref name="command"/> waiting in <paramref name="events"/>, an agent's transcript, leaving out
     /// the calls in <paramref name="claimed"/>.
     /// </summary>
-    public static List<PendingAsk> In(IReadOnlyList<CodeEvent> events, string? call, Regex command, IReadOnlySet<string> claimed)
+    public static List<PendingCall> In(IReadOnlyList<CodeEvent> events, string? call, Regex command, IReadOnlySet<string> claimed)
     {
         var answered = events.Where(one => one.Kind == CodeEvent.Result && one.Id is not null).Select(one => one.Id!).ToHashSet(StringComparer.Ordinal);
-        var waiting = new List<PendingAsk>();
+        var waiting = new List<PendingCall>();
         foreach (var one in events)
         {
             if (one.Name != "Bash" || one.Id is null)
@@ -52,7 +53,7 @@ internal sealed record PendingAsk(string? Call, int At, string Bash, string Comm
                 continue;
             }
 
-            waiting.Add(new PendingAsk(call, events.Count, one.Id, line));
+            waiting.Add(new PendingCall(call, events.Count, one.Id, line));
         }
 
         return waiting;

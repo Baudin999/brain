@@ -56,9 +56,12 @@ the text shows without its colours.
 
 A terminal may open with a chain of commands, which [`brain execute`](cli.md#brain-execute) gives and brain code's
 window hands the workspace at your press of Run, as the arguments of `terminal.open`. Its login bash runs them one at a
-time, each as bash runs a line typed, printing each before it runs, and stops at the first that exits other than 0;
-then it becomes your login shell, in the folder and with the variables the commands left. Ctrl+C stops the command
-that runs and ends the chain with exit code 130, and the shell stays. Once the chain ended the terminal's stream says
+time, each as bash runs a line typed, printing each before it runs, and stops at the first that exits other than 0.
+Then a new login shell starts in its place: it runs your login profile again and keeps the folder and the exported
+variables the commands left, but not their plain shell variables, functions or aliases. A command that ends the bash
+that runs them, as `exit` or `exec` does, ends the chain at that command, and no new shell starts. Ctrl+C stops the
+command that runs and ends the chain with exit code 130, and the shell stays. Closing the tab before the chain ended
+tells brain code's window the run stopped. Once the chain ended the terminal's stream says
 the command it ended on, its exit code and its last 40 lines of output, without their escapes, and the workspace tells
 brain code's window.
 
