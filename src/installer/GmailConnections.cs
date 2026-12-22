@@ -249,12 +249,13 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
         {
             var state = StateOf(account);
             Busy(account, state);
-            if (!HasAccount(state))
+            var given = state.Email;
+            if (given is null || state.Project is null)
             {
                 throw new InstallerException($"give {account.Name} its Google account and Cloud project first");
             }
 
-            email = state.Email!;
+            email = given;
             client = state.Client ?? StoredClient(account, state) ?? throw new InstallerException($"{account.Name} has no OAuth client yet: create one and give it first");
             state.Busy = Waiting;
             state.Login = waiting;

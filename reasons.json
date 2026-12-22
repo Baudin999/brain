@@ -2253,12 +2253,12 @@
       "id": "0000283",
       "check": "split-complexity",
       "symbol": "brain-installer::BrainInstaller.GmailConnections.Login(string, CancellationToken)",
-      "fingerprint": "ce4d5d7a03456f59e8c36db097151f856d5f94ec18f0a3718f9bfebca88da965",
-      "value": 16,
+      "fingerprint": "6395de4409f1621115e792b6ff3a9df6ec381c8d415aba47de7c1d982392dfea",
+      "value": 17,
       "resolution": {
-        "reason": "Login runs one login in its order: claim the connection, wait on Google, keep the token, check it. Keep decides whether the token may be stored at all, and Refused, Unread and NeverBack put the three ways a login fails, a refusal, a profile that does not answer and no answer at all, into words with the page that fixes it; each is one outcome the window shows.",
-        "fingerprint": "ce4d5d7a03456f59e8c36db097151f856d5f94ec18f0a3718f9bfebca88da965",
-        "value": 16
+        "reason": "Login runs one login in its order: claim the connection, with its account and project resolved as plain locals, wait on Google, keep the token, check it. Keep decides whether the token may be stored at all, and Refused, Unread and NeverBack put the three ways a login fails into words with the page that fixes it; each is one outcome the window shows.",
+        "fingerprint": "6395de4409f1621115e792b6ff3a9df6ec381c8d415aba47de7c1d982392dfea",
+        "value": 17
       }
     },
     {
