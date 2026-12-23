@@ -72,8 +72,8 @@ The window has three sections, which `1`, `2` and `3` reach:
 Continue, or Enter, builds what is not built yet, makes every change, registers each Gmail connection that works,
 restarts a running window of this brain on the new build, and stores every choice. While it runs, the continue shows the
 step it is on and where each build target stands. When it cannot start, the reason shows beside it, and a replace or
-keep still to answer is brought into view. Enter in a text field belongs to that field; from anywhere else, a file field
-included, it is continue. It makes the changes you continued on and no others: when they moved during the build, such as
+keep still to answer is brought into view. Enter in a text field, on a summary, a select, a link or a button belongs to that element; from anywhere else, a file
+field included, it is continue. It makes the changes you continued on and no others: when they moved during the build, such as
 a CLAUDE.md of your own that appeared, it makes none and shows them again. No choice changes while a build or an install
 runs. Closing the window lets a running install finish, and the installer exits non-zero when the install failed or you
 stopped it with Ctrl-C.

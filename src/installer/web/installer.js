@@ -162,9 +162,13 @@ function keyName(event) {
 }
 
 // True when the key belongs to the element it was typed in: text typed in a field, or Enter and space on a button,
-// which press it. A file field takes no typing, so the keys go on to the keymap.
+// which press it. Enter on a summary, a select or a link does what that element does, and never starts the install.
+// A file field takes no typing, so the keys go on to the keymap.
 function ownKey(event) {
   const target = event.target;
+  // closest(), because the keyboard target of a summary is the summary itself but a link may wrap other elements.
+  const ownsEnter = target instanceof Element && target.closest('summary, select, a[href]') !== null;
+  if (event.key === 'Enter' && ownsEnter) return true;
   if (target instanceof HTMLTextAreaElement) return true;
   if (target instanceof HTMLInputElement) return target.type !== 'file';
   if (target instanceof HTMLButtonElement) return event.key === 'Enter' || event.key === ' ';
