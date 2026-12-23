@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Brain.Models;
 
 namespace Brain.Mail;
 
@@ -16,10 +17,8 @@ internal sealed record Classification(bool Alert, string Category, string Summar
     /// <summary>Stored, never shown.</summary>
     public const string Blocked = "blocked";
 
-    public const int MaxSummary = 400;
+    public const int MaxSummary = 240;
 
-    private const char Open = '{';
-    private const char Close = '}';
     private const string AlertProperty = "alert";
     private const string CategoryProperty = "category";
     private const string SummaryProperty = "summary";
@@ -35,23 +34,7 @@ internal sealed record Classification(bool Alert, string Category, string Summar
     /// </summary>
     public static Classification? Parse(string answer)
     {
-        ArgumentNullException.ThrowIfNull(answer);
-        var start = answer.IndexOf(Open, StringComparison.Ordinal);
-        var end = answer.LastIndexOf(Close);
-        if (start < 0 || end < start)
-        {
-            return null;
-        }
-
-        try
-        {
-            using var json = JsonDocument.Parse(answer[start..(end + 1)]);
-            return Read(json.RootElement);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
+        return AnswerJson.Read(answer, Read);
     }
 
     // navarone: 0000291

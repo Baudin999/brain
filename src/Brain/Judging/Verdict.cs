@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Brain.Models;
 
 namespace Brain.Judging;
 
@@ -10,8 +11,6 @@ namespace Brain.Judging;
 /// </summary>
 internal sealed record Verdict(bool Ok, string Reason)
 {
-    private const char Open = '{';
-    private const char Close = '}';
     private const string OkProperty = "ok";
     private const string ReasonProperty = "reason";
     private const string DuplicatesProperty = "duplicates";
@@ -38,22 +37,7 @@ internal sealed record Verdict(bool Ok, string Reason)
     /// </summary>
     public static Verdict? Parse(string answer)
     {
-        var start = answer.IndexOf(Open, StringComparison.Ordinal);
-        var end = answer.LastIndexOf(Close);
-        if (start < 0 || end < start)
-        {
-            return null;
-        }
-
-        try
-        {
-            using var json = JsonDocument.Parse(answer[start..(end + 1)]);
-            return Read(json.RootElement);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
+        return AnswerJson.Read(answer, Read);
     }
 
     private static Verdict? Read(JsonElement root)

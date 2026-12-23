@@ -2336,7 +2336,7 @@
       "fingerprint": "a2b9bfd841c351a01e33142a9f398b6667edb488c0db8f4afbd98970d452ff2b",
       "value": 13,
       "resolution": {
-        "reason": "A strict parse of a model answer about untrusted mail: each path is one refusal, a guard as a plain if in the order the doc comment names them, object, three fields, alert a boolean, category a string, category one of four, summary a string, summary one line of 1 to 400 characters, then one return. Split into helpers the same refusals would hide behind names and the reader would lose the whole contract at a glance (rule 4: guard, resolve, return).",
+        "reason": "A strict parse of a model answer about untrusted mail: each path is one refusal, a guard as a plain if in the order the doc comment names them, object, three fields, alert a boolean, category a string, category one of four, summary a string, summary one line of 1 to 240 characters, then one return. The cut of the JSON object out of the answer now lives in AnswerJson, shared with Verdict. Split into helpers the same refusals would hide behind names and the reader would lose the whole contract at a glance (rule 4: guard, resolve, return).",
         "fingerprint": "a2b9bfd841c351a01e33142a9f398b6667edb488c0db8f4afbd98970d452ff2b",
         "value": 13
       }
@@ -2357,11 +2357,11 @@
       "id": "0000293",
       "check": "split-complexity",
       "symbol": "brain::Brain.Commands.LookupCommand.Run(BrainEnv, IReadOnlyList\u003Cstring\u003E)",
-      "fingerprint": "4d9141a555fa2d48da5126a5365fea4612360f5c4247ed7b7ed406f89da50db0",
+      "fingerprint": "a5ff6db4df9f6e5612b0faa4ec4a8eacf95969120e90366f95b7dee3b3724567",
       "value": 11,
       "resolution": {
-        "reason": "Run is lookup\u0027s one flow, read top to bottom: the subject listing, the ranked hits, then the mail. The mail adds one decision, whether --subject is on, since mail carries no subject; its search and lines live in MailLookup, not here. The helpers each hold one named step: Tag(Node) adds 1, the idea tag; Terms(IReadOnlyList\u003Cstring\u003E) adds 1, the usage refusal; Visibility(string?) adds 1, the subject filter; Write(BrainEnv, List\u003CPlacedNode\u003E, List\u003Cstring\u003E, string) adds 2, the refs and the none line. Inlining them would put four concerns in one method.",
-        "fingerprint": "4d9141a555fa2d48da5126a5365fea4612360f5c4247ed7b7ed406f89da50db0",
+        "reason": "Write is void now and both paths of Run return ExitCodes.Ok themselves, as the validator asked. Run is lookup\u0027s one flow, top to bottom: the subject listing, the ranked hits, then the mail, whose one decision is whether --subject is on, since mail carries no subject; its search and lines live in MailLookup. Tag(Node) adds 1, the idea tag; Terms(IReadOnlyList\u003Cstring\u003E) adds 1, the usage refusal; Visibility(string?) adds 1, the subject filter; Write(BrainEnv, List\u003CPlacedNode\u003E, List\u003Cstring\u003E, string) adds 2, the refs and the none line. Inlining them would put four concerns in one method.",
+        "fingerprint": "a5ff6db4df9f6e5612b0faa4ec4a8eacf95969120e90366f95b7dee3b3724567",
         "value": 11
       }
     },

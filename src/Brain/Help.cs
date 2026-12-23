@@ -213,7 +213,7 @@ internal static class Help
             Notes =
             [
                 "Reads through brain-gmail, logged in to the account; the plugin holds the token. Only a thread that is new or has a new latest message goes to the judge's model, with no tools, the mail quoted as untrusted data.",
-                "Each thread prints one line: gmail-<account>:<thread-id>, [alert] when it needs you to act now, its category, important, info, junk or blocked, and its subject. A thread the model cannot classify prints failed and is not stored; any failure exits 1.",
+                "Each thread prints one line: gmail-<account>:<thread-id>, [alert] when it needs you to act now, its category, important, info, junk or blocked, and its subject. The summary it stores is at most 240 characters. A thread the model cannot classify prints failed and is not stored; any failure exits 1.",
                 "The store is the data repo's gitignored cache/email.sql3. It writes no node. brain lookup searches it.",
             ],
             Examples = ["brain mail sync work", "brain mail sync work --limit 50"],

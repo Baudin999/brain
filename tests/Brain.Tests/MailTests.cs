@@ -92,7 +92,7 @@ public sealed class MailTests : IDisposable
     }
 
     [Fact]
-    public void ASummaryOverFourHundredCharactersIsRefused()
+    public void ASummaryOverTwoHundredFortyCharactersIsRefused()
     {
         var summary = new string('a', Classification.MaxSummary + 1);
 

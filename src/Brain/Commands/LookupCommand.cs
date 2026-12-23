@@ -32,7 +32,8 @@ internal static class LookupCommand
         if (subject is not null && options.Positional.Count == 0)
         {
             List<PlacedNode> carriers = [.. graph.Nodes.Where(visible).OrderBy(node => node.Ref, StringComparer.Ordinal)];
-            return Write(env, carriers, [.. carriers.Select(node => node.Ref + Tag(node.Node) + Gap + node.Node.Title)], NoMatch);
+            Write(env, carriers, [.. carriers.Select(node => node.Ref + Tag(node.Node) + Gap + node.Node.Title)], NoMatch);
+            return ExitCodes.Ok;
         }
 
         var terms = Terms(options.Positional);
@@ -58,15 +59,13 @@ internal static class LookupCommand
     /// <summary>
     /// Writes one line per node, or <paramref name="none"/> when there is no node, and returns the refs.
     /// </summary>
-    private static int Write(BrainEnv env, List<PlacedNode> nodes, List<string> lines, string none)
+    private static void Write(BrainEnv env, List<PlacedNode> nodes, List<string> lines, string none)
     {
         env.Refs?.Return(nodes);
         foreach (var line in lines.DefaultIfEmpty(none))
         {
             env.Out.WriteLine(line);
         }
-
-        return ExitCodes.Ok;
     }
 
     /// <summary>Every node, or only those that carry <paramref name="subject"/> when one is asked.</summary>

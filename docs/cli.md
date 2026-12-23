@@ -908,9 +908,9 @@ independent fields and a summary:
 - `alert`: the thread needs you to act now.
 - the category, exactly one of `important` (worth reading), `info`, `junk` (LinkedIn is junk) and `blocked` (never
   shown).
-- the summary, one or two plain sentences.
+- the summary, one or two plain sentences, at most 240 characters.
 
-An answer with a category outside the four, no alert flag, any other field or a summary over 400 characters is
+An answer with a category outside the four, no alert flag, any other field or a summary over 240 characters is
 refused: the thread prints `<ref>  failed: <why>` and is not stored. Each other thread prints one line,
 `gmail-<account>:<thread-id>  [alert] <category>  <subject>`, with `[alert]` only when it is one; an unchanged thread
 prints what the store holds and costs no model call.

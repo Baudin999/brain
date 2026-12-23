@@ -66,7 +66,7 @@ internal sealed class GmailApi(HttpClient http, AccessTokens tokens)
             {
                 foreach (var thread in threads.EnumerateArray())
                 {
-                    ids.Add(thread.GetProperty("id").GetString() ?? string.Empty);
+                    ids.Add(Id(thread, "a listed thread"));
                 }
             }
         }
@@ -88,7 +88,7 @@ internal sealed class GmailApi(HttpClient http, AccessTokens tokens)
         {
             var payload = message.GetProperty("payload");
             messages.Add(new MailMessage(
-                message.GetProperty("id").GetString() ?? string.Empty,
+                Id(message, $"a message of thread {threadId}"),
                 MailHeaders.Of(payload, "From"),
                 MailHeaders.Of(payload, "To"),
                 MailHeaders.Of(payload, "Date"),
@@ -97,6 +97,17 @@ internal sealed class GmailApi(HttpClient http, AccessTokens tokens)
         }
 
         return new MailThread(threadId, messages);
+    }
+
+    /// <summary>The id of <paramref name="element"/>, refused when Gmail sent none: a missing id is never made up.</summary>
+    private static string Id(JsonElement element, string what)
+    {
+        if (!element.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String)
+        {
+            throw new GmailException($"Gmail sent {what} with no id");
+        }
+
+        return id.GetString()!;
     }
 
     /// <summary>GETs <paramref name="path"/>; a token Gmail refuses is refreshed once, and any other refusal is told.</summary>

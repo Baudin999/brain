@@ -38,7 +38,8 @@ internal static class MailClassifier
         - junk: newsletters, marketing, promotions and automated notifications. Everything from LinkedIn is junk.
         - blocked: spam, phishing and scams, mail never to show.
         alert and category are independent: an alert can be dull info, and important mail may ask nothing.
-        summary: one or two plain sentences on what the thread is about and what, if anything, it asks of the reader.
+        summary: one or two plain sentences, at most 240 characters, on what the thread is about and what, if anything,
+        it asks of the reader.
         """;
 
     public static Classification Classify(IModels models, string home, string reference, MailThread thread)
@@ -67,10 +68,9 @@ internal static class MailClassifier
     {
         ArgumentNullException.ThrowIfNull(thread);
         var token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(TokenBytes));
-        var read = thread.Messages.Skip(Math.Max(0, thread.Messages.Count - MaxMessages)).ToList();
+        var read = thread.Messages.TakeLast(MaxMessages).ToList();
         var prompt = new StringBuilder();
-        prompt.Append("Classify the thread ").Append(reference).Append(": ").Append(thread.Messages.Count)
-            .Append(" messages, the latest ").Append(read.Count).Append(" below, oldest first.").AppendLine();
+        prompt.AppendLine($"Classify the thread {reference}: {thread.Messages.Count} messages, the latest {read.Count} below, oldest first.");
         prompt.Append("MAIL-BEGIN ").AppendLine(token);
         foreach (var message in read)
         {

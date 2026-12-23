@@ -55,6 +55,21 @@ public sealed class ThreadsTests : IDisposable
         Assert.Equal("[]", Encoding.UTF8.GetString(output.ToArray()));
     }
 
+    [Fact]
+    public async Task AThreadOrMessageWithNoIdIsRefused()
+    {
+        google
+            .Answer(FakeGoogle.Gmail + "threads?maxResults=2", """{"threads":[{"id":"t1"}]}""")
+            .Answer(FakeGoogle.Gmail + "threads/t1?format=full", """{"id":"t1","messages":[{"payload":{}}]}""")
+            .Answer(FakeGoogle.Gmail + "threads?maxResults=1", """{"threads":[{"snippet":"x"}]}""");
+
+        var message = await Assert.ThrowsAsync<GmailException>(() => gmail.Newest(2, CancellationToken.None));
+        var thread = await Assert.ThrowsAsync<GmailException>(() => gmail.Newest(1, CancellationToken.None));
+
+        Assert.Equal("Gmail sent a message of thread t1 with no id", message.Message);
+        Assert.Equal("Gmail sent a listed thread with no id", thread.Message);
+    }
+
     [Theory]
     [InlineData("0", "limit is 0; it must be 1 to 50")]
     [InlineData("51", "limit is 51; it must be 1 to 50")]
