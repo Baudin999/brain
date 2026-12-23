@@ -61,7 +61,7 @@ public sealed partial class CodeServerTests
             var origin = Assert.Single(workspaces).Server.Origin;
             await window.Until($"document.querySelector('.code-workspace iframe').src.startsWith('{origin}/')", "true").ConfigureAwait(false);
             Assert.True(await WorkspaceListed().ConfigureAwait(false), "the workspace in the frame listed no folder");
-            await window.Until("[...document.querySelectorAll('.strip .tab.vertical')].map((tab) => tab.getAttribute('aria-current')).join()", "false,true,,").ConfigureAwait(false);
+            await window.Until("[...document.querySelectorAll('.strip .tab.vertical')].map((tab) => tab.getAttribute('aria-current')).join()", "false,true,,,").ConfigureAwait(false);
 
             await window.Eval(AltKey("v", "KeyV")).ConfigureAwait(false);
             await window.Until("document.querySelector('.code').dataset.view", "beside").ConfigureAwait(false);
