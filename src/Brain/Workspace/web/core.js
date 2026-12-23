@@ -26,6 +26,8 @@
 // The launch, the calls, the event stream and the theme go through the shared window.js, as brain code's do.
 'use strict';
 
+// The keys a new user needs first, as the status bar and the empty reader say them.
+const KEYS_HINT = '/ find · t terminal · Alt+h keys';
 const SESSION_KEY = 'workspace.session';
 const FRAME_MS = 1000 / 60;
 const RECORDS_SEND_MS = 10000;
@@ -462,7 +464,7 @@ function statusView(ws) {
     <span class="ws-name">${ws.name}</span>
     <span class="ws-path">${open}</span>
     ${ws.problem ? html`<span class="ws-problem" role="status">${ws.problem}</span>` : nothing}
-    <span class="ws-hint">/ find · t terminal · Alt+h keys</span>
+    <span class="ws-hint">${KEYS_HINT}</span>
   `;
 }
 
