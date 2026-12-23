@@ -316,7 +316,7 @@ function settingsView(view) {
         </div>
         <div class="field-row-controls">
           <input class="field mono installer-input" aria-label="Your personal files" .value=${choices.data}
-            @keydown=${(event) => { if (event.key === 'Enter') execute('choose', { field: 'data', value: event.target.value }); }}>
+            @change=${(event) => execute('choose', { field: 'data', value: event.target.value })}>
         </div>
       </div>
       ${changesView(settings)}
