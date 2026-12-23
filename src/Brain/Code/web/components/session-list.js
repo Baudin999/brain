@@ -89,7 +89,7 @@ function rowOf(session, selected, renaming, handlers) {
 
 export function sessionListView(sessions, selected, renaming, handlers) {
   if (sessions.length === 0) {
-    return html`<p class="code-none">No session yet. Start one below, or run brain code in a terminal.</p>`;
+    return html`<p class="code-none">No session yet. Start one below.</p>`;
   }
   return html`<ul class="code-sessions">${sessions.map((session) => rowOf(session, selected, renaming, handlers))}</ul>`;
 }
