@@ -112,7 +112,7 @@ internal static class Choice
 
     /// <summary>
     /// The connections, comma-separated, each its local name, lowercase-hyphenated, then optionally a colon and the
-    /// account's address, and another colon and the Cloud project ID: <c>work:me@example.com:brain-work-518511</c>.
+    /// account's address, and another colon and the Cloud project ID: <c>work:me@example.com:example-project-123456</c>.
     /// </summary>
     private static List<GmailChoice> ConnectionsOf(string list)
     {

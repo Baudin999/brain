@@ -28,7 +28,6 @@ internal sealed record InstallerView(
     bool Publish,
     string Checkout,
     string ChoicesFile,
-    bool FirstInstall,
     IReadOnlyList<string> About,
     string Status,
     string? Problem,
@@ -42,9 +41,11 @@ internal sealed record InstallerCommand(string Name, IReadOnlyDictionary<string,
 
 /// <summary>
 /// One run of the installer: all its state and every command that changes it. The window draws <see cref="View"/> and
-/// changes nothing but through <see cref="Execute"/>. The install itself builds brain and every plugin, makes every
-/// change the settings show, registers each working Gmail connection, restarts a running window of this brain on the
-/// new build and stores the choices in install.json. A publish runs it at once on the stored choices, unless one is
+/// changes nothing but through <see cref="Execute"/>. Each choice and each Gmail connection's account and project is
+/// stored in install.json the moment it is made, so an install that fails or is left keeps them. The install itself
+/// builds brain and every plugin, makes every change the settings show, registers each working Gmail connection,
+/// restarts a running window of this brain on the new build and stores the choices in install.json, the ones this
+/// machine suggested included. A publish runs it at once on the stored choices, unless one is
 /// still the user's to make.
 /// </summary>
 internal sealed class Setup
@@ -61,7 +62,6 @@ internal sealed class Setup
     private readonly string checkout;
     private readonly ChoicesFile file;
     private readonly bool publish;
-    private readonly bool firstInstall;
     private readonly Builds builds;
     private readonly GmailConnections gmail;
     private readonly Registrations registrations;
@@ -87,7 +87,6 @@ internal sealed class Setup
         this.changed = changed;
         this.machine = machine;
         publish = options.Publish;
-        firstInstall = !file.Exists;
         choices = file.Load().With(options.Presets);
         builds = new Builds(checkout, machine, time, changed);
         registrations = new Registrations(checkout, at.ClaudeHome, userHome, machine);
@@ -114,7 +113,7 @@ internal sealed class Setup
         {
             var modes = PermissionModes.All.Select(each => new ModeView(each.Mode, each.Meaning)).ToList();
             var settings = new SettingsView(Chosen(), modes, InstallPlan.Parts, refusal, preview, Own());
-            return new InstallerView(publish, checkout, file.Path, firstInstall, InstallText.About, status, problem, [.. log], builds.View(Aot), settings, gmailView);
+            return new InstallerView(publish, checkout, file.Path, InstallText.About, status, problem, [.. log], builds.View(Aot), settings, gmailView);
         }
     }
 
@@ -149,9 +148,11 @@ internal sealed class Setup
                 break;
             case "gmail-add":
                 gmail.Add(Arg(args, "name"), Arg(args, "email"), Arg(args, "project"));
+                Remember(Arg(args, "name"));
                 break;
             case "gmail-account":
                 gmail.ChangeAccount(Arg(args, "name"), Arg(args, "email"), Arg(args, "project"));
+                Remember(Arg(args, "name"));
                 break;
             case "gmail-console":
                 gmail.OpenConsole(Arg(args, "name"), Arg(args, "page"));
@@ -210,8 +211,8 @@ internal sealed class Setup
     }
 
     /// <summary>
-    /// Makes one choice, and works out the settings' changes again for it. While a build or an install runs, the choices
-    /// it runs on stay as they are, so a choice is refused.
+    /// Makes one choice, stores it, and works out the settings' changes again for it. While a build or an install runs,
+    /// the choices it runs on stay as they are, so a choice is refused.
     /// </summary>
     private void Choose(string field, string value)
     {
@@ -224,6 +225,7 @@ internal sealed class Setup
 
             Idle();
             choices = Choice.Make(choices, field, value, userHome);
+            file.Save(choices);
         }
 
         Plan();
@@ -523,12 +525,15 @@ internal sealed class Setup
         }
     }
 
+    /// <summary>Stores the connection <paramref name="name"/> in install.json as it stands now, beside the choices made.</summary>
     private void Remember(string name)
     {
+        var account = GmailConnections.Named(name).Name;
         lock (gate)
         {
-            var names = Remembered().Append(name).Distinct(StringComparer.Ordinal);
+            var names = Remembered().Append(account).Distinct(StringComparer.Ordinal);
             choices = choices with { Gmail = Connections(names) };
+            file.Save(choices);
         }
     }
 

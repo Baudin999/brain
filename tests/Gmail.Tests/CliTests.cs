@@ -51,8 +51,8 @@ public sealed class CliTests : IDisposable
     public void ADesktopAppClientIsRead()
     {
         var client = Path.Combine(temp.Root, "client.json");
-        File.WriteAllText(client, """{"installed":{"client_id":"123456789012-abc.apps.googleusercontent.com","project_id":"brain-work-518511","client_secret":"GOCSPX-secret","redirect_uris":["http://localhost"]}}""");
+        File.WriteAllText(client, """{"installed":{"client_id":"123456789012-abc.apps.googleusercontent.com","project_id":"example-project-123456","client_secret":"GOCSPX-secret","redirect_uris":["http://localhost"]}}""");
 
-        Assert.Equal(new OAuthClient("123456789012-abc.apps.googleusercontent.com", "GOCSPX-secret", "brain-work-518511"), OAuthClient.Read(client));
+        Assert.Equal(new OAuthClient("123456789012-abc.apps.googleusercontent.com", "GOCSPX-secret", "example-project-123456"), OAuthClient.Read(client));
     }
 }

@@ -222,7 +222,7 @@ function aboutView(view) {
   return html`
     <section class="installer-about" aria-label="What brain is">
       ${view.about.map((paragraph) => html`<p>${paragraph}</p>`)}
-      <p class="installer-muted">Installing from ${view.checkout}. Your choices are kept in ${view.choicesFile}${view.firstInstall ? ', from this install on' : ''}.</p>
+      <p class="installer-muted">Installing from ${view.checkout}. Each choice is kept in ${view.choicesFile} the moment you make it.</p>
     </section>`;
 }
 
@@ -394,7 +394,7 @@ function addView(state) {
       <label class="installer-label">Google account <span class="installer-muted">the address of the account whose mail Claude reads</span>
         <input class="field mono installer-input" name="email" type="email" placeholder="you@example.com" required></label>
       <label class="installer-label">Cloud project ID <span class="installer-muted">the ID, not the name, as the console's project picker shows it; leave it empty when you have no project yet</span>
-        <input class="field mono installer-input" name="project" placeholder="brain-work-518511"></label>
+        <input class="field mono installer-input" name="project" placeholder="example-project-123456"></label>
       <div><button class="button highlight" type="submit">Add the connection</button></div>
       ${refusedHere(state, (refused) => refused.name === 'gmail-add')}
     </form>`;
@@ -449,7 +449,7 @@ function accountView(connection) {
       <label class="installer-label">Google account
         <input class="field mono installer-input" name="email" type="email" .value=${connection.email ?? ''} required></label>
       <label class="installer-label">Cloud project ID
-        <input class="field mono installer-input" name="project" .value=${connection.project ?? ''} placeholder="brain-work-518511"></label>
+        <input class="field mono installer-input" name="project" .value=${connection.project ?? ''} placeholder="example-project-123456"></label>
       <div><button class="button" type="submit">Save</button></div>
     </form>
     <p class="installer-muted">No Cloud project yet: <button class="button" @click=${() => execute('gmail-console', { name, page: 'project' })}>Open</button>

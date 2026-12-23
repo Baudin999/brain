@@ -80,8 +80,10 @@ stopped it with Ctrl-C.
 
 ### The stored choices
 
-The installer stores every choice in `${XDG_CONFIG_HOME:-~/.config}/brain/install.json`, so a second `./install.sh`
-opens on them. `--settings <path>` reads and writes another file. A flag presets one value over the stored ones, and
+The installer stores every choice in `${XDG_CONFIG_HOME:-~/.config}/brain/install.json` the moment you make it, and each
+Gmail connection's name, address and project ID the moment you give them, so a second `./install.sh` opens on them, also
+after an install that failed or that you left. The install stores them all again at its end, the ones this machine
+suggested included. `--settings <path>` reads and writes another file. A flag presets one value over the stored ones, and
 `./install.sh --help` names them all:
 
 | Flag | What it presets |
@@ -172,7 +174,7 @@ first install.
 The Gmail section sets up each read-only connection, a [brain-gmail](../src/plugins/gmail/README.md) server for one
 account. A connection has a local name of your choosing, in lowercase and hyphens: `work` becomes the scheme
 `gmail-work` and the server `brain-gmail-work`. It is for one Google account, by its address, and its OAuth client
-lives in one Google Cloud project, by its ID, such as `brain-work-518511`: the ID, not the project's name. The form
+lives in one Google Cloud project, by its ID, such as `example-project-123456`: the ID, not the project's name. The form
 that adds a connection asks for all three; the project ID can follow when you have no project yet.
 
 Every Cloud console page the section opens carries `authuser=<address>&project=<project id>`, so the browser opens it
@@ -214,8 +216,12 @@ The installer opens each Google page in your own browser, with `xdg-open`, or `o
 `BRAIN_OPEN` names.
 
 The secrets stay in `${XDG_CONFIG_HOME:-~/.config}/brain-gmail/<name>.json`, mode 0600: the client id and secret, the
-refresh token and the address. They are never in install.json and never in git. install.json keeps each connection's
-name, address and project ID, which are not secrets.
+refresh token, the address and the project ID. They are never in install.json and never in git. install.json keeps each
+connection's name, address and project ID, which are not secrets.
+
+The installer opens on every connection with a token file, also one install.json does not name. What install.json lacks
+of one, its address or its project ID, it takes from the token file, and a token file without the project ID gets the
+one install.json names. A connection whose client and token are stored never asks for a client again.
 
 ## Uninstall
 

@@ -104,7 +104,7 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
 
         if (!ProjectId().IsMatch(project))
         {
-            throw new InstallerException($"{project} is not a Cloud project ID: give the ID, not the name, as the console's project picker shows it, such as brain-work-518511");
+            throw new InstallerException($"{project} is not a Cloud project ID: give the ID, not the name, as the console's project picker shows it, such as example-project-123456");
         }
 
         return project;
@@ -164,6 +164,7 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
                 store.Remove(account);
             }
 
+            Recall(account, state);
             state.Check = null;
             state.Problem = null;
         }
@@ -171,7 +172,11 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
         changed();
     }
 
-    /// <summary>Knows the connections <paramref name="connections"/>, as install.json keeps them, without touching them.</summary>
+    /// <summary>
+    /// Knows the connections <paramref name="connections"/>, as install.json keeps them, and every connection with a
+    /// token file. What install.json lacks of one, its address or its project, comes from its token file, and a token
+    /// file that lacks the project gets the one install.json names.
+    /// </summary>
     public void Know(IEnumerable<GmailChoice> connections)
     {
         ArgumentNullException.ThrowIfNull(connections);
@@ -181,6 +186,12 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
             {
                 var account = Named(connection.Name);
                 states.TryAdd(account.Name, new State { Email = connection.Email, Project = connection.Project });
+            }
+
+            foreach (var name in store.Names())
+            {
+                var account = Named(name);
+                Recall(account, StateOf(account));
             }
         }
     }
@@ -244,18 +255,21 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
         var account = Named(name);
         OAuthClient client;
         string email;
+        string project;
         using var waiting = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         lock (gate)
         {
             var state = StateOf(account);
             Busy(account, state);
             var given = state.Email;
-            if (given is null || state.Project is null)
+            var inProject = state.Project;
+            if (given is null || inProject is null)
             {
                 throw new InstallerException($"give {account.Name} its Google account and Cloud project first");
             }
 
             email = given;
+            project = inProject;
             client = state.Client ?? StoredClient(account, state) ?? throw new InstallerException($"{account.Name} has no OAuth client yet: create one and give it first");
             state.Busy = Waiting;
             state.Login = waiting;
@@ -269,7 +283,7 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
         {
             waiting.CancelAfter(LoginWait);
             var grant = await new GoogleOAuth(http, time).Login(account, client, email, Consent, waiting.Token).ConfigureAwait(false);
-            stored = await Keep(account, client, grant, email, waiting.Token).ConfigureAwait(false);
+            stored = await Keep(account, client, grant, email, project, waiting.Token).ConfigureAwait(false);
         }
         catch (GmailException refused)
         {
@@ -635,11 +649,11 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
     }
 
     /// <summary>
-    /// Keeps the token of a login only once Gmail's profile names <paramref name="email"/>, held by no other name. When
-    /// it names another address, or does not answer, such as with its API not enabled, nothing is stored and the
-    /// connection says why, with the page that fixes it.
+    /// Keeps the token of a login, with its address and <paramref name="project"/>, only once Gmail's profile names
+    /// <paramref name="email"/>, held by no other name. When it names another address, or does not answer, such as with
+    /// its API not enabled, nothing is stored and the connection says why, with the page that fixes it.
     /// </summary>
-    private async Task<bool> Keep(Account account, OAuthClient client, Grant grant, string email, CancellationToken cancel)
+    private async Task<bool> Keep(Account account, OAuthClient client, Grant grant, string email, string project, CancellationToken cancel)
     {
         string address;
         using (var tokens = new AccessTokens(account, store, new GoogleOAuth(http, time), time, grant.Access))
@@ -661,7 +675,7 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
             return false;
         }
 
-        store.Save(account, new StoredAccount(client.Id, client.Secret, grant.Refresh, address));
+        store.Save(account, new StoredAccount(client.Id, client.Secret, grant.Refresh, address, project));
         return true;
     }
 
@@ -784,6 +798,26 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
         }
 
         return theirs.Project == state.Project;
+    }
+
+    /// <summary>
+    /// Fills the address and project <paramref name="state"/> lacks from the token file of <paramref name="account"/>,
+    /// and gives a token file that lacks the project the one the state names. No token file changes nothing.
+    /// </summary>
+    private void Recall(Account account, State state)
+    {
+        var stored = store.Peek(account);
+        if (stored is null)
+        {
+            return;
+        }
+
+        state.Email ??= stored.Address;
+        state.Project ??= stored.Project;
+        if (stored.Project is null && state.Project is not null)
+        {
+            store.Save(account, stored with { Project = state.Project });
+        }
     }
 
     /// <summary>Refuses to change a connection the installer works on now, such as one whose login waits on Google.</summary>

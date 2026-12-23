@@ -48,7 +48,7 @@ internal static class Cli
         using var http = new HttpClient();
         var oauth = new GoogleOAuth(http, TimeProvider.System);
         var grant = await oauth.Login(account, client, null, uri => Tell(err, account, uri), cancel).ConfigureAwait(false);
-        store.Save(account, new StoredAccount(client.Id, client.Secret, grant.Refresh));
+        store.Save(account, new StoredAccount(client.Id, client.Secret, grant.Refresh, Project: client.Project));
         await err.WriteLineAsync($"brain-gmail: account {account.Name} is logged in, read-only; its token is in {store.PathOf(account)}").ConfigureAwait(false);
     }
 

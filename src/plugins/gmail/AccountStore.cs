@@ -5,10 +5,11 @@ using System.Text.Json.Serialization;
 namespace Brain.Gmail;
 
 /// <summary>
-/// What one account's login leaves behind: the OAuth client it ran from, the refresh token Google gave and, once Gmail's
-/// profile was read with it, the account's address.
+/// What one account's login leaves behind: the OAuth client it ran from, the refresh token Google gave, once Gmail's
+/// profile was read with it the account's address, and the Cloud project the client lives in when it is known. A file
+/// from before the project was kept reads with none.
 /// </summary>
-internal sealed record StoredAccount(string ClientId, string ClientSecret, string RefreshToken, string? Address = null);
+internal sealed record StoredAccount(string ClientId, string ClientSecret, string RefreshToken, string? Address = null, string? Project = null);
 
 /// <summary>The account file's JSON, generated at build time, so a Native AOT build reads and writes it too.</summary>
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower, WriteIndented = true)]
@@ -68,7 +69,10 @@ internal sealed class AccountStore
     public bool Has(Account account) => File.Exists(PathOf(account));
 
     /// <summary>The address stored for <paramref name="account"/>, or null when it has none or no readable token file.</summary>
-    public string? AddressOf(Account account)
+    public string? AddressOf(Account account) => Peek(account)?.Address;
+
+    /// <summary>What the token file of <paramref name="account"/> holds, or null when it has none or it does not read.</summary>
+    public StoredAccount? Peek(Account account)
     {
         var path = PathOf(account);
         if (!File.Exists(path))
@@ -76,7 +80,7 @@ internal sealed class AccountStore
             return null;
         }
 
-        return Read(path)?.Address;
+        return Read(path);
     }
 
     /// <summary>Removes the account's token file, when there is one.</summary>

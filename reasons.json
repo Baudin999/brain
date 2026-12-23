@@ -1905,11 +1905,11 @@
       "id": "0000247",
       "check": "cyclomatic",
       "symbol": "brain-installer::BrainInstaller.Setup.Execute(InstallerCommand, CancellationToken)",
-      "fingerprint": "329611c03e349f6247d399d5a91d84323f390b0bfec012644a43cd0dc03f112f",
+      "fingerprint": "91d5508c40064dfbe2bef56e3e5503cacf38edcc9cb794c79aa954c2bf4078df",
       "value": 15,
       "resolution": {
-        "reason": "Execute is the window\u0027s one door: one case per command, each a single call into the step that runs it, its arguments read before anything starts. The three new cases are the account, the pasted client and the cancel of a login.",
-        "fingerprint": "329611c03e349f6247d399d5a91d84323f390b0bfec012644a43cd0dc03f112f",
+        "reason": "Execute is the window\u0027s one door: one case per command, each a single call into the step that runs it, its arguments read before anything starts. This change adds no case and no path: gmail-add and gmail-account each also store the connection in install.json with Remember, one call after the step.",
+        "fingerprint": "91d5508c40064dfbe2bef56e3e5503cacf38edcc9cb794c79aa954c2bf4078df",
         "value": 15
       }
     },
@@ -2237,11 +2237,11 @@
       "id": "0000283",
       "check": "split-complexity",
       "symbol": "brain-installer::BrainInstaller.GmailConnections.Login(string, CancellationToken)",
-      "fingerprint": "6395de4409f1621115e792b6ff3a9df6ec381c8d415aba47de7c1d982392dfea",
+      "fingerprint": "90979cf3a3cc0f6db354a873874d6041085fd1c4aa75587b4db194407c5340c4",
       "value": 17,
       "resolution": {
-        "reason": "Login runs one login in its order: claim the connection, with its account and project resolved as plain locals, wait on Google, keep the token, check it. Keep decides whether the token may be stored at all, and Refused, Unread and NeverBack put the three ways a login fails into words with the page that fixes it; each is one outcome the window shows.",
-        "fingerprint": "6395de4409f1621115e792b6ff3a9df6ec381c8d415aba47de7c1d982392dfea",
+        "reason": "Login runs one login in its order: claim the connection, with its account and project resolved as plain locals, wait on Google, keep the token, check it. Keep decides whether the token may be stored at all, and Refused, Unread and NeverBack put the three ways a login fails into words with the page that fixes it. This change adds no decision: the project, already checked, is now a local that Keep stores beside the token.",
+        "fingerprint": "90979cf3a3cc0f6db354a873874d6041085fd1c4aa75587b4db194407c5340c4",
         "value": 17
       }
     },

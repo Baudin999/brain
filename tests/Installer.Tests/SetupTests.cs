@@ -34,7 +34,6 @@ public sealed class SetupTests : IDisposable
 
         var view = setup.View();
 
-        Assert.True(view.FirstInstall);
         Assert.Equal(Setup.Choosing, view.Status);
         Assert.False(view.Settings.Choices.Development);
         Assert.Equal("default", view.Settings.Choices.Mode);
@@ -105,7 +104,6 @@ public sealed class SetupTests : IDisposable
 
         var view = NewSetup(new InstallChoices { Mode = "acceptEdits" }).View();
 
-        Assert.False(view.FirstInstall);
         Assert.True(view.Settings.Choices.Development);
         Assert.Equal(["hooks"], view.Settings.Choices.Parts);
         Assert.Equal("acceptEdits", view.Settings.Choices.Mode);
@@ -167,6 +165,22 @@ public sealed class SetupTests : IDisposable
         Assert.Equal("the build failed; its last lines say why", setup.View().Problem);
         Assert.False(Directory.Exists(temp.At.ClaudeHome));
         Assert.False(File.Exists(temp.Choices));
+    }
+
+    [Fact]
+    public void AChoiceIsStoredTheMomentItIsMadeAndAFailedInstallKeepsIt()
+    {
+        machine.Fails["dotnet-guard.sh"] = 1;
+        var setup = NewSetup();
+        Execute(setup, "choose", ("field", "mode"), ("value", "plan"));
+        var made = new ChoicesFile(temp.Choices).Load();
+
+        Execute(setup, "install");
+
+        Assert.Equal("plan", made.Mode);
+        Assert.Equal(Setup.Failed, setup.View().Status);
+        Assert.Equal("plan", new ChoicesFile(temp.Choices).Load().Mode);
+        Assert.Equal("plan", NewSetup().View().Settings.Choices.Mode);
     }
 
     [Fact]
