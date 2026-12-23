@@ -1,6 +1,6 @@
 // The strip down the window's left edge, the strip of brain's window and its inboxes: for the session in view, one tab
 // shows its conversation and one its folder's code, its workspace, and at the far end the toggle that shows the two
-// side by side, and the toggle that shows its statistics. A tab is current while what it shows is in view, both of them
+// side by side, and the toggle that shows its statistics, and the button that opens a new terminal in the folder. A tab is current while what it shows is in view, both of them
 // side by side, and a toggle pressed while it is on. With no session in view the strip is empty. A click does what the tab's key does.
 import { html } from '/lit-html.js';
 
@@ -19,12 +19,15 @@ function tab(each, shown, onShow) {
 
 // shown is { conversation, code }, what is in view, or null with no session in view; beside says side by side is on and
 // stats that the statistics panel shows.
-export function viewStripView(shown, { beside, stats }, { onShow, onBeside, onStats }) {
+export function viewStripView(shown, { beside, stats }, { onShow, onBeside, onStats, onTerminal }) {
   if (!shown) return html`<nav class="strip" aria-label="Views"></nav>`;
   return html`
     <nav class="strip" aria-label="Views">
       ${TABS.map((each) => tab(each, shown, onShow))}
       <span class="strip-gap"></span>
+      <button class="tab vertical" title="New terminal in the project, Alt+T" @click=${onTerminal}>
+        Terminal
+      </button>
       <button class="tab vertical" aria-pressed=${String(beside)} title="Side by side, Alt+V" @click=${onBeside}>
         Side by side
       </button>

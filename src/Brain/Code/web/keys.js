@@ -1,6 +1,6 @@
 // The window's keys. What is in front of the user takes them first: the image viewer, then the file explorer, whose box
-// is modal and takes every key, then the history, then the close confirm, which hold them too; else Alt+C, Alt+W and
-// Alt+V pick what the strip shows, Alt+P opens the explorer and Alt+Q quotes the selection, and while the running
+// is modal and takes every key, then the history, then the close confirm, which hold them too; else Alt+C, Alt+W,
+// Alt+V and Alt+T pick what the strip shows, Alt+P opens the explorer and Alt+Q quotes the selection, and while the running
 // processes are folded out, Esc folds them away. They take keys before the box the keys are in, so Enter never sends the
 // words under them. Ctrl+C interrupts the turn of the session in view, as in a terminal, unless text is selected, which
 // it then copies. Esc never interrupts: it keeps the agents running while the stop confirm asks, and else closes the

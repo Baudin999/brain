@@ -25,7 +25,7 @@ import { framesWanted, layoutOf, showView, toggleBeside } from '/views.js';
 import { askClose, cancelRename, confirmClose, keepOpen, pick, reload, rename, say, start, startRename } from '/sessions.js';
 import { askInterrupt, confirmInterrupt, confirmOf, endProcess, fold, folded, isEnding, isStopping, keepRunning } from '/turns.js';
 import { answer, dismiss, isAnswering, reply } from '/answers.js';
-import { isStarting, runCommands } from '/executes.js';
+import { isStarting, openTerminal, runCommands } from '/executes.js';
 import { back, openAgent, show, showQuestion } from '/agents.js';
 import { closePanel, openCall, setKind, setShows, setTotals, showQuestions, showSettings, toggleStats } from '/navigate.js';
 import { closeHistory, leavePast, readPast, showHistory } from '/past.js';
@@ -176,7 +176,7 @@ function page() {
   const folder = shown?.code ? sessionInView().cwd : null;
   return html`
     <div class="code" data-panel=${panel === nothing ? 'none' : 'shown'} data-view=${layout}>
-      ${viewStripView(shown, state.settings, { onShow: showView, onBeside: toggleBeside, onStats: toggleStats })}
+      ${viewStripView(shown, state.settings, { onShow: showView, onBeside: toggleBeside, onStats: toggleStats, onTerminal: openTerminal })}
       <nav class="code-side" aria-label="Sessions">
         <header class="pane-head">
           <h1 class="pane-title">Sessions</h1>

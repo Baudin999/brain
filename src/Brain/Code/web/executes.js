@@ -5,7 +5,7 @@
 // said it is ready, and only at its own origin; a run waits until then. The frame says how the run ended, or that he
 // closed its terminal first, through frames.js, and the window tells the server, which sends a run that did not succeed
 // to the session as his next message.
-import { state, draw } from '/state.js';
+import { state, draw, sessionInView } from '/state.js';
 import { act } from '/records.js';
 import { ask, readSessions } from '/server.js';
 import { openWorkspace, showView } from '/views.js';
@@ -36,6 +36,15 @@ export async function runCommands(session, executed) {
       state.starting.delete(key);
     }
   });
+}
+
+// The user's press of Terminal: a new plain shell in the workspace of the session's folder, which shows.
+export async function openTerminal() {
+  const folder = sessionInView()?.cwd;
+  if (!folder) return;
+  state.runs.push({ folder, command: 'terminal.open', args: {} });
+  await showCode();
+  handRuns();
 }
 
 // Shows the code of the session in view: beside the conversation when they show side by side, else in its tab.
