@@ -1,4 +1,4 @@
-// The session page: one session's conversation, live, under a head that names its agent, its folder and its id, and
+// The session page: one session's conversation, live, under a head that names it and its folder, and
 // the composer under it, with the agents it sent beside it, drawn as the settings choose, a flow or a list. Closing stops the session's claude and everything it
 // runs; while it is answering, the button says so. The processes its agent started that still run wait behind a chip
 // beside the close button, which folds them out over the conversation, each with its own stop, so the head keeps its
@@ -10,6 +10,7 @@
 // view, and is listed over the composer with the agent's name. The commands the session gave the user to run stand in
 // its conversation where they were given, and run only at his press of Run.
 import { html, nothing } from '/lit-html.js';
+import { headOf } from '/session-state.js';
 import { conversationView, toEndView } from '/components/conversation.js';
 import { composerView } from '/components/composer.js';
 import { asksView } from '/components/asks.js';
@@ -48,7 +49,7 @@ export function sessionPage(session, conversation, agents, actions) {
   return html`
     <header class="pane-head code-head">
       <div class="code-head-line">
-        <h1 class="pane-title">${session.name || session.title || session.agent}</h1>
+        <h1 class="pane-title">${headOf(session)}</h1>
         <div class="code-head-actions">
           ${foldView(session, actions)}
           <button class="button no" @click=${() => onClose(session)}>${closeLabel(session)}</button>

@@ -14,3 +14,16 @@ export function sessionState(session) {
 export function openQuestions(session) {
   return session.questions.filter((asked) => asked.state === 'open');
 }
+
+function folderName(cwd) {
+  const parts = cwd.split('/').filter((part) => part.length > 0);
+  if (parts.length === 0) return cwd;
+  return parts[parts.length - 1];
+}
+
+// The session's heading wherever a page names it: its title, which is its name or the first words it was given, and
+// else its agent and folder.
+export function headOf(session) {
+  if (session.title) return session.title;
+  return `${session.agent} in ${folderName(session.cwd)}`;
+}

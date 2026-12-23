@@ -2,21 +2,9 @@
 // under a line naming its session as its row in the list does, which opens that session. He answers each here as he
 // would in its session.
 import { html, nothing } from '/lit-html.js';
-import { openQuestions } from '/session-state.js';
+import { headOf, openQuestions } from '/session-state.js';
 import { sessionQuestionView } from '/components/session-question.js';
 import { askerOf } from '/components/open-questions.js';
-
-function folderName(cwd) {
-  const parts = cwd.split('/').filter((part) => part.length > 0);
-  if (parts.length === 0) return cwd;
-  return parts[parts.length - 1];
-}
-
-// The session's name, as its row in the list is headed; a session with no title is told by its agent and folder.
-function headOf(session) {
-  if (session.title) return session.title;
-  return `${session.agent} in ${folderName(session.cwd)}`;
-}
 
 function askedView(session, agents, asked, actions) {
   return html`
