@@ -188,9 +188,9 @@
       "fingerprint": "96afcc55ac6ceb66e5e44b0ed70c110be7c2bb50913c476268ead6c6d14d8e35",
       "value": 36,
       "resolution": {
-        "reason": "Route is the server\u0027s routing table as one switch: each case is one method and path, read as a list, so the count is the number of routes, not depth. The restart guard goes first because it refuses every route alike.",
-        "fingerprint": "d189fe9813b5519c161f5d7fcd0461833a737a683481e66fbd9151d9b81a2f44",
-        "value": 37
+        "reason": "Route is the server\u0027s routing table as one switch: each case is one method and path, read as a list, so the count is the number of routes, not depth. This change turns the window call\u0027s one line into a call to Window(), which picks the app the query names, so Route gains no path.",
+        "fingerprint": "96afcc55ac6ceb66e5e44b0ed70c110be7c2bb50913c476268ead6c6d14d8e35",
+        "value": 36
       }
     },
     {
@@ -200,9 +200,9 @@
       "fingerprint": "5d3c4ea06ccaebdc67e5abeffe8d1367b5987b2bec1d1f45d81658747762305e",
       "value": 150,
       "resolution": {
-        "reason": "ReviewServer.Api is one switch over every route of the window, so each new route adds a path (cyclomatic 138, cognitive 97). The fix is a route table keyed by method and path, or one dispatch per prefix (conversation, chat, settings), each handler small. The user adds: No, deliver the button",
-        "fingerprint": "a5c641763eb68041ff3cfd509755844cd6b33ef623f2fb9fc525c8da4b811cac",
-        "value": 138
+        "reason": "ReviewServer.Api is one switch over every route of the window; this change adds four routes, /api/ask and the installer\u0027s GET and armed POST, whose work is in Ask() and StartInstaller(). The fix is a route table of small handlers per area, which is a redesign of the server\u0027s dispatch.",
+        "fingerprint": "5d3c4ea06ccaebdc67e5abeffe8d1367b5987b2bec1d1f45d81658747762305e",
+        "value": 150
       }
     },
     {
@@ -344,9 +344,9 @@
       "fingerprint": "96afcc55ac6ceb66e5e44b0ed70c110be7c2bb50913c476268ead6c6d14d8e35",
       "value": 27,
       "resolution": {
-        "reason": "The cognitive count comes from the switch\u0027s cases and their when guards, each a flat line of the routing table; nothing nests past the switch. The restart guard is one if before it that refuses every route.",
-        "fingerprint": "d189fe9813b5519c161f5d7fcd0461833a737a683481e66fbd9151d9b81a2f44",
-        "value": 29
+        "reason": "The cognitive count comes from the switch\u0027s cases and their when guards, each a flat line of the routing table; nothing nests past the switch. This change moves the window call\u0027s work into Window() and adds no case.",
+        "fingerprint": "96afcc55ac6ceb66e5e44b0ed70c110be7c2bb50913c476268ead6c6d14d8e35",
+        "value": 27
       }
     },
     {
@@ -356,9 +356,9 @@
       "fingerprint": "5d3c4ea06ccaebdc67e5abeffe8d1367b5987b2bec1d1f45d81658747762305e",
       "value": 106,
       "resolution": {
-        "reason": "Same switch in ReviewServer.Api: its nesting and case guards read as one long method. The fix is the same route table or per-prefix dispatch. The user adds: No, deliver the button",
-        "fingerprint": "a5c641763eb68041ff3cfd509755844cd6b33ef623f2fb9fc525c8da4b811cac",
-        "value": 97
+        "reason": "Same switch as the cyclomatic signal: Api routes every request in one method, and this change adds four flat cases. The fix is the same route table.",
+        "fingerprint": "5d3c4ea06ccaebdc67e5abeffe8d1367b5987b2bec1d1f45d81658747762305e",
+        "value": 106
       }
     },
     {

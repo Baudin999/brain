@@ -20,6 +20,7 @@ internal static class PortHolder
     public static int? Of(int port) => File.Exists(Sockets) ? FromProc(port) : FromLsof(port);
 
     /// <summary>Reads the socket's inode from <c>/proc/net/tcp</c> and finds the process that holds it among the account's own.</summary>
+    // navarone: 0000302
     private static int? FromProc(int port)
     {
         var suffix = ":" + port.ToString("X4", CultureInfo.InvariantCulture);
