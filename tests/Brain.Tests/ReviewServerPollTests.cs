@@ -1,3 +1,5 @@
+using Brain.Serving;
+
 namespace Brain.Tests;
 
 /// <summary>
@@ -95,9 +97,12 @@ public sealed partial class ReviewServerTests
         """;
 
     /// <summary>Opens the server's window in headless Chromium, waits until it polled once, runs <paramref name="test"/>, and closes the browser.</summary>
-    private async Task InWindow(Func<Headless, Task> test)
+    private Task InWindow(Func<Headless, Task> test) => InWindow(WindowApp.Ui, test);
+
+    /// <summary>Opens a window of <paramref name="kind"/> in a headless Chromium, and runs <paramref name="test"/> in it once it polled.</summary>
+    private async Task InWindow(WindowApp kind, Func<Headless, Task> test)
     {
-        server.OpenWindow();
+        server.OpenWindow(kind);
         var window = await Headless.Open(windows.Single(), Path.Combine(brain.Root, "chromium")).ConfigureAwait(false);
         try
         {

@@ -35,6 +35,10 @@ public sealed partial class ReviewServerTests : IDisposable
 
     /// <summary>For each successor the server started: whether its port was still taken then.</summary>
     private readonly List<bool> successors = [];
+
+    /// <summary>Each install.sh the maintenance window started, with the log its output went to.</summary>
+    private readonly List<(string Script, string Log)> installs = [];
+    private InstallerLaunch installer;
     private CancellationTokenSource stop;
     private HttpClient client;
     private ReviewServer server;
@@ -44,6 +48,7 @@ public sealed partial class ReviewServerTests : IDisposable
 
     public ReviewServerTests()
     {
+        installer = new InstallerLaunch(brain.Root, (script, log) => installs.Add((script, log)));
         brain.Ok("add", "--subjects", "test", "global", "meadow", "Ground cover", "--kind", "idea");
         brain.SaysYes = false;
         Start();
@@ -64,8 +69,8 @@ public sealed partial class ReviewServerTests : IDisposable
         brain.Claude = Claude();
         var env = brain.Env(TextReader.Null, TextWriter.Null, TextWriter.Null);
         models = new ModelSwitch(env, ModelRoot, Mirror, FakeProfile.Shipped, Embedder);
-        server = new ReviewServer(env, port, Open, time, new OmarchyTheme(brain.Root, colorCommand: null), Successor, models, GpuWatch.None(time));
-        serving = server.Serve(window: false, stop.Token);
+        server = new ReviewServer(env, port, Open, time, new OmarchyTheme(brain.Root, colorCommand: null), Successor, models, GpuWatch.None(time), installer);
+        serving = server.Serve(window: null, stop.Token);
         client = new HttpClient { BaseAddress = new Uri(server.Origin) };
     }
 
@@ -976,9 +981,9 @@ public sealed partial class ReviewServerTests : IDisposable
         var told = await NextEvent(events);
         var url = await events.ReadLineAsync();
         await serving.WaitAsync(TimeSpan.FromSeconds(5));
-        var successor = new ReviewServer(brain.Env(TextReader.Null, TextWriter.Null, TextWriter.Null), port, Open, time, new OmarchyTheme(brain.Root, colorCommand: null), Successor, models, GpuWatch.None(time));
+        var successor = new ReviewServer(brain.Env(TextReader.Null, TextWriter.Null, TextWriter.Null), port, Open, time, new OmarchyTheme(brain.Root, colorCommand: null), Successor, models, GpuWatch.None(time), installer);
         using var stopping = new CancellationTokenSource();
-        var served = successor.Serve(window: true, stopping.Token);
+        var served = successor.Serve(WindowApp.Ui, stopping.Token);
         var launch = "data: " + server.Origin + "/#launch=";
         Assert.NotNull(url);
         Assert.StartsWith(launch, url, StringComparison.Ordinal);
@@ -1246,9 +1251,12 @@ public sealed partial class ReviewServerTests : IDisposable
         successors.Add(taken);
     }
 
-    private string Launch()
+    private string Launch() => Launch(WindowApp.Ui);
+
+    /// <summary>Opens a window of <paramref name="kind"/> and returns the launch code its launch file holds.</summary>
+    private string Launch(WindowApp kind)
     {
-        server.OpenWindow();
+        server.OpenWindow(kind);
         lock (windows)
         {
             return CodeIn(windows[^1]);

@@ -195,6 +195,7 @@ registerInbox({
   label: 'Evidence',
   ownSide: true,
   bottom: true,
+  maintenance: true,
   // Evidence is a record to read, not work that waits for the user.
   count: () => 0,
   start: loadEvidence,

@@ -40,7 +40,7 @@ internal static class Help
         ("Read the graph", ["context", "lookup", "nearest", "node", "walk"]),
         ("Write nodes", ["add", "edit", "update", "forget", "merge", "subjects"]),
         ("Edges", ["link", "unlink", "faded", "fold", "connector", "connectors"]),
-        ("Your yes, and the window", ["land", "serve", "ui"]),
+        ("Your yes, and the window", ["land", "serve", "ui", "maintenance"]),
         ("Read a project", ["workspace"]),
         ("Mail", ["mail"]),
         ("Work with agents", ["code", "ask", "execute"]),
@@ -192,11 +192,20 @@ internal static class Help
         },
         new("serve", string.Empty, "Serve brain's window on 127.0.0.1 and open it.")
         {
+            Flags = [new("--maintenance", "Open brain maintenance's window in place of brain's.")],
             Notes = ["Only the window lands a write."],
         },
         new("ui", string.Empty, "Open brain's window in place of any open one, starting it if needed.")
         {
-            Flags = [new("--restart", "Restart a running brain serve on this build.")],
+            Flags = [new("--restart", "Restart a running brain serve on this build; every window moves onto it.")],
+        },
+        new("maintenance", string.Empty, "Open brain maintenance's window in place of any open one, starting it if needed.")
+        {
+            Notes =
+            [
+                "The window beside brain ui for what is not daily work: Dreams, Evidence, Usage, Settings, the Stylebook, Ask again and the installer.",
+                "It closes the maintenance window open before it, and no window of brain ui or brain code.",
+            ],
         },
         new("workspace", "--serve <path>", "Serve a project folder's workspace, which brain code shows; brain code starts it.")
         {

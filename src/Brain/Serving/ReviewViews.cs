@@ -311,6 +311,15 @@ internal sealed record WindowReply(string Window);
 
 internal sealed record LaunchRequest(string Code);
 
+/// <summary>
+/// The installer as the maintenance window sees it: the checkout whose install.sh starts it, null when this brain was
+/// not published from one, and the log its output goes to.
+/// </summary>
+internal sealed record InstallerView(string? Checkout, string Log);
+
+/// <summary>How many of brain ui's windows were told to ask their sources again.</summary>
+internal sealed record AskReply(int Windows);
+
 internal sealed record LaunchReply(string Token);
 
 internal sealed record AnswerRequest(string Id, string Digest, string Answer, string? Reason);
@@ -340,6 +349,8 @@ internal sealed record Problem(string Error, [property: JsonIgnore(Condition = J
 [JsonSerializable(typeof(Hello))]
 [JsonSerializable(typeof(WindowReply))]
 [JsonSerializable(typeof(LaunchRequest))]
+[JsonSerializable(typeof(InstallerView))]
+[JsonSerializable(typeof(AskReply))]
 [JsonSerializable(typeof(LaunchReply))]
 [JsonSerializable(typeof(AnswerRequest))]
 [JsonSerializable(typeof(PendingAnswer))]

@@ -29,8 +29,8 @@
 # the same way: brain serve writes a trail from its sitting's events, and no session edits one, the sitting's own agent
 # included.
 #
-# The window is the user's, so a session never reaches it: the hook refuses a command that runs `brain serve` or
-# `brain ui`, which would make the server a child of the session, and any command that names the window server's port on
+# The window is the user's, so a session never reaches it: the hook refuses a command that runs `brain serve`,
+# `brain ui` or `brain maintenance`, which would make the server a child of the session, and any command that names the window server's port on
 # a loopback address or its answer, launch, conversation and chat calls and the registry of its agents. It reads the command's words as the shell
 # splits them, so a quoted mention in a commit message or a search pattern runs nothing and passes. The two are refused
 # in a chain, in $( ) and backticks, also inside double quotes and an unquoted here-document, in the -c script of a
@@ -75,7 +75,7 @@ answers="$brain_home/cache/answers"
 land_re='^[[:space:]]*brain[[:space:]]+land[[:space:]]+[0-9a-f]{12}[[:space:]]*$'
 port="${BRAIN_PORT:-47474}"
 [[ "$port" =~ ^[0-9]{1,5}$ ]] || port=47474
-# The longest command the word walk reads; a longer one that names brain serve or brain ui is refused. Each step of
+# The longest command the word walk reads; a longer one that names brain serve, ui or maintenance is refused. Each step of
 # the walk copies the text, so its time grows with the square of the length: under a second at this length. The walk
 # reads walk_window characters at a step. Inside double quotes it stops at " \ $ and a backtick, inside $'' at ' and \.
 walk_max=16384
@@ -89,7 +89,7 @@ refuse() {
     exit 2
 }
 
-# runs_window <cmd>: sets ran_window=1 when the command runs `brain serve` or `brain ui`, and fed_shell=1 when it
+# runs_window <cmd>: sets ran_window=1 when the command runs `brain serve`, `ui` or `maintenance`, and fed_shell=1 when it
 # hands the shell text this walk does not see. It splits the text into words as the shell does: quotes join a word
 # and never end it, so "brain" and b''rain name brain, while a quoted string stays one word that runs nothing. It
 # walks as commands $( ) and backticks, also inside double quotes and an unquoted here-document, the script of -c
@@ -333,7 +333,7 @@ new_command() {
     state=0 shell=0 script=0 skip=0 argc=0
 }
 
-# see_word <word>: brain, an optional --project and its value, then serve or ui, runs the window. shell follows a
+# see_word <word>: brain, an optional --project and its value, then serve, ui or maintenance, runs the window. shell follows a
 # shell or a runner of a script: 1 a shell before -c, 2 su, runuser or script before -c, 3 after -c up to the script,
 # the first word that is no option, 4 the argument of a shell's -o, 5 that of -o after -c.
 see_word() {
@@ -379,7 +379,7 @@ see_word() {
             state=2
             return 0
             ;;
-        serve | ui) ran_window=1 ;;
+        serve | ui | maintenance) ran_window=1 ;;
         esac
         ;;
     2)
@@ -477,9 +477,9 @@ if [[ "$tool" == "Bash" ]]; then
     if [[ "$unquoted" == *brain* ]]; then
         ran_window=0 fed_shell=0
         runs_window "$cmd"
-        if ((fed_shell)) && grep -qE "${brain_word}(serve|ui)${word_end}" <<<"$unquoted"; then ran_window=1; fi
+        if ((fed_shell)) && grep -qE "${brain_word}(serve|ui|maintenance)${word_end}" <<<"$unquoted"; then ran_window=1; fi
         if ((ran_window)); then
-            refuse "brain's window is the user's: they open it with \`brain ui\` from their own key or terminal, never from a session"
+            refuse "brain's windows are the user's: they open them with \`brain ui\` and \`brain maintenance\` from their own key or terminal, never from a session"
         fi
     fi
     loopback='(127\.[0-9.]+|localhost|0\.0\.0\.0|0x7f[0-9a-f]*|2130706433|\[?::1\]?|\[?::ffff:127\.[0-9.]+\]?|\[?0:0:0:0:0:0:0:1\]?)'

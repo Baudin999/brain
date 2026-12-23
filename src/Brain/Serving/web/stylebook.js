@@ -1128,6 +1128,7 @@ registerInbox({
   name: STYLEBOOK,
   label: 'Stylebook',
   bottom: true,
+  maintenance: true,
   noChat: true,
   noWaiting: true,
   count: () => 0,

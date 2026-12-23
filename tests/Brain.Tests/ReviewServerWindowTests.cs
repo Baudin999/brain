@@ -8,8 +8,8 @@ namespace Brain.Tests;
 /// <summary>
 /// The window as modules and classic scripts together: brain serve serves every file of web/, its components/ and
 /// pages/ included, and of shared/, under the page's policy, and in a real headless Chromium the window loads every
-/// script with no uncaught error, Settings works by its keys, its model selector and its embedding model picker, and
-/// Conversations, Home and the Stylebook render.
+/// script with no uncaught error. In brain ui's window Home and Conversations render; in brain maintenance's Settings
+/// works by its keys, its model selector and its embedding model picker, and the Installer and the Stylebook render.
 /// </summary>
 public sealed partial class ReviewServerTests
 {
@@ -33,12 +33,46 @@ public sealed partial class ReviewServerTests
         Assert.Contains("shared/components.css", files);
     }
 
+    /// <summary>
+    /// brain ui's window has the tabs of the daily work and Chat at the end of its strip on every tab, which summons the
+    /// open agent as Alt+A does, and stands disabled on the conversations, which have their own agent. What is not daily
+    /// work is brain maintenance's: brain ui has none of it, and Alt+` opens no settings page there.
+    /// </summary>
     [WindowFact]
-    public async Task TheWindowLoadsEveryScriptAndSettingsWorksByItsKeys()
+    public async Task BrainUiHasTheDailyWorkAndChatInItsStrip()
     {
         TempBrain.CommitAll(brain.Home);
         await InWindow(async window =>
         {
+            time.Advance(WindowKeys.Arming);
+            var tabs = await window.Eval(StripTabs).ConfigureAwait(false);
+            await window.Eval(Press("`", "Backquote", alt: true)).ConfigureAwait(false);
+            var after = await window.Eval("state.inbox").ConfigureAwait(false);
+            await window.Eval("showInbox(':home')").ConfigureAwait(false);
+            await window.Until("String(document.querySelector('#main canvas') !== null)", "true").ConfigureAwait(false);
+            await window.Eval("showInbox(':conversations')").ConfigureAwait(false);
+            await window.Until("String(document.getElementById('main').innerText.trim().length > 0)", "true").ConfigureAwait(false);
+            var onConversations = await window.Eval(ChatTab + ".disabled ? 'disabled' : 'enabled'").ConfigureAwait(false);
+            await window.Eval("showInbox('node review')").ConfigureAwait(false);
+            await window.Eval(ChatTab + ".click()").ConfigureAwait(false);
+            await window.Until("String(document.getElementById('picker')?.hidden)", "false").ConfigureAwait(false);
+
+            Assert.Equal("Home,Node review,Conversations,Answered,Chat", tabs);
+            Assert.NotEqual(":settings", after);
+            Assert.Equal("disabled", onConversations);
+            Assert.Equal("brain", await window.Eval("document.title").ConfigureAwait(false));
+            Assert.True(window.Exceptions.Count == 0, string.Join('\n', window.Exceptions));
+        }).ConfigureAwait(false);
+    }
+
+    [WindowFact]
+    public async Task TheMaintenanceWindowLoadsEveryScriptAndSettingsWorksByItsKeys()
+    {
+        TempBrain.CommitAll(brain.Home);
+        await InWindow(WindowApp.Maintenance, async window =>
+        {
+            await window.Until(StripTabs, "Dreams,Installer,Ask again,Evidence,Settings,Usage,Stylebook,Chat").ConfigureAwait(false);
+            Assert.Equal("brain maintenance", await window.Eval("document.title").ConfigureAwait(false));
             time.Advance(WindowKeys.Arming);
             await window.Until("String(typeof setting === 'function' && setting('judge') !== undefined)", "true").ConfigureAwait(false);
 
@@ -97,10 +131,8 @@ public sealed partial class ReviewServerTests
             await PressKeys(window, "Escape").ConfigureAwait(false);
             await window.Until("String(state.inbox !== ':settings')", "true").ConfigureAwait(false);
 
-            await window.Eval("showInbox(':conversations')").ConfigureAwait(false);
-            await window.Until("String(document.getElementById('main').innerText.trim().length > 0)", "true").ConfigureAwait(false);
-            await window.Eval("showInbox(':home')").ConfigureAwait(false);
-            await window.Until("String(document.querySelector('#main canvas') !== null)", "true").ConfigureAwait(false);
+            await window.Eval("showInbox(':installer')").ConfigureAwait(false);
+            await window.Until("document.querySelector('#main .doc-title')?.textContent", "Installer").ConfigureAwait(false);
             await window.Eval("showInbox(':stylebook')").ConfigureAwait(false);
             await window.Until("String(document.querySelectorAll('#main .model-selector .option-list, #main .toggle').length >= 6 && document.querySelectorAll('#main .embedder-picker').length === 2 && document.querySelectorAll('#main .embedder-picker-step progress').length === 2 && document.querySelector('#main .embedder-picker-failed') !== null)", "true").ConfigureAwait(false);
             await window.Until("[...['.agent-row', '.agent-message', '.trail-step', '.navarone-signal', '.verdict'].map((one) => document.querySelectorAll('#main ' + one).length)].join()", "8,2,5,8,2").ConfigureAwait(false);
@@ -185,7 +217,7 @@ public sealed partial class ReviewServerTests
     [WindowFact]
     public async Task TheWindowLaunchesOnlyOnceEveryScriptRan()
     {
-        server.OpenWindow();
+        server.OpenWindow(WindowApp.Ui);
         var window = await Headless.Open(windows.Single(), Path.Combine(brain.Root, "chromium"), hold: "*/chat.js").ConfigureAwait(false);
         try
         {
@@ -204,7 +236,13 @@ public sealed partial class ReviewServerTests
         }
     }
 
-    /// <summary>Far longer than brain serve takes to answer the launch call on this machine.</summary>
+    /// <summary>The labels of the strip's tabs and buttons, top to bottom, joined with commas.</summary>
+    private const string StripTabs = "[...document.querySelectorAll('#strip > button')].map((one) => one.firstChild.textContent).join()";
+
+    /// <summary>The strip's Chat.</summary>
+    private const string ChatTab = "[...document.querySelectorAll('#strip > button')].at(-1)";
+
+        /// <summary>Far longer than brain serve takes to answer the launch call on this machine.</summary>
     private static readonly TimeSpan LaunchAnswers = TimeSpan.FromSeconds(2);
 
     /// <summary>

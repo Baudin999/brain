@@ -6,7 +6,8 @@
 // global state registers. Settings redraws its page, Home its sky.
 //
 // The classic scripts that still read a setting, home.js, perf.js and conversations.js, call setting() and
-// firstSitting() as globals, which offer() puts on window until they move.
+// firstSitting() as globals, which offer() puts on window until they move. app.js calls loadSettings() as one, once the
+// window has its session, in each window, since the chat reads them in both and the settings page is only in one.
 import { app, offer } from '/seam.js';
 
 // values is every setting as brain serve last said it, null until it has; problem is why it could not.
@@ -55,4 +56,4 @@ function redrawOpenPage() {
   app.shownInbox().redraw?.();
 }
 
-offer({ setting, firstSitting });
+offer({ setting, firstSitting, loadSettings });

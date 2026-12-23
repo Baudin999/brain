@@ -196,6 +196,7 @@ registerInbox({
   label: 'Usage',
   ownSide: true,
   bottom: true,
+  maintenance: true,
   // What brain costs is a record to read, not work that waits for the user.
   count: () => 0,
   // The record is read when the tab is shown, never before: its first read goes through every transcript.

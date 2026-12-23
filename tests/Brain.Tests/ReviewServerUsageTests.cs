@@ -70,7 +70,7 @@ public sealed partial class ReviewServerTests
         UsageSession("66666666-0000-4000-8000-000000000001", UsageAccount, "/home/u/lens");
         UsageSession("66666666-0000-4000-8000-000000000002", UsageAccount, "/home/u/lens");
         TempBrain.CommitAll(brain.Home);
-        await InWindow(async window =>
+        await InWindow(WindowApp.Maintenance, async window =>
         {
             time.Advance(WindowKeys.Arming);
             await window.Eval("showInbox(':usage')").ConfigureAwait(false);

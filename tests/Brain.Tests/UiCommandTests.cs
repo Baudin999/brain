@@ -30,7 +30,7 @@ public sealed class UiCommandTests : IDisposable
             ? (HttpStatusCode.OK, JsonSerializer.Serialize(new Hello(ReviewServer.App, Build: null), ReviewJson.Default.Hello))
             : (HttpStatusCode.Unauthorized, "{}"));
 
-        var refusal = Assert.Throws<BrainException>(() => UiCommand.Run(Env(), restart: true, old.Port));
+        var refusal = Assert.Throws<BrainException>(() => UiCommand.Restart(Env(), old.Port));
 
         Assert.Contains("runs a build from before brain ui --restart", refusal.Message, StringComparison.Ordinal);
         Assert.EndsWith($"Fix it with: kill {Environment.ProcessId} && brain ui", refusal.Message, StringComparison.Ordinal);
@@ -41,7 +41,7 @@ public sealed class UiCommandTests : IDisposable
     {
         using var other = new StandIn(_ => (HttpStatusCode.Forbidden, "{}"));
 
-        var refusal = Assert.Throws<BrainException>(() => UiCommand.Run(Env(), restart: true, other.Port));
+        var refusal = Assert.Throws<BrainException>(() => UiCommand.Restart(Env(), other.Port));
 
         Assert.Contains("answers, but not to this brain's key", refusal.Message, StringComparison.Ordinal);
         Assert.Contains($"fix it with: kill {Environment.ProcessId} && brain ui", refusal.Message, StringComparison.Ordinal);
@@ -50,7 +50,7 @@ public sealed class UiCommandTests : IDisposable
     [Fact]
     public void WithNothingOnThePortThereIsNothingToRestart()
     {
-        var code = UiCommand.Run(Env(), restart: true, FreePort());
+        var code = UiCommand.Restart(Env(), FreePort());
 
         Assert.Equal(ExitCodes.Ok, code);
         Assert.Contains("nothing to restart", output.ToString(), StringComparison.Ordinal);
@@ -79,7 +79,7 @@ public sealed class UiCommandTests : IDisposable
         });
         var mine = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
 
-        var code = UiCommand.Run(Env(), restart: true, main.Port);
+        var code = UiCommand.Restart(Env(), main.Port);
 
         Assert.Equal(ExitCodes.Ok, code);
         Assert.Contains(

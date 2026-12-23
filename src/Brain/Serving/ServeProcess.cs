@@ -20,10 +20,15 @@ internal static class ServeProcess
     /// <summary>The log brain serve writes in the data repo.</summary>
     public static string Log(string home) => Path.Combine(home, Layout.CacheDir, LogFile);
 
-    /// <summary>Starts brain serve where <see cref="Where"/> says.</summary>
-    public static void Start(BrainEnv env)
+    /// <summary>Starts brain serve where <see cref="Where"/> says, opening a window of <paramref name="window"/>.</summary>
+    public static void Start(BrainEnv env, WindowApp window)
     {
         var (cwd, arguments) = Where(env);
+        if (window == WindowApp.Maintenance)
+        {
+            arguments = [.. arguments, "--" + ServeCommand.MaintenanceFlag];
+        }
+
         Start(Log(env.Home), cwd, arguments, "brain serve");
     }
 
@@ -31,11 +36,18 @@ internal static class ServeProcess
     /// Starts the brain beside this one with <paramref name="arguments"/> in <paramref name="cwd"/>, in the background,
     /// its output appended to <paramref name="log"/>; <paramref name="what"/> names it when it will not start.
     /// </summary>
-    public static void Start(string log, string cwd, IReadOnlyList<string> arguments, string what)
+    public static void Start(string log, string cwd, IReadOnlyList<string> arguments, string what) =>
+        Detached(log, cwd, Path.Combine(AppContext.BaseDirectory, Binary), arguments, what);
+
+    /// <summary>
+    /// Starts <paramref name="program"/> with <paramref name="arguments"/> in <paramref name="cwd"/>, in the background,
+    /// its output appended to <paramref name="log"/>; <paramref name="what"/> names it when it will not start.
+    /// </summary>
+    public static void Detached(string log, string cwd, string program, IReadOnlyList<string> arguments, string what)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(log)!);
         var start = new ProcessStartInfo("/bin/sh") { UseShellExecute = false, WorkingDirectory = cwd };
-        foreach (var argument in new[] { "-c", "log=$1; shift; exec \"$@\" </dev/null >>\"$log\" 2>&1", "sh", log, Path.Combine(AppContext.BaseDirectory, Binary) })
+        foreach (var argument in new[] { "-c", "log=$1; shift; exec \"$@\" </dev/null >>\"$log\" 2>&1", "sh", log, program })
         {
             start.ArgumentList.Add(argument);
         }

@@ -15,8 +15,9 @@ files next to it.
 
 - [the-yes.md](the-yes.md): how every write waits for you, the judge, `brain land`, undo, the desktop notification,
   and who can answer.
-- [window.md](window.md): brain's window: serving it, node review, the project focus, Answered, Usage, Home's
-  constellation, the settings page, the chat, the registry of agents and the theme.
+- [window.md](window.md): brain's window: serving it, node review, the project focus, Answered, Home's
+  constellation, the chat, the registry of agents and the theme; and brain maintenance's window, `brain maintenance`,
+  with Usage, the settings page, the Stylebook, Ask again and the installer.
 - [sources.md](sources.md): other tools' questions in the window, the JSON they print, the bench and its keys, and the
   Navarone tab.
 - [conversations.md](conversations.md): conversations talked through over days, sittings, dreams and the deep dream.

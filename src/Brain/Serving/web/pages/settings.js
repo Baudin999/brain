@@ -117,13 +117,10 @@ function rowValue(row, slot) {
   return row.pair ? setting(row.id)?.[slot] : setting(row.id);
 }
 
-// Once the window has its session: the settings, then the embedding model.
-async function startSettings() {
-  await loadSettings();
-  await followSwitch();
-}
 
+// Alt+` does nothing in brain ui's window, which has no settings page.
 function toggleSettings() {
+  if (!registered.some((inbox) => inbox.name === SETTINGS)) return;
   if (state.inbox === SETTINGS) {
     closeSettings();
     return;
@@ -478,10 +475,12 @@ registerInbox({
   name: SETTINGS,
   label: 'Settings',
   bottom: true,
+  maintenance: true,
   noChat: true,
   noWaiting: true,
   count: () => 0,
-  start: startSettings,
+  // app.js reads the settings once the window has its session; the page follows the embedding model's switch.
+  start: followSwitch,
   list: () => templateNode(settingsKeys()),
   view: settingsView,
   redraw: redrawSettings,

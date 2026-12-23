@@ -6,27 +6,31 @@ using Brain.Serving;
 namespace Brain.Commands;
 
 /// <summary>
-/// <c>brain serve</c>: runs brain's window server on 127.0.0.1 and opens its window. It keeps running when the terminal
-/// that started it closes, and stops on an interrupt or a terminate signal. <c>brain ui</c> starts it in the background.
-/// On <c>brain ui --restart</c> it starts its successor itself, from its own environment, on the build now published.
+/// <c>brain serve</c>: runs brain's window server on 127.0.0.1 and opens its window, or with <c>--maintenance</c> brain
+/// maintenance's. It keeps running when the terminal that started it closes, and stops on an interrupt or a terminate
+/// signal. <c>brain ui</c> and <c>brain maintenance</c> start it in the background. On <c>brain ui --restart</c> it
+/// starts its successor itself, from its own environment, on the build now published.
 /// </summary>
 internal static class ServeCommand
 {
     public const string Name = "serve";
     public const string PortVariable = "BRAIN_PORT";
     public const int DefaultPort = 47474;
+    public const string MaintenanceFlag = "maintenance";
     private static readonly string Usage = Help.UsageOf(Name);
 
     public static int Run(BrainEnv env, IReadOnlyList<string> arguments)
     {
-        Options.ThrowIfAny(arguments, Usage);
+        var options = Options.ParseFlagged(arguments, [MaintenanceFlag]);
+        options.Expect(0, Usage);
+        var window = options.Has(MaintenanceFlag) ? WindowApp.Maintenance : WindowApp.Ui;
         var browser = Browser.Find();
         var theme = new OmarchyTheme(env.UserHome, OmarchyTheme.FindCommand());
         var root = ProcessEnv.ModelDirectory();
         using var models = new ModelSwitch(env, root, Installation.Mirror(), EmbedderProfiles.All, profile => new OnnxEmbedder(root, profile));
         using var gpu = GpuWatch.Start(TimeProvider.System);
-        var server = new ReviewServer(env, Port(), url => Open(env, browser, url), TimeProvider.System, theme, () => ServeProcess.Start(env), models, gpu);
-        Foreground.Run(stop => server.Serve(window: true, stop));
+        var server = new ReviewServer(env, Port(), url => Open(env, browser, url), TimeProvider.System, theme, () => ServeProcess.Start(env, WindowApp.Ui), models, gpu, InstallerLaunch.Of());
+        Foreground.Run(stop => server.Serve(window, stop));
         return ExitCodes.Ok;
     }
 

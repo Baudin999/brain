@@ -204,6 +204,7 @@ registerInbox({
   name: DREAMS,
   label: 'Dreams',
   ownSide: true,
+  maintenance: true,
   // A dream is a record to review, not work that waits for the user.
   count: () => 0,
   start: loadDreams,

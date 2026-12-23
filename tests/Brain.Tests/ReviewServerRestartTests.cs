@@ -21,9 +21,9 @@ public sealed partial class ReviewServerTests
 
             var restart = await Send(HttpMethod.Post, "/api/restart", key: Key).ConfigureAwait(false);
             await serving.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
-            var successor = new ReviewServer(brain.Env(TextReader.Null, TextWriter.Null, TextWriter.Null), port, Open, time, new OmarchyTheme(brain.Root, colorCommand: null), Successor, models, GpuWatch.None(time));
+            var successor = new ReviewServer(brain.Env(TextReader.Null, TextWriter.Null, TextWriter.Null), port, Open, time, new OmarchyTheme(brain.Root, colorCommand: null), Successor, models, GpuWatch.None(time), installer);
             using var stopping = new CancellationTokenSource();
-            var served = successor.Serve(window: true, stopping.Token);
+            var served = successor.Serve(WindowApp.Ui, stopping.Token);
             await window.Until("String(window.before === undefined && state.version !== null)", "true").ConfigureAwait(false);
             var closed = await window.Eval("String(state.closed)").ConfigureAwait(false);
 

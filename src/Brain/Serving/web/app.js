@@ -9,7 +9,16 @@
 // stops, and the page closes itself. A page that loses its server without that word closes itself too. Only a page
 // that never had a key, or one an alarm shut, stays open to say why. When brain serve restarts onto a new build it says
 // "moved" instead, with its successor's launch URL, and the page goes there in place: the same window, on the new build.
+//
+// The same page is two windows, each an application of its own. At / it is brain ui's, for the daily work: Home, node
+// review, the conversations, Answered and the sources' inboxes. At /maintenance it is brain maintenance's, for the rest:
+// Dreams, Evidence, Usage, Settings, the Stylebook, the installer and Ask again, which has brain ui's window ask its
+// sources. There is one window of each, and one never closes the other.
 'use strict';
+
+const MAINTENANCE = location.pathname === '/maintenance';
+const OPEN_AGAIN = MAINTENANCE ? 'brain maintenance' : 'brain ui';
+if (MAINTENANCE) document.title = 'brain maintenance';
 
 const SESSION = 'X-Brain-Session';
 const POLL_MS = 1000;
@@ -21,7 +30,7 @@ const SETTLE_MS = 700;
 const UNPINNED_KEPT = 6;
 const PINS_KEY = 'brain.pins';
 const FOCUS_KEY = 'brain.focus';
-const TAB_KEY = 'brain.tab';
+const TAB_KEY = MAINTENANCE ? 'brain.maintenance.tab' : 'brain.tab';
 const NODE_REVIEW = 'node review';
 const HOME = ':home';
 
@@ -134,9 +143,10 @@ function icon(svg) {
 // ---- The inboxes, in the strip down the window's left edge ----
 //
 // registerInbox({ name, label, count(graph), start(), shown(), left(), drawn(), changed(), themed(), redraw(), list(), render(main), view(), keys(event),
-// commands(), context(), layout(), noChat, noWaiting, ownSide, bottom, error() }) puts one in the strip, in the order registered, node review first; registering a
-// name again replaces it in place. With bottom it sits at the strip's far end, below Ask again, as a view rather than work
-// that waits. name is what state.inbox holds while it is shown. count(graph) is how much of its work waits in that graph, in every graph for null.
+// commands(), context(), layout(), noChat, noWaiting, ownSide, bottom, maintenance, error() }) puts one in the strip, in the order registered, node review first; registering a
+// name again replaces it in place. With bottom it sits at the strip's far end, as a view rather than work that waits.
+// With maintenance it is a tab of brain maintenance's window and never of brain ui's; without, the other way round.
+// name is what state.inbox holds while it is shown. count(graph) is how much of its work waits in that graph, in every graph for null.
 // list() draws the queue column under its head, render(main) the main pane. The rest is optional:
 // start() runs once the window has its session, shown() runs each time the inbox is shown, changed() each time the
 // pending writes change, as when one lands, left() each time another inbox is shown in its place, drawn() each time the
@@ -154,6 +164,7 @@ function icon(svg) {
 const registered = [];
 
 function registerInbox(inbox) {
+  if (Boolean(inbox.maintenance) !== MAINTENANCE) return;
   if (inbox.view) inbox.host = h('div', {});
   const at = registered.findIndex((one) => one.name === inbox.name);
   if (at >= 0) registered[at] = inbox;
@@ -223,20 +234,36 @@ function plainKey(event) {
 }
 
 // The strip: each inbox with how much of its work waits in the project in focus, its label turned a quarter left. The
-// inboxes registered with bottom sit at its far end.
+// inboxes registered with bottom sit at its far end, in maintenance's window below Ask again, and Chat ends it on every
+// tab, so the agent is always in sight.
 function renderStrip() {
   fill($('strip'),
     registered.filter((inbox) => !inbox.bottom).map(stripItem),
     h('span', { class: 'strip-gap' }),
-    state.sources.length
+    MAINTENANCE
       ? h(
           'button',
-          { class: 'tab vertical', disabled: state.asking, title: 'Run every source in sources.tsv again, F5', onclick: askAgain },
-          h('span', { class: 'strip-ask' }, state.asking ? 'Asking' : 'Ask again'),
+          { class: 'tab vertical', title: 'Have brain\u2019s window run every source in sources.tsv again, F5', onclick: askBrain },
+          h('span', { class: 'strip-ask' }, 'Ask again'),
         )
       : null,
     registered.filter((inbox) => inbox.bottom).map(stripItem),
+    chatTab(),
   );
+}
+
+// Ask again, from brain maintenance's window: brain serve tells brain ui's window, which runs every source again.
+async function askBrain() {
+  const { ok, body } = await call('/api/ask', { method: 'POST' });
+  if (!ok) {
+    toast(body.error);
+    return;
+  }
+  if (body.windows === 0) {
+    toast('No brain window is open. brain ui asks every source when it opens.');
+    return;
+  }
+  toast('brain\u2019s window asks every source again.');
 }
 
 function stripItem(inbox) {
@@ -294,8 +321,10 @@ function belongsTo(item, graph) {
 
 // What waits for a graph, or for every graph when null: its node reviews, and its disputes, the questions in the
 // inboxes of the sources. Each inbox counts its own.
+// Maintenance's window has neither, and counts nothing.
 function pendingOf(graph) {
-  const reviews = registered.find((inbox) => inbox.name === NODE_REVIEW).count(graph);
+  const review = registered.find((inbox) => inbox.name === NODE_REVIEW);
+  const reviews = review ? review.count(graph) : 0;
   let disputes = 0;
   for (const source of state.sources) {
     const inbox = registered.find((one) => one.name === source.name);
@@ -419,9 +448,9 @@ async function call(path, options = {}) {
 
 async function launch() {
   const match = /^#launch=([0-9a-f]{64})$/.exec(location.hash);
-  history.replaceState(null, '', '/');
+  history.replaceState(null, '', location.pathname);
   if (!match) {
-    shut('This window has no key. Open brain again with brain ui.');
+    shut(`This window has no key. Open it again with ${OPEN_AGAIN}.`);
     return;
   }
   const response = await fetch('/api/launch', {
@@ -440,7 +469,9 @@ async function launch() {
   poll();
   followEvents();
   loadProjects();
-  loadQuestions();
+  loadSettings();
+  // Only brain ui's window shows the sources' questions, and running them is what answering one checks against.
+  if (!MAINTENANCE) loadQuestions();
   loadAgents();
   for (const inbox of registered) inbox.start?.();
 }
@@ -469,7 +500,7 @@ async function poll() {
   } catch (error) {
     if (state.closed) return;
     if (error instanceof ServerGone) {
-      shut('brain serve stopped. Open brain again with brain ui.', true);
+      shut(`brain serve stopped. Open it again with ${OPEN_AGAIN}.`, true);
       return;
     }
     // Anything else, a draw that threw or a call that timed out, is told once and tried again on the next poll.
@@ -480,8 +511,8 @@ async function poll() {
 }
 
 // brain serve says "theme" when the stream opens and on every Omarchy theme switch: the page swaps /theme.css in place,
-// so nothing reloads and nothing scrolls. It says "close" when this window must go, and "moved" when it goes on in the
-// successor of a restart.
+// so nothing reloads and nothing scrolls. It says "close" when this window must go, "moved" when it goes on in the
+// successor of a restart, and "ask" when maintenance's Ask again has brain ui's window ask its sources again.
 async function followEvents() {
   while (!state.closed) {
     state.events = new AbortController();
@@ -497,8 +528,9 @@ async function followEvents() {
         for (let end = buffer.indexOf('\n\n'); end >= 0; end = buffer.indexOf('\n\n')) {
           const lines = buffer.slice(0, end).split('\n');
           if (lines.includes('event: theme')) swapTheme();
-          if (lines.includes('event: close')) shut('A newer brain window took over, or brain serve stopped.', true);
+          if (lines.includes('event: close')) shut('A newer window of its kind took over, or brain serve stopped.', true);
           if (lines.includes('event: moved')) moved(lines);
+          if (lines.includes('event: ask')) askAgain();
           buffer = buffer.slice(end + 2);
         }
       }
@@ -539,7 +571,7 @@ async function move(url) {
   }
   // The window is no longer moving: it shuts.
   state.closed = null;
-  shut('brain serve did not come back on its new build. Open brain again with brain ui.', true);
+  shut(`brain serve did not come back on its new build. Open it again with ${OPEN_AGAIN}.`, true);
 }
 
 // True once a brain serve answers the page: the one that restarts refuses everything, and none answers while the port
@@ -584,7 +616,7 @@ async function loadPending() {
 // Shuts the window on a message. With close it closes itself too; the message stays on screen when the browser refuses.
 function shut(message, close) {
   if (state.closed) return;
-  state.closed = message || 'This window is closed. Open brain again with brain ui.';
+  state.closed = message || `This window is closed. Open it again with ${OPEN_AGAIN}.`;
   state.token = null;
   state.events?.abort();
   if (close) window.close();
@@ -1460,6 +1492,7 @@ function commands() {
     others.length > 0 && { name: 'Previous inbox', keys: ['H'], run: () => stepInbox(-1) },
     ...others.map((inbox) => ({ name: `Show ${inbox.label}`, group: inbox.error?.() ? 'failing' : `${inbox.count(focus())} waiting`, keys: [], run: () => showInbox(inbox.name) })),
     state.sources.length > 0 && { name: 'Ask every source again', keys: ['F5'], run: askAgain },
+    MAINTENANCE && { name: 'Have brain\u2019s window ask every source again', keys: ['F5'], run: askBrain },
   ].filter(Boolean);
   return [...list, ...chatCommands(), ...registered.flatMap((inbox) => inbox.commands?.() || [])];
 }
@@ -1651,10 +1684,13 @@ document.addEventListener('open-image', (event) => openImageViewer(event.detail.
 function onKey(event) {
   const ctrl = event.ctrlKey || event.metaKey;
   const key = event.key.toLowerCase();
-  // A reload would close this window, since its key lives only in this page. The reload keys ask the sources again.
+  // A reload would close this window, since its key lives only in this page. The reload keys ask the sources again, in
+  // maintenance's window through brain ui's.
   if (event.key === 'F5' || (ctrl && key === 'r')) {
     event.preventDefault();
-    if (!state.closed) askAgain();
+    if (state.closed) return;
+    if (MAINTENANCE) askBrain();
+    else askAgain();
     return;
   }
   if (state.closed) return;

@@ -37,7 +37,8 @@ one command's usage, flags, notes and examples. `--help` counts only right after
   [subjects](#brain-subjects)
 - [Edges](#edges): [link](#brain-link), [unlink](#brain-unlink), [faded](#brain-faded), [fold](#brain-fold),
   [connector](#brain-connector), [connectors](#brain-connectors)
-- [Your yes, and the window](#your-yes-and-the-window): [land](#brain-land), [serve](#brain-serve), [ui](#brain-ui)
+- [Your yes, and the window](#your-yes-and-the-window): [land](#brain-land), [serve](#brain-serve), [ui](#brain-ui),
+  [maintenance](#brain-maintenance)
 - [Read a project](#read-a-project): [workspace](#brain-workspace)
 - [Mail](#mail): [mail](#brain-mail)
 - [Work with agents](#work-with-agents): [code](#brain-code), [ask](#brain-ask), [execute](#brain-execute)
@@ -100,6 +101,8 @@ Your yes, and the window
   serve                               Serve brain's window on 127.0.0.1 and open it.
   ui                                  Open brain's window in place of any open one, starting it if
                                       needed.
+  maintenance                         Open brain maintenance's window in place of any open one,
+                                      starting it if needed.
 
 Read a project
   workspace --serve <path>            Serve a project folder's workspace, which brain code shows;
@@ -781,8 +784,8 @@ gmail-private  brain-gmail-private
 
 brain's window is a Chromium-family browser in app mode, served by `brain serve` on `127.0.0.1`. It is where you read
 every pending write and answer it: yes, no, or no with your own words on what to change. An answer is kept for two days
-in the window, where you can undo it. The harness's graph door refuses `brain serve` and `brain ui` from a Claude Code
-session: the window is yours to open.
+in the window, where you can undo it. The harness's graph door refuses `brain serve`, `brain ui` and
+`brain maintenance` from a Claude Code session: the windows are yours to open.
 
 ### brain land
 
@@ -821,13 +824,17 @@ landed 3f9a0c1b2d4e on the user's yes
 ### brain serve
 
 Runs brain's window server on `127.0.0.1` in the foreground and opens the window. You rarely run it yourself: `brain ui`
-starts it in the background.
+and `brain maintenance` start it in the background.
 
 ```
-brain serve
+brain serve [--maintenance]
 ```
 
-It takes no arguments. The port is `BRAIN_PORT`, 47474 by default. It prints
+| Flag | Default | What it does |
+|---|---|---|
+| `--maintenance` | off | Open brain maintenance's window in place of brain's. `brain maintenance` passes it. |
+
+The port is `BRAIN_PORT`, 47474 by default. It prints
 `brain serve: listening on http://127.0.0.1:47474` on stderr, and a line for every answer and undo it receives. It
 keeps running when the terminal that started it closes, and stops on an interrupt or a terminate signal. Its log, when
 `brain ui` starts it, is the data repo's `cache/serve.log`. Only the window lands a write, and only this server answers
@@ -847,9 +854,9 @@ brain ui [--restart]
 
 | Flag | Default | What it does |
 |---|---|---|
-| `--restart` | off | Have the running `brain serve` start its successor on the build published beside it, and say which build that is. The window already open moves onto the successor in place; one opens only when none was open. The installer runs it. |
+| `--restart` | off | Have the running `brain serve` start its successor on the build published beside it, and say which build that is. Every window already open, brain's and brain maintenance's, moves onto the successor in place; brain's opens only when none was open. The installer runs it. |
 
-It prints one line: `brain ui: opened brain's window; it closes every window open before it`, or
+It prints one line: `brain ui: opened brain's window; it closes the one of its kind open before it`, or
 `brain ui: started brain serve on 127.0.0.1:47474, and it opens the window`. With `--restart` it prints the restart and
 the build, or that no `brain serve` runs and there is nothing to restart. A write that waits for your answer stays
 waiting through a restart.
@@ -861,6 +868,31 @@ command that fixes it, such as `kill <pid> && brain ui`, or says to set `BRAIN_P
 ```
 $ brain ui
 brain ui: started brain serve on 127.0.0.1:47474, and it opens the window
+```
+
+### brain maintenance
+
+Opens brain maintenance's window, titled "brain maintenance", starting `brain serve` in the background when it does not
+run. It is an application of its own beside brain ui, for what is not daily work: Dreams, the Installer, Ask again,
+Evidence, Usage, Settings and the Stylebook. The Installer starts the installer as `./install.sh` does from the checkout
+this brain was published from. There is one maintenance window: a new one closes the maintenance window open before it,
+and no window of brain ui or brain code. A restart of `brain serve` moves it onto the new build in place, as it does
+brain ui's.
+
+```
+brain maintenance
+```
+
+It takes no arguments. It prints one line:
+`brain maintenance: opened brain maintenance's window; it closes the one of its kind open before it`, or
+`brain maintenance: started brain serve on 127.0.0.1:47474, and it opens the window`.
+
+Exit 0. Exit 1 as `brain ui` does: when no Chromium-family browser is found, when `brain serve` does not answer within
+20 seconds, or when the port answers but not to this brain's key.
+
+```
+$ brain maintenance
+brain maintenance: opened brain maintenance's window; it closes the one of its kind open before it
 ```
 
 ## Read a project

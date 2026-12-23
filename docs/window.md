@@ -15,8 +15,19 @@ window can never write past the CLI's checks.
 [`brain ui`](cli.md#brain-ui) opens the window, and starts `brain serve` in the background first when it is not running; its
 output goes to the data repo's `cache/serve.log`. There is one window: a new window closes every window open before it.
 
-`brain ui --restart` asks a running `brain serve` to restart, and the installer runs it. When a window is open, the
-old server hands it on: it writes a fresh launch code for its successor in `cache/serve`, which only your account can
+[`brain maintenance`](cli.md#brain-maintenance) opens brain maintenance's window, a second application on the same
+`brain serve`, titled "brain maintenance", for what is not daily work: Dreams, the Installer, Ask again, Evidence,
+Usage, Settings and the Stylebook. brain ui keeps Home, node review, conversations, Answered and the sources' inboxes,
+Navarone's included. There is one maintenance window: a new one closes the maintenance window open before it, and no
+window of brain ui or brain code, and opening brain ui closes no maintenance window. Ask again there has brain ui's
+window run every source again, over its event stream; with no brain window open, brain ui asks every source when it
+opens. The Installer starts the installer as `./install.sh` does from the checkout this brain was published from, in
+the background, its output in the data repo's `cache/installer.log`; a brain a package put on the machine has no
+checkout, and the page says so.
+
+`brain ui --restart` asks a running `brain serve` to restart, and the installer runs it. It treats brain maintenance's
+window as brain ui's, each on its own page. When a window is open, the old server hands it on: it writes a fresh launch
+code for each kind of window open for its successor in `cache/serve`, which only your account can
 read, and says `moved` with the successor's launch URL on the window's own event stream. From then on it answers
 nothing new. It frees its port, lands an answer already in flight and refuses one that comes later, so each answer
 lands once. Then it starts its successor itself, from its own environment, on the binary now published in
@@ -68,13 +79,13 @@ node a forget or a merge touches. A node's change wraps at 120 characters.
 ### The inbox strip
 
 The window filters on two axes, each picked in one place. The inbox is the first. A thin strip down the window's left
-edge lists Home, node review, conversations, dreams, Answered, one inbox per source in `sources.tsv`, and Evidence and
-Usage at its far end, each label turned to read upward, each with how much waits in it. brain code's window draws its
+edge lists Home, node review, conversations, Answered and one inbox per source in `sources.tsv`, and Chat at its far
+end, each label turned to read upward, each with how much waits in it. brain code's window draws its
 strip with the same component. `Ctrl+P` shows node review, and `H` and `L` step through the inboxes.
 
 The window opens on the last inbox you opened, kept across a reload and a restart like the focus, and on Home when none
-is remembered; a write or a question arriving never changes it. Evidence, Usage, Settings and the Stylebook sit at the
-strip's far end, under Ask again.
+is remembered; a write or a question arriving never changes it. In brain maintenance's window Evidence, Usage, Settings
+and the Stylebook sit at the strip's far end, under Ask again.
 
 ### The project focus
 
@@ -239,9 +250,9 @@ focuses the window on that project.
 
 ## The settings page
 
-``Alt+` `` opens the settings page from anywhere in the window, and `Esc` closes it. It names the model and effort of
-each agent, of the judge, of each of the dreamer's two calls and of the deep dream, the model and effort a new chat
-starts with and the ones a new sitting starts with, and whether Home draws its starry background and its motion. Under
+The settings page is in brain maintenance's window. ``Alt+` `` opens it from anywhere in that window, and `Esc` closes
+it. It names the model and effort of each agent, of the judge, of each of the dreamer's two calls and of the deep
+dream, the model and effort a new chat starts with and the ones a new sitting starts with, and whether Home draws its starry background and its motion. Under
 Search it names the embedding model search ranks by meaning with, and lists every model brain ships.
 
 `j` and `k` move, `gg` and `G` jump to the first and the last, `Enter` changes the setting in focus, and `h` and `l`
@@ -304,9 +315,10 @@ leaves the judge unreachable, so every write is refused until it is fixed.
 
 ## The chat
 
-`Alt+A` summons the chat of the tab in view: the open agent, the same one a sitting runs, to get knowledge out of the
-graph now. Every tab in the strip holds at most one chat, and several tabs' chats live at once: switching tabs ends
-none, so you can answer in node review the writes a chat staged and come back.
+`Alt+A`, or Chat at the far end of the strip on every tab, summons the chat of the tab in view: the open agent, the same
+one a sitting runs, to get knowledge out of the graph now. Every tab in the strip holds at most one chat, and several
+tabs' chats live at once: switching tabs ends none, so you can answer in node review the writes a chat staged and come
+back.
 
 A chat starts with the context of the page it is summoned on, what was in view when you pressed the key. Selecting
 something else afterwards changes nothing, so close the chat and summon a new one.

@@ -30,9 +30,14 @@ namespace Brain.Serving;
 /// <see cref="AgentRegistry"/> lists them for the window. Search runs on the embedder <see cref="ModelSwitch"/> holds
 /// now, and a switch of models starts only from an armed session, like a settings change. The window's perf rows go to
 /// the <see cref="PerfLog"/>, each with the GPU's state <see cref="GpuWatch"/> read for its second.
+///
+/// It serves two windows, each a <see cref="WindowApp"/> of its own: brain ui's at <c>/</c> and brain maintenance's at
+/// <c>/maintenance</c>, the same page with the tabs of its kind. There is one window of each kind, and a restart moves
+/// both. The maintenance window starts the <see cref="InstallerLaunch"/>, and its Ask again has every window of brain
+/// ui ask its sources again, over their event streams.
 /// </summary>
 internal sealed class ReviewServer(
-    BrainEnv env, int port, Func<string, bool> openWindow, TimeProvider time, OmarchyTheme theme, Action successor, ModelSwitch models, GpuWatch gpu)
+    BrainEnv env, int port, Func<string, bool> openWindow, TimeProvider time, OmarchyTheme theme, Action successor, ModelSwitch models, GpuWatch gpu, InstallerLaunch installer)
 {
     public const string SessionHeader = "X-Brain-Session";
     public const string App = "brain";
@@ -42,6 +47,9 @@ internal sealed class ReviewServer(
     private const string ChatCalls = "/api/chat/";
     private const string EmbedderCall = "/api/embedder";
     private const string PerfCall = "/api/perf";
+    private const string InstallerCall = "/api/installer";
+    private const string MaintenancePath = "/maintenance";
+    private const string MaintenanceHanded = HandedLaunch.FileName + "-maintenance";
 
     /// <summary>425 Too Early, which HttpStatusCode does not name: the window's session is not armed yet.</summary>
     private const HttpStatusCode TooEarly = (HttpStatusCode)425;
@@ -54,6 +62,7 @@ internal sealed class ReviewServer(
 
     private static readonly Dictionary<string, (string Resource, string Type)> Assets = WithModules(WebAssets.With(
         ("/", "web/index.html", WebAssets.Page),
+        (MaintenancePath, "web/index.html", WebAssets.Page),
         ("/app.js", "web/app.js", WebAssets.Script),
         ("/questions.js", "web/questions.js", WebAssets.Script),
         ("/highlight.js", "web/highlight.js", WebAssets.Script),
@@ -98,22 +107,27 @@ internal sealed class ReviewServer(
     private BrainEnv Searching => env with { Embedder = models.Embedder };
 
     /// <summary>
-    /// Listens until <paramref name="stop"/> or a restart call; opens a window first when <paramref name="window"/> holds,
-    /// unless its predecessor handed it a launch code, which the window already open trades as it moves here. After a
-    /// restart call it starts its successor once its port is free and no answer is in flight.
+    /// Listens until <paramref name="stop"/> or a restart call; opens a window of the kind <paramref name="window"/>
+    /// names first, none when it is null, unless its predecessor handed it a launch code, which each window already open
+    /// trades as it moves here. After a restart call it starts its successor once its port is free and no answer is in
+    /// flight.
     /// </summary>
     // navarone: 0000139
     // navarone: 0000216
-    public async Task Serve(bool window, CancellationToken stop)
+    public async Task Serve(WindowApp? window, CancellationToken stop)
     {
         using var listener = new HttpListener();
         listener.Prefixes.Add(Origin + "/");
 
         // A handed code is admitted before the port answers, so the moving window that finds the page can trade it.
-        var handed = HandedLaunch.Take(files, time);
-        if (handed is not null)
+        var handed = false;
+        foreach (var kind in Enum.GetValues<WindowApp>())
         {
-            Keys.Admit(handed);
+            if (HandedLaunch.Take(files, time, HandedFile(kind)) is { } code)
+            {
+                Keys.Admit(code, kind);
+                handed = true;
+            }
         }
 
         try
@@ -134,9 +148,9 @@ internal sealed class ReviewServer(
         _ = Task.Run(RecordSessions, CancellationToken.None);
         using var watching = theme.Watch(time);
         await env.Err.WriteLineAsync($"brain serve: listening on {Origin}").ConfigureAwait(false);
-        if (window && handed is null)
+        if (window is { } opening && !handed)
         {
-            OpenWindow();
+            OpenWindow(opening);
         }
 
         // Every window is told to close while the port still answers. The launch files go before the port frees, so a
@@ -184,19 +198,36 @@ internal sealed class ReviewServer(
     }
 
     /// <summary>
-    /// The restart: while a window listens, it hands the successor a launch code and tells the window, on its own event
-    /// stream, the launch URL it goes on at once the successor serves; then the server stops.
+    /// The restart: while a window listens, it hands the successor a launch code for each kind of window open and tells
+    /// each window, on its own event stream, the launch URL it goes on at once the successor serves; then the server
+    /// stops.
     /// </summary>
     private void Restart()
     {
         restarting = true;
         if (Volatile.Read(ref streams) > 0)
         {
-            Keys.Move(Origin + "/#launch=" + HandedLaunch.Hand(files, time));
+            var urls = new Dictionary<WindowApp, string>();
+            foreach (var kind in Keys.Open())
+            {
+                urls[kind] = LaunchUrl(kind, HandedLaunch.Hand(files, time, HandedFile(kind)));
+            }
+
+            Keys.Move(urls);
             theme.Wake();
         }
 
         serving?.Cancel();
+    }
+
+    /// <summary>The file a predecessor hands its successor the launch code of a window of <paramref name="kind"/> in.</summary>
+    private static string HandedFile(WindowApp kind) => kind == WindowApp.Maintenance ? MaintenanceHanded : HandedLaunch.FileName;
+
+    /// <summary>The URL a window of <paramref name="kind"/> opens on with <paramref name="code"/>.</summary>
+    private string LaunchUrl(WindowApp kind, string code)
+    {
+        var page = kind == WindowApp.Maintenance ? MaintenancePath : "/";
+        return Origin + page + "#launch=" + code;
     }
 
     /// <summary>True while something accepts a connection on this server's port.</summary>
@@ -215,10 +246,10 @@ internal sealed class ReviewServer(
     }
 
     /// <summary>
-    /// Opens a window with a fresh launch code, through a launch file, so the browser's command line names the file and
-    /// never the code. False when no browser could be started.
+    /// Opens a window of <paramref name="kind"/> with a fresh launch code, through a launch file, so the browser's command
+    /// line names the file and never the code. False when no browser could be started.
     /// </summary>
-    public bool OpenWindow() => openWindow(new Uri(files.WriteLaunch(Origin + "/#launch=" + Keys.Issue())).AbsoluteUri);
+    public bool OpenWindow(WindowApp kind) => openWindow(new Uri(files.WriteLaunch(LaunchUrl(kind, Keys.Issue(kind)))).AbsoluteUri);
 
     /// <summary>Tells every window to close over its event stream, and waits a moment for the streams to say it.</summary>
     private void CloseWindows()
@@ -265,7 +296,7 @@ internal sealed class ReviewServer(
                 Send(response, new Hello(App, AppContext.BaseDirectory), ReviewJson.Default.Hello);
                 return;
             case (Post, "/api/window"):
-                Send(response, new WindowReply(OpenWindow() ? "opened" : "no-browser"), ReviewJson.Default.WindowReply);
+                Window(request, response);
                 return;
             case (Post, "/api/restart"):
                 response.StatusCode = (int)HttpStatusCode.Accepted;
@@ -290,6 +321,24 @@ internal sealed class ReviewServer(
         {
             Api(request, response, token!, path);
         }
+    }
+
+    /// <summary>Opens the window the query's <c>window</c> names, brain ui's when it names none.</summary>
+    private void Window(HttpListenerRequest request, HttpListenerResponse response)
+    {
+        var kind = Query(request, "window") switch
+        {
+            "" or "ui" => WindowApp.Ui,
+            "maintenance" => WindowApp.Maintenance,
+            _ => (WindowApp?)null,
+        };
+        if (kind is not { } opening)
+        {
+            Refuse(response, HttpStatusCode.BadRequest, "a window is ui or maintenance");
+            return;
+        }
+
+        Send(response, new WindowReply(OpenWindow(opening) ? "opened" : "no-browser"), ReviewJson.Default.WindowReply);
     }
 
     // navarone: 0000027
@@ -397,6 +446,18 @@ internal sealed class ReviewServer(
             case (Post, PerfCall) when request.Headers["Origin"] is not null:
                 Perf(request, response);
                 break;
+            case (Post, "/api/ask") when request.Headers["Origin"] is not null:
+                Ask(response);
+                break;
+            case (Get, InstallerCall):
+                Send(response, new InstallerView(installer.Checkout, InstallerLaunch.Log(env.Home)), ReviewJson.Default.InstallerView);
+                break;
+            case (Post, InstallerCall) when request.Headers["Origin"] is not null && !Keys.Armed(token):
+                Refuse(response, TooEarly, "the window is still opening; start the installer again in a moment");
+                break;
+            case (Post, InstallerCall) when request.Headers["Origin"] is not null:
+                StartInstaller(response);
+                break;
             case (Get, PerfCall + "/gpu"):
                 Send(response, GpuView.Of(gpu.Now()), ReviewJson.Default.GpuView);
                 break;
@@ -428,12 +489,14 @@ internal sealed class ReviewServer(
     /// The window's event stream. It says <c>theme</c> when it opens and on every Omarchy theme switch, so the window swaps
     /// <c>/theme.css</c>; without Omarchy it says only that it is alive. Once the window's session was closed it says
     /// <c>close</c>, and the window closes itself; once it was handed on to the successor it says <c>moved</c> with the
-    /// successor's launch URL, and the window goes there. It ends with the window's session or its connection.
+    /// successor's launch URL, and the window goes there. A window of brain ui told to ask its sources again hears
+    /// <c>ask</c>. It ends with the window's session or its connection.
     /// </summary>
     private void WindowEvents(HttpListenerResponse response, string token)
     {
         const string Switched = "event: theme\ndata: switched\n\n";
         const string Alive = ": alive\n\n";
+        const string Asked = "event: ask\ndata: ask\n\n";
         Interlocked.Increment(ref streams);
         try
         {
@@ -446,6 +509,10 @@ internal sealed class ReviewServer(
                 Say(response, said);
                 said = theme.WaitPast(seen, Heartbeat) ? Switched : Alive;
                 seen = theme.Version;
+                if (Keys.TakeAsk(token))
+                {
+                    said = Asked + said;
+                }
             }
 
             if (Keys.MovedTo(token) is { } url)
@@ -532,6 +599,32 @@ internal sealed class ReviewServer(
         var login = ClaudeLogin.Of(ClaudeFiles.StateFile(env.UserHome, ProcessEnv.ClaudeHome()));
         var overview = UsageOverview.Of(sessions.Refresh(), account, login);
         Send(response, overview, OverviewJson.Default.UsageOverview);
+    }
+
+    /// <summary>Has every window of brain ui ask its sources again, and says how many it told.</summary>
+    private void Ask(HttpListenerResponse response)
+    {
+        var told = Keys.Ask();
+        theme.Wake();
+        Send(response, new AskReply(told), ReviewJson.Default.AskReply);
+    }
+
+    /// <summary>Starts the standalone installer, and answers with where it runs from and where its output goes.</summary>
+    private void StartInstaller(HttpListenerResponse response)
+    {
+        var log = InstallerLaunch.Log(env.Home);
+        try
+        {
+            installer.Start(log);
+        }
+        catch (BrainException refusal)
+        {
+            Refuse(response, HttpStatusCode.Conflict, refusal.Message);
+            return;
+        }
+
+        env.Err.WriteLine($"brain serve: started the installer of {installer.Checkout}");
+        Send(response, new InstallerView(installer.Checkout, log), ReviewJson.Default.InstallerView);
     }
 
     /// <summary>Brings the record of sessions up to date, and says so on stderr when the data repo refused the write.</summary>

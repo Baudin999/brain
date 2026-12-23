@@ -9,9 +9,10 @@ namespace Brain.Serving;
 /// a header with every call. A code works once, within a minute. A second try at a spent code closes every session and
 /// the window says so, and a new session can answer only once it is <see cref="Arming"/> old. That catches a careless
 /// race for a code; a process of the user's own account can read the launch file, so it is no protection against one.
-/// There is one window: a window that trades its code closes every other, and <see cref="CloseAll"/> closes them all.
-/// <see cref="Move"/> instead hands every window on to brain serve's successor, which <see cref="Admit"/>s the code its
-/// predecessor handed it.
+/// There is one window of each <see cref="WindowApp"/>: a window that trades its code closes every other of its kind,
+/// and <see cref="CloseAll"/> closes them all. <see cref="Move"/> instead hands every window on to brain serve's
+/// successor, which <see cref="Admit"/>s the code its predecessor handed it. <see cref="Ask"/> has every window of brain
+/// ui ask its sources again.
 /// </summary>
 internal sealed class WindowKeys(TimeProvider time)
 {
@@ -21,19 +22,22 @@ internal sealed class WindowKeys(TimeProvider time)
     private const int SecretBytes = 32;
 
     private readonly Lock gate = new();
-    private readonly Dictionary<string, DateTimeOffset> codes = new(StringComparer.Ordinal);
+    /// <summary>Each launch code's hash not yet traded, with when it was issued and the kind of window it opens.</summary>
+    private readonly Dictionary<string, (DateTimeOffset Issued, WindowApp Kind)> codes = new(StringComparer.Ordinal);
     private readonly HashSet<string> spent = new(StringComparer.Ordinal);
 
-    /// <summary>Each open session's token hash, and when it may answer.</summary>
-    private readonly Dictionary<string, DateTimeOffset> sessions = new(StringComparer.Ordinal);
+    /// <summary>Each open session's token hash, with when it may answer and the kind of its window.</summary>
+    private readonly Dictionary<string, (DateTimeOffset Armed, WindowApp Kind)> sessions = new(StringComparer.Ordinal);
 
     /// <summary>The token hashes of sessions closed so their windows close, as against those an alarm ended.</summary>
     private readonly HashSet<string> closed = new(StringComparer.Ordinal);
 
-    /// <summary>The token hashes of sessions handed on to the successor, whose windows go to <see cref="movedTo"/>.</summary>
-    private readonly HashSet<string> moved = new(StringComparer.Ordinal);
+    /// <summary>The token hashes of sessions handed on to the successor, each with the launch URL its window goes to.</summary>
+    private readonly Dictionary<string, string> moved = new(StringComparer.Ordinal);
 
-    private string? movedTo;
+    /// <summary>The token hashes of brain ui's sessions told to ask their sources again, until their streams say so.</summary>
+    private readonly HashSet<string> asked = new(StringComparer.Ordinal);
+
     private bool alarmed;
 
     /// <summary>True since a spent code was tried, until a window opens with a fresh one.</summary>
@@ -48,32 +52,65 @@ internal sealed class WindowKeys(TimeProvider time)
         }
     }
 
-    /// <summary>A fresh launch code for a new window. Every code not yet used is retired: one window opens at a time.</summary>
-    public string Issue()
+    /// <summary>
+    /// A fresh launch code for a new window of <paramref name="kind"/>. Every code of that kind not yet used is retired:
+    /// one window of a kind opens at a time.
+    /// </summary>
+    public string Issue(WindowApp kind)
     {
         var code = Secret();
-        Admit(code);
+        Admit(code, kind);
         return code;
     }
 
-    /// <summary>Takes <paramref name="code"/>, one brain serve's predecessor handed it, as a launch code issued now.</summary>
-    public void Admit(string code)
+    /// <summary>
+    /// Takes <paramref name="code"/>, one brain serve's predecessor handed it, as a launch code for a window of
+    /// <paramref name="kind"/> issued now.
+    /// </summary>
+    public void Admit(string code, WindowApp kind)
     {
         lock (gate)
         {
-            spent.UnionWith(codes.Keys.Select(Hash));
-            codes.Clear();
-            codes[Hash(code)] = time.GetUtcNow();
+            // A retired code was never tried, so trying it later refuses the window without an alarm.
+            var retired = codes.Where(issued => issued.Value.Kind == kind).Select(issued => issued.Key).ToList();
+            foreach (var old in retired)
+            {
+                codes.Remove(old);
+            }
+
+            codes[Hash(code)] = (time.GetUtcNow(), kind);
         }
     }
 
-    /// <summary>Ends every session so its window goes to <paramref name="url"/>, the launch URL of brain serve's successor.</summary>
-    public void Move(string url)
+    /// <summary>The kinds of window that have an open session.</summary>
+    public IReadOnlyList<WindowApp> Open()
     {
         lock (gate)
         {
-            movedTo = url;
-            moved.UnionWith(sessions.Keys);
+            return [.. sessions.Values.Select(session => session.Kind).Distinct()];
+        }
+    }
+
+    /// <summary>
+    /// Ends every session so its window goes to the launch URL of brain serve's successor that <paramref name="urls"/>
+    /// names for its kind. A session whose kind has no URL is closed.
+    /// </summary>
+    public void Move(IReadOnlyDictionary<WindowApp, string> urls)
+    {
+        lock (gate)
+        {
+            foreach (var (hash, session) in sessions)
+            {
+                if (urls.TryGetValue(session.Kind, out var url))
+                {
+                    moved[hash] = url;
+                }
+                else
+                {
+                    closed.Add(hash);
+                }
+            }
+
             sessions.Clear();
         }
     }
@@ -83,18 +120,33 @@ internal sealed class WindowKeys(TimeProvider time)
     {
         lock (gate)
         {
-            if (!moved.Contains(Hash(token)))
-            {
-                return null;
-            }
+            return moved.GetValueOrDefault(Hash(token));
+        }
+    }
 
-            return movedTo;
+    /// <summary>Tells every window of brain ui to ask its sources again, and returns how many there are.</summary>
+    public int Ask()
+    {
+        lock (gate)
+        {
+            var ui = sessions.Where(session => session.Value.Kind == WindowApp.Ui).Select(session => session.Key).ToList();
+            asked.UnionWith(ui);
+            return ui.Count;
+        }
+    }
+
+    /// <summary>True once, for a window told to ask its sources again since its stream last looked.</summary>
+    public bool TakeAsk(string token)
+    {
+        lock (gate)
+        {
+            return asked.Remove(Hash(token));
         }
     }
 
     /// <summary>
-    /// Trades a launch code for a session token, once, and closes every other session, so the window it opens is the only
-    /// one. A spent code closes every session with an alarm; null refuses.
+    /// Trades a launch code for a session token, once, and closes every other session of the code's kind, so the window
+    /// it opens is the only one of its kind. A spent code closes every session with an alarm; null refuses.
     /// </summary>
     public string? Exchange(string code)
     {
@@ -104,14 +156,14 @@ internal sealed class WindowKeys(TimeProvider time)
             if (codes.Remove(key, out var issued))
             {
                 spent.Add(key);
-                if (time.GetUtcNow() - issued > CodeLife)
+                if (time.GetUtcNow() - issued.Issued > CodeLife)
                 {
                     return null;
                 }
 
-                CloseSessions();
+                CloseSessions(issued.Kind);
                 var token = Secret();
-                sessions[Hash(token)] = time.GetUtcNow() + Arming;
+                sessions[Hash(token)] = (time.GetUtcNow() + Arming, issued.Kind);
                 alarmed = false;
                 return token;
             }
@@ -163,7 +215,7 @@ internal sealed class WindowKeys(TimeProvider time)
     {
         lock (gate)
         {
-            return sessions.TryGetValue(Hash(token), out var armed) && time.GetUtcNow() >= armed;
+            return sessions.TryGetValue(Hash(token), out var session) && time.GetUtcNow() >= session.Armed;
         }
     }
 
@@ -171,6 +223,16 @@ internal sealed class WindowKeys(TimeProvider time)
     {
         closed.UnionWith(sessions.Keys);
         sessions.Clear();
+    }
+
+    private void CloseSessions(WindowApp kind)
+    {
+        var ofKind = sessions.Where(session => session.Value.Kind == kind).Select(session => session.Key).ToList();
+        foreach (var hash in ofKind)
+        {
+            sessions.Remove(hash);
+            closed.Add(hash);
+        }
     }
 
     private static string Secret() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(SecretBytes));

@@ -16,7 +16,7 @@
 // the strip, as an inbox shows its count, and shows a chat a newer window finds there.
 //
 // It meets the rest of the window at a few seams: app.js hands chatKey() every key, draws agentMark() on each tab of the
-// strip, adds chatCommands() to the palette, calls loadAgents() once the window has its session and renderChat() each
+// strip and chatTab() at its end, adds chatCommands() to the palette, calls loadAgents() once the window has its session and renderChat() each
 // time a tab is shown, and the picker in conversations.js starts a chat through startChat(). Everything else it keeps in
 // chat, its own state.
 'use strict';
@@ -223,6 +223,20 @@ function agentMark(tab) {
   const names = markNames(tab);
   if (!names.length) return null;
   return h('span', { class: 'strip-live', title: names.join('\n'), 'aria-label': `${names.length} live` }, 'live');
+}
+
+// The strip's Chat, at its end on every tab, so the agent is always in sight: it summons the chat of the tab in view, as
+// Alt+A does, and stands pressed while that tab holds one. On a tab that holds no chat, as the conversations, which have
+// their own agent, it stands disabled and says why.
+function chatTab() {
+  const inbox = shownInbox();
+  if (!inbox) return null;
+  const title = inbox.noChat ? `${inbox.label} holds no chat` : 'Talk to the open agent about what this tab shows, Alt+A';
+  return h(
+    'button',
+    { class: 'tab vertical', 'aria-pressed': String(chatHere() !== null), disabled: Boolean(inbox.noChat), title, onclick: summonChat },
+    h('span', {}, 'Chat'),
+  );
 }
 
 // Draws the chat of the tab in view over the main pane's right edge, in place; hidden while that tab holds none. It
