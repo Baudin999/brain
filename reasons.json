@@ -1,5 +1,5 @@
 {
-  "granted": 301,
+  "granted": 303,
   "problems": [
     {
       "id": "0000001",
@@ -218,14 +218,6 @@
       "check": "cyclomatic",
       "symbol": "brain::Brain.Serving.ReviewViews.Change(Graph, StagedChange)",
       "fingerprint": "92d9ba7b95a4b2a214cc0a03c316bd7a7c2fbe53544983dd1b38718efe43c451",
-      "value": 11,
-      "resolution": null
-    },
-    {
-      "id": "0000030",
-      "check": "cyclomatic",
-      "symbol": "brain::Brain.Serving.ServeProcess.FromProc(int)",
-      "fingerprint": "a0ddaa43e62e8b20f03b5e2036060b9334901b6480d65bdc8f54e814791c9770",
       "value": 11,
       "resolution": null
     },
