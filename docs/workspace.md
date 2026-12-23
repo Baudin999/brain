@@ -74,8 +74,8 @@ plugin lets the host execute. `terminal.open` is the one.
 ## Keys
 
 Everything is a key. `/` opens the bar, which finds files and commands alike, each command with its key. The keys work
-while the workspace has the focus; then its panes carry the focus line, and while brain code's conversation has it,
-none does. A key with Alt the workspace does not bind is brain code's: `Alt+C`, `Alt+W`, `Alt+V` and `Alt+T` work from the
+while the workspace has the focus; then its panes carry the focus line, and while brain code's conversation has it, none
+does. A key with Alt the workspace does not bind is brain code's: `Alt+C`, `Alt+W`, `Alt+V` and `Alt+T` work from the
 workspace too (see [brain-code.md](brain-code.md#keys)).
 
 | Where | Key | What it does |

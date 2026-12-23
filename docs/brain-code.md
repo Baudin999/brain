@@ -130,19 +130,20 @@ shows it, in a frame, and reimplements none of it: its server starts the folder'
 shows the folder, and that server ends as it does, a few seconds after nothing shows it. Its frame stays while a
 session runs in the folder, so the file open and the tree stay as you left them.
 
-A strip down the window's left edge, the strip of brain's window's inboxes (see
-[window.md](window.md#the-inbox-strip)), holds the views of the session in view, each label turned to read upward: the
-Conversation tab, `Alt+C`, shows its conversation, and the Code tab, `Alt+W`, its folder's workspace in the
-conversation's place. Side by side, at the strip's far end, `Alt+V`, shows the two at once, the conversation on the
-left, and turns off again. The Terminal button, `Alt+T`, shows the code and opens a new terminal in the folder. The server keeps the toggle's state in the data repo's `cache`, as it keeps the settings, so
-it survives a reload and a restart.
+A strip down the window's left edge, the strip of brain's window's inboxes (see [window.md](window.md#the-inbox-strip)),
+holds the views of the session in view, each label turned to read upward: the Conversation tab, `Alt+C`, shows its
+conversation, and the Code tab, `Alt+W`, its folder's workspace in the conversation's place. Side by side, at the
+strip's far end, `Alt+V`, shows the two at once, the conversation on the left, and turns off again. The Terminal button,
+`Alt+T`, shows the code and opens a new terminal in the folder. The server keeps the toggle's state in the data repo's
+`cache`, as it keeps the settings, so it survives a reload and a restart.
 
 Each tab gives the keys to what it shows, side by side as well: `Alt+C` to the conversation's composer, `Alt+W` to the
 workspace. The workspace's keys work while it has the focus, and brain code's while the conversation has it. Side by
 side, the pane with the focus carries a line of the focus color along its top, and the workspace's own panes carry
 theirs only while it has the focus. The workspace hands brain code the Alt keys it does not bind, so `Alt+C`, `Alt+W`,
-`Alt+V` and `Alt+T` work from it too, but not while a terminal has the keys: a shell takes every key, and `Alt+Escape` leaves
-the terminal first (see [workspace.md](workspace.md#terminals)). Nothing an agent does switches a tab or opens a file.
+`Alt+V` and `Alt+T` work from it too, but not while a terminal has the keys: a shell takes every key, and `Alt+Escape`
+leaves the terminal first (see [workspace.md](workspace.md#terminals)). Nothing an agent does switches a tab or opens a
+file.
 
 ## Live text
 
