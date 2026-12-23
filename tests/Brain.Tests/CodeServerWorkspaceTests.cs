@@ -86,7 +86,10 @@ public sealed partial class CodeServerTests
     /// Whether the workspace's server listed a folder for its frame, which it does only once the frame traded its launch
     /// code; it waits a while for it.
     /// </summary>
-    private async Task<bool> WorkspaceListed()
+    private Task<bool> WorkspaceListed() => WorkspaceLogged("list");
+
+    /// <summary>Whether the workspace's server logged a call named <paramref name="name"/> <paramref name="times"/> times; it waits a while for it.</summary>
+    private async Task<bool> WorkspaceLogged(string name, int times = 1)
     {
         var folder = Path.Combine(brain.Home, "perf", WorkspaceServer.LogDir);
         var until = DateTime.UtcNow + Headless.Wait;
@@ -94,7 +97,8 @@ public sealed partial class CodeServerTests
         {
             foreach (var log in Directory.Exists(folder) ? Directory.EnumerateFiles(folder) : [])
             {
-                if ((await File.ReadAllTextAsync(log).ConfigureAwait(false)).Contains("\"name\":\"list\"", StringComparison.Ordinal))
+                var logged = await File.ReadAllTextAsync(log).ConfigureAwait(false);
+                if (logged.Split($"\"name\":\"{name}\"").Length - 1 >= times)
                 {
                     return true;
                 }

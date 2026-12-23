@@ -192,6 +192,34 @@ public sealed partial class CodeServerTests
         }
     }
 
+    /// <summary>
+    /// The Terminal button and Alt+T of the strip each show the code of the session in view, and its workspace opens a
+    /// new terminal in the project, a plain shell that no command ran.
+    /// </summary>
+    [WindowFact]
+    public async Task TheTerminalButtonAndAltTShowTheCodeAndOpenANewTerminalOfTheProject()
+    {
+        var window = await Headless.Open(windows[0], Path.Combine(brain.Root, "chromium")).ConfigureAwait(false);
+        try
+        {
+            await window.Until("document.querySelector('.code-new') !== null", "true").ConfigureAwait(false);
+            await StartSession().ConfigureAwait(false);
+            await window.Until("document.querySelector('.code-session')?.getAttribute('aria-current')", "true").ConfigureAwait(false);
+            Assert.Empty(workspaces);
+
+            await window.Eval("[...document.querySelectorAll('.strip .tab')].find((tab) => tab.textContent.trim() === 'Terminal').click()").ConfigureAwait(false);
+            await window.Until("document.querySelector('.code').dataset.view", "code").ConfigureAwait(false);
+            Assert.True(await WorkspaceLogged("terminal.open").ConfigureAwait(false), "the button opened no terminal");
+            await window.Eval("document.dispatchEvent(new KeyboardEvent('keydown', { key: 't', code: 'KeyT', altKey: true, bubbles: true, cancelable: true }))").ConfigureAwait(false);
+            Assert.True(await WorkspaceLogged("terminal.open", 2).ConfigureAwait(false), "Alt+T opened no second terminal");
+            Assert.True(window.Exceptions.Count == 0, string.Join('\n', window.Exceptions));
+        }
+        finally
+        {
+            await window.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
     /// <summary>The end of run <paramref name="run"/> of the commands <paramref name="execute"/>, as the window says it.</summary>
     private static string Ran(string session, string execute, int run, int at, int exit, string tail) =>
         JsonSerializer.Serialize(new { session, execute, run, at, exit, tail });
