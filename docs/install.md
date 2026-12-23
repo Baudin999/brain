@@ -171,7 +171,8 @@ first install.
 
 ## Gmail
 
-The Gmail section sets up each read-only connection, a [brain-gmail](../src/plugins/gmail/README.md) server for one
+The Gmail section is optional: brain works without Gmail, and the install goes on without a connection. Run
+`./install.sh` again to connect an account later. It sets up each read-only connection, a [brain-gmail](../src/plugins/gmail/README.md) server for one
 account. A connection has a local name of your choosing, in lowercase and hyphens: `work` becomes the scheme
 `gmail-work` and the server `brain-gmail-work`. It is for one Google account, by its address, and its OAuth client
 lives in one Google Cloud project, by its ID, such as `example-project-123456`: the ID, not the project's name. The form

@@ -394,6 +394,7 @@ function gmailView(state) {
   return html`
     <section id="gmail" class="installer-section" aria-labelledby="gmail-title">
       <h2 id="gmail-title" class="installer-section-title">Gmail</h2>
+      <p class="installer-muted">Optional: brain works without Gmail. Run ./install.sh again to connect an account later.</p>
       <p class="installer-muted">A connection lets Claude read one Gmail account, read-only, through brain's own MCP server. Its local name, such as work, becomes the scheme gmail-work and the server brain-gmail-work. Its OAuth client and token stay in ${gmail.store}, readable by you only.</p>
       <ul class="installer-connections">
         ${gmail.connections.map((connection) => connectionView(state, connection))}
