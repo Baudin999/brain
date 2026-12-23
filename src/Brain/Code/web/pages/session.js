@@ -48,13 +48,13 @@ export function sessionPage(session, conversation, agents, actions) {
   return html`
     <header class="pane-head code-head">
       <div class="code-head-line">
-        <h1 class="pane-title">${session.agent}</h1>
+        <h1 class="pane-title">${session.name || session.title || session.agent}</h1>
         <div class="code-head-actions">
           ${foldView(session, actions)}
           <button class="button no" @click=${() => onClose(session)}>${closeLabel(session)}</button>
         </div>
       </div>
-      <p class="code-head-meta">${session.cwd} · ${session.id}</p>
+      <p class="code-head-meta" title=${session.id}>${session.cwd}</p>
     </header>
     ${stats.shown ? statsPanelView(stats.read, stats.totals, { onTotals }) : nothing}
     <div class="code-body">
