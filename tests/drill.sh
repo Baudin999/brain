@@ -8,7 +8,8 @@
 #      prerequisites hears each one named, and native Windows is sent to WSL.
 #   2. The window says what brain is, offers the default permission mode, shows each change with its diff, and asks
 #      replace or keep for a CLAUDE.md and a settings.json of the user's own. It refuses to install while that is
-#      unanswered, and a window closed before continue changes nothing outside the checkout.
+#      unanswered, and a window closed before continue keeps the choice made in it and changes nothing else outside the
+#      checkout.
 #   3. Continue over the user's CLAUDE.md and settings.json, with a seeded data repo cloned into BRAIN_HOME first, the
 #      restore path, built JIT. The seed carries a private harness/: a rule and a settings overlay. The installer runs
 #      as a bare binary, so it unpacks its harness into BRAIN_HOME/cache/harness and every part links there,
@@ -224,11 +225,16 @@ cp "$CLAUDE_CONFIG_DIR/settings.json" "$tmp/own-settings.json"
 
 git clone -q "$seed" "$BRAIN_HOME"
 
-# untouched <why>: fails the drill when anything outside the checkout changed.
-untouched() {
+# installed_nothing <why>: fails the drill when the install changed a file it installs.
+installed_nothing() {
     [[ ! -e "$LOCAL_BIN" && ! -e "$CLAUDE_CONFIG_DIR/backups" && ! -e "$BRAIN_HOME/cache/harness" ]] || fail "install touched files $1"
-    [[ ! -e "$XDG_CONFIG_HOME/brain/install.json" ]] || fail "install stored choices $1"
     cmp -s "$CLAUDE_CONFIG_DIR/CLAUDE.md" "$tmp/own-CLAUDE.md" || fail "install changed CLAUDE.md $1"
+}
+
+# untouched <why>: fails the drill when anything outside the checkout changed, install.json included.
+untouched() {
+    installed_nothing "$1"
+    [[ ! -e "$XDG_CONFIG_HOME/brain/install.json" ]] || fail "install stored choices $1"
 }
 
 # A .NET SDK older than the target framework stops the installer before anything is touched. A stub dotnet stands in.
@@ -278,7 +284,7 @@ about="$(jq -r '.about | join(" ")' "$tmp/first.json")"
 for said in 'never writes code itself' 'beta under active development' 'What it costs' 'Opus' 'Sonnet judge'; do
     grep -q -- "$said" <<<"$about" || fail "the window did not say: $said"
 done
-[[ "$(jq -r .firstInstall "$tmp/first.json")" == true ]] || fail "the window did not open as a first install"
+[[ ! -e "$XDG_CONFIG_HOME/brain/install.json" ]] || fail "the window did not open as a first install"
 [[ "$(jq -r .settings.preview.data "$tmp/first.json")" == null ]] || fail "the window would make a data repo over the pre-cloned one"
 [[ "$(jq -r .settings.choices.mode "$tmp/first.json")" == default ]] || fail "a first install did not offer the default permission mode"
 [[ "$(jq -c .settings.choices.asks "$tmp/first.json")" == '["keepClaudeMd","keepSettings"]' ]] ||
@@ -293,7 +299,8 @@ grep -q 'choose to replace or keep' "$tmp/said" || fail "the installer installed
 [[ "$(say choose '{"field":"keepClaudeMd","value":"true"}')" == 204 ]] || fail "the window could not keep CLAUDE.md: $(cat "$tmp/said")"
 [[ "$(state | jq -c .settings.choices.asks)" == '["keepSettings"]' ]] || fail "keeping CLAUDE.md did not answer its ask"
 installer_close
-untouched "after its window closed before continue"
+installed_nothing "after its window closed before continue"
+[[ "$(jq -r .keepClaudeMd "$XDG_CONFIG_HOME/brain/install.json")" == true ]] || fail "the window lost the choice made before it closed"
 
 # The model's directory and the mirror path of each of its files, as the window showed them. Each file is a stub, so
 # its hash is wrong.
@@ -414,7 +421,7 @@ grep -q "^brain ui: no brain serve of this brain runs" "$tmp/again.log" ||
 # so the window says each one changes target, and the install backs none up and records none as the user's.
 backups_before="$(find "$CLAUDE_CONFIG_DIR/backups" -mindepth 1 -maxdepth 1 -type d | LC_ALL=C sort)"
 installer_start "$tmp/link.out" install.sh --development
-[[ "$(state | jq -r .firstInstall)" == false ]] || fail "a second install opened as a first one"
+[[ "$(state | jq -r .settings.choices.mode)" == acceptEdits ]] || fail "a second install did not open on the stored choices"
 state | jq -e --arg h "relink  $CLAUDE_CONFIG_DIR/CLAUDE.md: it links to $unpacked/CLAUDE.md now, and will link to $clone/harness/CLAUDE.md" \
     '[.settings.preview.changes[].heading] | index($h)' >/dev/null || fail "the development install did not say CLAUDE.md changes target"
 [[ "$(say install)" == 204 ]] || fail "continue answered: $(cat "$tmp/said")"

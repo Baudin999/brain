@@ -24,7 +24,7 @@ public sealed class AccountStoreTests
     public void ATokenFileFromBeforeTheProjectWasKeptReadsWithNone()
     {
         using var temp = new TempAccounts();
-        temp.Store.Save(TempAccounts.Work, new StoredAccount("id", "secret", "refresh"));
+        Directory.CreateDirectory(temp.Store.Directory);
         File.WriteAllText(temp.Store.PathOf(TempAccounts.Work), """{"client_id":"id","client_secret":"secret","refresh_token":"refresh","address":"me@example.com"}""");
 
         Assert.Equal(new StoredAccount("id", "secret", "refresh", "me@example.com"), temp.Store.Load(TempAccounts.Work));

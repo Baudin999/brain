@@ -164,7 +164,6 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
                 store.Remove(account);
             }
 
-            Recall(account, state);
             state.Check = null;
             state.Problem = null;
         }
@@ -174,8 +173,8 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
 
     /// <summary>
     /// Knows the connections <paramref name="connections"/>, as install.json keeps them, and every connection with a
-    /// token file. What install.json lacks of one, its address or its project, comes from its token file, and a token
-    /// file that lacks the project gets the one install.json names.
+    /// token file. What install.json lacks of one, its address or its project, comes from its token file; nothing is
+    /// written.
     /// </summary>
     public void Know(IEnumerable<GmailChoice> connections)
     {
@@ -801,8 +800,8 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
     }
 
     /// <summary>
-    /// Fills the address and project <paramref name="state"/> lacks from the token file of <paramref name="account"/>,
-    /// and gives a token file that lacks the project the one the state names. No token file changes nothing.
+    /// Fills the address and project <paramref name="state"/> lacks from the token file of <paramref name="account"/>; no
+    /// token file fills nothing.
     /// </summary>
     private void Recall(Account account, State state)
     {
@@ -814,10 +813,6 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
 
         state.Email ??= stored.Address;
         state.Project ??= stored.Project;
-        if (stored.Project is null && state.Project is not null)
-        {
-            store.Save(account, stored with { Project = state.Project });
-        }
     }
 
     /// <summary>Refuses to change a connection the installer works on now, such as one whose login waits on Google.</summary>

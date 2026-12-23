@@ -160,10 +160,11 @@ public sealed class GmailSetupTests : IDisposable
     }
 
     [Fact]
-    public void ATokenFileWithoutAProjectStillReadsAndTakesTheOneInstallJsonNames()
+    public void ATokenFileWithoutAProjectStillReadsAndOpensOnTheProjectInstallJsonNamesWithoutAWrite()
     {
+        var old = $$"""{"client_id":"{{ClientId}}","client_secret":"GOCSPX-secret","refresh_token":"refresh-0","address":"{{Address}}"}""";
         Directory.CreateDirectory(temp.Tokens);
-        File.WriteAllText(store.PathOf(Account.Parse("work")), $$"""{"client_id":"{{ClientId}}","client_secret":"GOCSPX-secret","refresh_token":"refresh-0","address":"{{Address}}"}""");
+        File.WriteAllText(store.PathOf(Account.Parse("work")), old);
         new ChoicesFile(temp.Choices).Save(new InstallChoices { Data = temp.Data, Gmail = [new GmailChoice("work", Project: Project)] });
 
         var connection = Connection(Reopened(), "work");
@@ -171,7 +172,7 @@ public sealed class GmailSetupTests : IDisposable
         Assert.Equal(Address, connection.Email);
         Assert.Equal(Project, connection.Project);
         Assert.Equal("check", connection.Step);
-        Assert.Equal(new StoredAccount(ClientId, "GOCSPX-secret", "refresh-0", Address, Project), store.Load(Account.Parse("work")));
+        Assert.Equal(old, File.ReadAllText(store.PathOf(Account.Parse("work"))));
     }
 
     [Fact]

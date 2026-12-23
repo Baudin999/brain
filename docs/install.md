@@ -220,8 +220,8 @@ refresh token, the address and the project ID. They are never in install.json an
 connection's name, address and project ID, which are not secrets.
 
 The installer opens on every connection with a token file, also one install.json does not name. What install.json lacks
-of one, its address or its project ID, it takes from the token file, and a token file without the project ID gets the
-one install.json names. A connection whose client and token are stored never asks for a client again.
+of one, its address or its project ID, it takes from the token file; opening writes nothing. A login writes the project
+ID into the token file. A connection whose client and token are stored never asks for a client again.
 
 ## Uninstall
 
