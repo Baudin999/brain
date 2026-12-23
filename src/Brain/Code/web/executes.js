@@ -8,7 +8,7 @@
 import { state, draw, sessionInView } from '/state.js';
 import { act } from '/records.js';
 import { ask, readSessions } from '/server.js';
-import { openWorkspace, showView } from '/views.js';
+import { altKeyOf, openWorkspace, showView } from '/views.js';
 import { workspaceFrameOf } from '/components/workspace-pane.js';
 
 function runKey(session, executed) {
@@ -45,6 +45,13 @@ export async function openTerminal() {
   state.runs.push({ folder, command: 'terminal.open', args: {} });
   await showCode();
   handRuns();
+}
+
+// Alt+T opens a terminal, as the Terminal button does; true when the key was it, with a session in view.
+export function terminalKeyed(event) {
+  if (altKeyOf(event) !== 'KeyT' || !sessionInView()) return false;
+  openTerminal();
+  return true;
 }
 
 // Shows the code of the session in view: beside the conversation when they show side by side, else in its tab.

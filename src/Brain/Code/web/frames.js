@@ -2,14 +2,14 @@
 // binding for, that its workspace ended, that it is ready for runs of commands, and how a run ended or that the user
 // closed its terminal first. Only a frame's own message at its own origin is heard.
 import { viewKeyed, workspaceEnded } from '/views.js';
-import { frameReady, runEnded, runStopped } from '/executes.js';
+import { frameReady, runEnded, runStopped, terminalKeyed } from '/executes.js';
 import { workspaceFolderOf } from '/components/workspace-pane.js';
 
 export function heardFrame(event) {
   const folder = workspaceFolderOf(document.getElementById('app'), event);
   if (!folder) return;
   const said = event.data ?? {};
-  if (said.workspace === 'key') viewKeyed(said);
+  if (said.workspace === 'key') (viewKeyed(said) || terminalKeyed(said));
   if (said.workspace === 'ended') workspaceEnded(folder);
   if (said.workspace === 'ready') frameReady(folder);
   if (said.workspace === 'ran') runEnded(said);

@@ -7,12 +7,11 @@
 import { state, draw, sessionInView, viewsShown } from '/state.js';
 import { act } from '/records.js';
 import { ask } from '/server.js';
-import { openTerminal } from '/executes.js';
 import { workspaceFrameOf } from '/components/workspace-pane.js';
 
 // The keys of the strip, by the key's place, since Alt can change the letter a layout types: the conversation, the
-// code, side by side, and a new terminal.
-const VIEW_KEYS = { KeyC: 'conversation', KeyW: 'code', KeyV: 'beside', KeyT: 'terminal' };
+// code, and side by side.
+const VIEW_KEYS = { KeyC: 'conversation', KeyW: 'code', KeyV: 'beside' };
 
 // Asks the server for the workspace of the folder of the session in view, which starts it the first time, unless its
 // frame is open. A workspace that could not start says why in its pane, and is asked for again the next time it shows.
@@ -70,17 +69,18 @@ export function focusMoved() {
   draw();
 }
 
-// A key the strip takes: Alt+C, Alt+W, Alt+V or Alt+T with no other modifier, with a session in view; true when it took it.
+// The place of the key of an event with Alt and no other modifier, as the window's Alt keys are picked, else null.
+export function altKeyOf(event) {
+  if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null;
+  return event.code;
+}
+
+// A key the strip takes: Alt+C, Alt+W or Alt+V with no other modifier, with a session in view; true when it took it.
 export function viewKeyed(event) {
-  if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
-  const view = VIEW_KEYS[event.code];
+  const view = VIEW_KEYS[altKeyOf(event)];
   if (!view || !sessionInView()) return false;
   if (view === 'beside') {
     toggleBeside();
-    return true;
-  }
-  if (view === 'terminal') {
-    openTerminal();
     return true;
   }
   showView(view);
