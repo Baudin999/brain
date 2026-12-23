@@ -462,7 +462,7 @@ function statusView(ws) {
     <span class="ws-name">${ws.name}</span>
     <span class="ws-path">${open}</span>
     ${ws.problem ? html`<span class="ws-problem" role="status">${ws.problem}</span>` : nothing}
-    <span class="ws-keys">/ find · t terminal · Alt+h keys</span>
+    <span class="ws-hint">/ find · t terminal · Alt+h keys</span>
   `;
 }
 

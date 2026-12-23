@@ -53,7 +53,7 @@ public sealed partial class CodeServerTests
         {
             await window.Until("document.querySelector('.code-new') !== null", "true").ConfigureAwait(false);
             await Send(HttpMethod.Post, "/api/key/start", Json(new { agent = "brain", cwd = project }), key: Key()).ConfigureAwait(false);
-            await window.Until("document.querySelectorAll('.strip .tab.vertical').length", "4").ConfigureAwait(false);
+            await window.Until("document.querySelectorAll('.strip .tab.vertical').length", "5").ConfigureAwait(false);
 
             await window.Eval(AltKey("w", "KeyW")).ConfigureAwait(false);
             await window.Until("document.querySelector('.code').dataset.view", "code").ConfigureAwait(false);
