@@ -118,15 +118,7 @@ internal sealed class ReviewServer(
         listener.Prefixes.Add(Origin + "/");
 
         // A handed code is admitted before the port answers, so the moving window that finds the page can trade it.
-        var handed = false;
-        foreach (var app in WindowApp.All)
-        {
-            if (HandedLaunch.Take(files, time, app.Handed) is { } code)
-            {
-                Keys.Admit(code, app);
-                handed = true;
-            }
-        }
+        var handed = AdmitHanded();
 
         try
         {
@@ -193,6 +185,22 @@ internal sealed class ReviewServer(
             SpinWait.SpinUntil(() => !Answers(), Drain);
             successor();
         }
+    }
+
+    /// <summary>Admits every launch code a predecessor handed this server, one for each app; true when there was one.</summary>
+    private bool AdmitHanded()
+    {
+        var handed = false;
+        foreach (var app in WindowApp.All)
+        {
+            if (HandedLaunch.Take(files, time, app.Handed) is { } code)
+            {
+                Keys.Admit(code, app);
+                handed = true;
+            }
+        }
+
+        return handed;
     }
 
     /// <summary>

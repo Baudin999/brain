@@ -94,7 +94,7 @@ internal static class UiCommand
             return hello;
         }
 
-        if (ServeProcess.Listener(port) is { } holder)
+        if (PortHolder.Of(port) is { } holder)
         {
             throw new BrainException($"127.0.0.1:{port} answers, but not to this brain's key: an older brain serve or another brain's runs there. If it is an old one of this brain, fix it with: kill {holder} && brain ui. If it is another brain's, set {ServeCommand.PortVariable} to another port");
         }
@@ -131,7 +131,7 @@ internal static class UiCommand
             return $"it runs this build, in {mine}";
         }
 
-        var stop = ServeProcess.Listener(port) is { } pid ? $"kill {pid.ToString(CultureInfo.InvariantCulture)} && " : string.Empty;
+        var stop = PortHolder.Of(port) is { } pid ? $"kill {pid.ToString(CultureInfo.InvariantCulture)} && " : string.Empty;
         return $"it runs the build in {Folder(build)}, not this one in {mine}. To serve this one: {stop}{Path.Combine(mine, "brain")} ui";
     }
 
@@ -176,7 +176,7 @@ internal static class UiCommand
     /// </summary>
     internal static string? Fix(int port)
     {
-        if (ServeProcess.Listener(port) is { } pid)
+        if (PortHolder.Of(port) is { } pid)
         {
             return $"kill {pid} && brain ui";
         }

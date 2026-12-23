@@ -97,8 +97,8 @@ public sealed class UiCommandTests : IDisposable
         held.Start();
         var port = ((IPEndPoint)held.LocalEndpoint).Port;
 
-        Assert.Equal(Environment.ProcessId, ServeProcess.Listener(port));
-        Assert.Null(ServeProcess.Listener(FreePort()));
+        Assert.Equal(Environment.ProcessId, PortHolder.Of(port));
+        Assert.Null(PortHolder.Of(FreePort()));
     }
 
     [Fact]

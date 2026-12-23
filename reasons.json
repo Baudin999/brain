@@ -517,7 +517,7 @@
       "id": "0000069",
       "check": "lcom4",
       "symbol": "brain::Brain.Serving.ServeProcess",
-      "fingerprint": "883959c7af053465175b4a978fed26afa7216f97d563f296c9410b70c537469e",
+      "fingerprint": "89fee27b52c8b2beeb7c8d204866653424f0dcb1e58fec793cf94094bf54463f",
       "value": 2,
       "resolution": null
     },
@@ -1060,18 +1060,6 @@
       "fingerprint": "5f16678ffb11d95c8efd1cca9f3ce87128d7a52e6aba847edb50f5fb331a981e",
       "value": 1,
       "resolution": null
-    },
-    {
-      "id": "0000139",
-      "check": "control-coupling",
-      "symbol": "brain::Brain.Serving.ReviewServer.Serve(WindowApp?, CancellationToken)",
-      "fingerprint": "4973da663a2b716010bd2bbbda97138d483511fd70f067c5f339aac40780258d",
-      "value": 1,
-      "resolution": {
-        "reason": "window is false only in the tests, whose stand-in browser records each window a test opens itself; brain serve always passes true. Taking it away changes how every ReviewServer test starts, not this server. This change adds no path: Serve only starts the record of sessions beside the listening.",
-        "fingerprint": "25420c2b18ecceba13971637eb2e5ad674c07fbc2198714fa775829766580d43",
-        "value": 1
-      }
     },
     {
       "id": "0000140",
@@ -1660,8 +1648,8 @@
     {
       "id": "0000216",
       "check": "cyclomatic",
-      "symbol": "brain::Brain.Serving.ReviewServer.Serve(WindowApp?, CancellationToken)",
-      "fingerprint": "4973da663a2b716010bd2bbbda97138d483511fd70f067c5f339aac40780258d",
+      "symbol": "brain::Brain.Serving.ReviewServer.Serve(WindowApp, CancellationToken)",
+      "fingerprint": "69d80253f1c34b7dfaa1d887d757df0cfaa4205c4c3675c5726d17e963b585bc",
       "value": 12,
       "resolution": {
         "reason": "Serve is the server\u0027s life read top to bottom: take a handed code, start the listener or say the port is taken, start the record of sessions beside the listening, open the window unless one moves here, accept until stopped, then land an answer in flight, stop every agent and start the successor. The record\u0027s start adds no path, its guard is in RecordSessions. The eleventh path is the handed code, which stands beside the window it replaces; a helper for it would hide one if and add a name.",
