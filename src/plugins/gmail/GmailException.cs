@@ -26,6 +26,9 @@ internal sealed class GmailException : Exception
     /// </summary>
     public string? GmailReason { get; init; }
 
+    /// <summary>True when the account has no login that works, no token or one Google refused: it needs a login again.</summary>
+    public bool LoggedOut { get; init; }
+
     /// <summary>The page Gmail's error names to fix it, such as the one that enables the Gmail API in the user's project, or null.</summary>
     public Uri? FixPage { get; init; }
 }

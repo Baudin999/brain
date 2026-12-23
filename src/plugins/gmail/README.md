@@ -16,12 +16,17 @@ For brain's mail sync it has one more command, outside MCP: `brain-gmail threads
 to 50 threads of the account whole, as a JSON array. Each thread is its `id` and its `messages`, oldest first, and each
 message its `id`, `from`, `to`, `date`, `subject` and `body`. `brain mail sync` runs it, so the token stays here.
 
+For brain's mail search and fetch it has two more, the reads its tools make: `brain-gmail search <account> <query>
+<limit>` prints the 1 to 50 threads a Gmail query matches as a JSON array, each its `id`, `subject`, `from`, `date` and
+`snippet`, and `brain-gmail fetch <account> <thread-id>` prints one thread whole, as one thread of `threads` prints.
+Each read exits 1 when it fails, and 3 when the account has no login that works: no token, or one Google revoked.
+
 ## What it can and cannot do
 
 - It asks Google for the `gmail.readonly` scope and nothing else, and it refuses to store a login that Google granted
   more. Google itself refuses every send, draft, label and delete made with that token.
 - It returns mail as content under a line that names it untrusted. It does nothing with mail beyond returning it. The
-  JSON of `threads` is the same untrusted content.
+  JSON of `threads`, `search` and `fetch` is the same untrusted content.
 - One instance serves one account. The accounts `private` and `work` are two instances, each started with its own
   account and holding its own token, and their refs carry the schemes `gmail-private` and `gmail-work`. Swapping
   accounts means registering another instance.

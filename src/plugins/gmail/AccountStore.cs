@@ -113,13 +113,13 @@ internal sealed class AccountStore
         var path = PathOf(account);
         if (!File.Exists(path))
         {
-            throw new GmailException($"account {account.Name} has no token: run brain-gmail login {account.Name} <client.json>");
+            throw new GmailException($"account {account.Name} has no token: run brain-gmail login {account.Name} <client.json>") { LoggedOut = true };
         }
 
         var stored = Read(path);
         if (stored is null || string.IsNullOrEmpty(stored.RefreshToken))
         {
-            throw new GmailException($"the token file {path} holds no refresh token: run brain-gmail login {account.Name} <client.json> again");
+            throw new GmailException($"the token file {path} holds no refresh token: run brain-gmail login {account.Name} <client.json> again") { LoggedOut = true };
         }
 
         return stored;
