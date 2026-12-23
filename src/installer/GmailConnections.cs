@@ -381,6 +381,15 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
         }
     }
 
+    /// <summary>Whether any connection has a login waiting on Google, which holds the installer until it ends.</summary>
+    public bool LoginWaiting()
+    {
+        lock (gate)
+        {
+            return states.Values.Any(state => state.Login is not null);
+        }
+    }
+
     /// <summary>Cancels the login of <paramref name="name"/> that waits on Google, which frees the section; nothing is stored.</summary>
     public void Cancel(string name)
     {

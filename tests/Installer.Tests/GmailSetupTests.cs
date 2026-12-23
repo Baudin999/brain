@@ -283,6 +283,10 @@ public sealed class GmailSetupTests : IDisposable
         setup.Execute(new InstallerCommand("gmail-login", new Dictionary<string, string> { ["name"] = "work" }), CancellationToken.None);
         WaitUntil(() => Connection("work").Waiting);
         var waiting = Connection("work");
+        var refused = Assert.Throws<InstallerException>(() => Execute("build"));
+        Assert.Contains("\"Cancel the login\" in the Gmail section", refused.Message, StringComparison.Ordinal);
+        var chosen = Assert.Throws<InstallerException>(() => Execute("choose", ("field", "mode"), ("value", "plan")));
+        Assert.Contains("\"Cancel the login\" in the Gmail section", chosen.Message, StringComparison.Ordinal);
         Execute("gmail-cancel", ("name", "work"));
 
         var connection = Connection("work");

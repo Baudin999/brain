@@ -229,11 +229,7 @@ internal sealed class Setup
     {
         lock (gate)
         {
-            if (!running.IsCompleted)
-            {
-                throw new InstallerException("the installer is busy; choose once it is done");
-            }
-
+            RefuseWhileRunning("choose once it is done");
             Idle();
             choices = Choice.Make(choices, field, value, userHome);
             file.Save(choices);
@@ -315,16 +311,31 @@ internal sealed class Setup
         changed();
     }
 
+    /// <summary>
+    /// Refuses while work runs. A Gmail login waiting on Google holds the installer for up to ten minutes, so the
+    /// refusal then names it and the cancel that frees it; otherwise it says <paramref name="until"/>.
+    /// </summary>
+    private void RefuseWhileRunning(string until)
+    {
+        if (running.IsCompleted)
+        {
+            return;
+        }
+
+        if (gmail.LoginWaiting())
+        {
+            throw new InstallerException("the installer is busy: a Gmail login is waiting on Google. Finish it in your browser, or press \"Cancel the login\" in the Gmail section.");
+        }
+
+        throw new InstallerException($"the installer is busy; {until}");
+    }
+
     /// <summary>Starts <paramref name="work"/> unless other work runs; a failure ends up as the problem the window shows.</summary>
     private void Start(Func<Task> work)
     {
         lock (gate)
         {
-            if (!running.IsCompleted)
-            {
-                throw new InstallerException("the installer is busy; wait until it is done");
-            }
-
+            RefuseWhileRunning("wait until it is done");
             problem = null;
             running = Task.Run(async () =>
             {
