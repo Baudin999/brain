@@ -32,7 +32,7 @@ namespace Brain.Serving;
 /// the <see cref="PerfLog"/>, each with the GPU's state <see cref="GpuWatch"/> read for its second.
 ///
 /// It serves two windows, each a <see cref="WindowApp"/> of its own: brain ui's at <c>/</c> and brain maintenance's at
-/// <c>/maintenance</c>, the same page with the tabs of its kind. There is one window of each kind, and a restart moves
+/// <c>/maintenance</c>, the same page with the tabs of its app. There is one window of each app, and a restart moves
 /// both. The maintenance window starts the <see cref="InstallerLaunch"/>, and its Ask again has every window of brain
 /// ui ask its sources again, over their event streams.
 /// </summary>
@@ -48,8 +48,6 @@ internal sealed class ReviewServer(
     private const string EmbedderCall = "/api/embedder";
     private const string PerfCall = "/api/perf";
     private const string InstallerCall = "/api/installer";
-    private const string MaintenancePath = "/maintenance";
-    private const string MaintenanceHanded = HandedLaunch.FileName + "-maintenance";
 
     /// <summary>425 Too Early, which HttpStatusCode does not name: the window's session is not armed yet.</summary>
     private const HttpStatusCode TooEarly = (HttpStatusCode)425;
@@ -62,7 +60,7 @@ internal sealed class ReviewServer(
 
     private static readonly Dictionary<string, (string Resource, string Type)> Assets = WithModules(WebAssets.With(
         ("/", "web/index.html", WebAssets.Page),
-        (MaintenancePath, "web/index.html", WebAssets.Page),
+        ("/maintenance", "web/index.html", WebAssets.Page),
         ("/app.js", "web/app.js", WebAssets.Script),
         ("/questions.js", "web/questions.js", WebAssets.Script),
         ("/highlight.js", "web/highlight.js", WebAssets.Script),
@@ -107,8 +105,8 @@ internal sealed class ReviewServer(
     private BrainEnv Searching => env with { Embedder = models.Embedder };
 
     /// <summary>
-    /// Listens until <paramref name="stop"/> or a restart call; opens a window of the kind <paramref name="window"/>
-    /// names first, none when it is null, unless its predecessor handed it a launch code, which each window already open
+    /// Listens until <paramref name="stop"/> or a restart call; opens the window of <paramref name="window"/> first, none
+    /// when it is null, unless its predecessor handed it a launch code, which each window already open
     /// trades as it moves here. After a restart call it starts its successor once its port is free and no answer is in
     /// flight.
     /// </summary>
@@ -121,11 +119,11 @@ internal sealed class ReviewServer(
 
         // A handed code is admitted before the port answers, so the moving window that finds the page can trade it.
         var handed = false;
-        foreach (var kind in Enum.GetValues<WindowApp>())
+        foreach (var app in WindowApp.All)
         {
-            if (HandedLaunch.Take(files, time, HandedFile(kind)) is { } code)
+            if (HandedLaunch.Take(files, time, app.Handed) is { } code)
             {
-                Keys.Admit(code, kind);
+                Keys.Admit(code, app);
                 handed = true;
             }
         }
@@ -148,9 +146,9 @@ internal sealed class ReviewServer(
         _ = Task.Run(RecordSessions, CancellationToken.None);
         using var watching = theme.Watch(time);
         await env.Err.WriteLineAsync($"brain serve: listening on {Origin}").ConfigureAwait(false);
-        if (window is { } opening && !handed)
+        if (window is not null && !handed)
         {
-            OpenWindow(opening);
+            OpenWindow(window);
         }
 
         // Every window is told to close while the port still answers. The launch files go before the port frees, so a
@@ -198,7 +196,7 @@ internal sealed class ReviewServer(
     }
 
     /// <summary>
-    /// The restart: while a window listens, it hands the successor a launch code for each kind of window open and tells
+    /// The restart: while a window listens, it hands the successor a launch code for each app whose window is open and tells
     /// each window, on its own event stream, the launch URL it goes on at once the successor serves; then the server
     /// stops.
     /// </summary>
@@ -208,9 +206,9 @@ internal sealed class ReviewServer(
         if (Volatile.Read(ref streams) > 0)
         {
             var urls = new Dictionary<WindowApp, string>();
-            foreach (var kind in Keys.Open())
+            foreach (var app in Keys.Open())
             {
-                urls[kind] = LaunchUrl(kind, HandedLaunch.Hand(files, time, HandedFile(kind)));
+                urls[app] = LaunchUrl(app, HandedLaunch.Hand(files, time, app.Handed));
             }
 
             Keys.Move(urls);
@@ -220,15 +218,8 @@ internal sealed class ReviewServer(
         serving?.Cancel();
     }
 
-    /// <summary>The file a predecessor hands its successor the launch code of a window of <paramref name="kind"/> in.</summary>
-    private static string HandedFile(WindowApp kind) => kind == WindowApp.Maintenance ? MaintenanceHanded : HandedLaunch.FileName;
-
-    /// <summary>The URL a window of <paramref name="kind"/> opens on with <paramref name="code"/>.</summary>
-    private string LaunchUrl(WindowApp kind, string code)
-    {
-        var page = kind == WindowApp.Maintenance ? MaintenancePath : "/";
-        return Origin + page + "#launch=" + code;
-    }
+    /// <summary>The URL the window of <paramref name="app"/> opens on with <paramref name="code"/>.</summary>
+    private string LaunchUrl(WindowApp app, string code) => Origin + app.Page + "#launch=" + code;
 
     /// <summary>True while something accepts a connection on this server's port.</summary>
     private bool Answers()
@@ -246,10 +237,10 @@ internal sealed class ReviewServer(
     }
 
     /// <summary>
-    /// Opens a window of <paramref name="kind"/> with a fresh launch code, through a launch file, so the browser's command
+    /// Opens the window of <paramref name="app"/> with a fresh launch code, through a launch file, so the browser's command
     /// line names the file and never the code. False when no browser could be started.
     /// </summary>
-    public bool OpenWindow(WindowApp kind) => openWindow(new Uri(files.WriteLaunch(LaunchUrl(kind, Keys.Issue(kind)))).AbsoluteUri);
+    public bool OpenWindow(WindowApp app) => openWindow(new Uri(files.WriteLaunch(LaunchUrl(app, Keys.Issue(app)))).AbsoluteUri);
 
     /// <summary>Tells every window to close over its event stream, and waits a moment for the streams to say it.</summary>
     private void CloseWindows()
@@ -326,19 +317,14 @@ internal sealed class ReviewServer(
     /// <summary>Opens the window the query's <c>window</c> names, brain ui's when it names none.</summary>
     private void Window(HttpListenerRequest request, HttpListenerResponse response)
     {
-        var kind = Query(request, "window") switch
-        {
-            "" or "ui" => WindowApp.Ui,
-            "maintenance" => WindowApp.Maintenance,
-            _ => (WindowApp?)null,
-        };
-        if (kind is not { } opening)
+        var app = WindowApp.Named(Query(request, "window"));
+        if (app is null)
         {
             Refuse(response, HttpStatusCode.BadRequest, "a window is ui or maintenance");
             return;
         }
 
-        Send(response, new WindowReply(OpenWindow(opening) ? "opened" : "no-browser"), ReviewJson.Default.WindowReply);
+        Send(response, new WindowReply(OpenWindow(app) ? "opened" : "no-browser"), ReviewJson.Default.WindowReply);
     }
 
     // navarone: 0000027

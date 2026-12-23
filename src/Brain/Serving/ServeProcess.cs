@@ -20,16 +20,11 @@ internal static class ServeProcess
     /// <summary>The log brain serve writes in the data repo.</summary>
     public static string Log(string home) => Path.Combine(home, Layout.CacheDir, LogFile);
 
-    /// <summary>Starts brain serve where <see cref="Where"/> says, opening a window of <paramref name="window"/>.</summary>
+    /// <summary>Starts brain serve where <see cref="Where"/> says, opening the window of <paramref name="window"/>.</summary>
     public static void Start(BrainEnv env, WindowApp window)
     {
         var (cwd, arguments) = Where(env);
-        if (window == WindowApp.Maintenance)
-        {
-            arguments = [.. arguments, "--" + ServeCommand.MaintenanceFlag];
-        }
-
-        Start(Log(env.Home), cwd, arguments, "brain serve");
+        Start(Log(env.Home), cwd, [.. arguments, .. window.ServeFlags], "brain serve");
     }
 
     /// <summary>

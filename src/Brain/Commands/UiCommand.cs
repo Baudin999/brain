@@ -51,25 +51,23 @@ internal static class UiCommand
     }
 
     /// <summary>
-    /// Opens a window of <paramref name="kind"/> on <paramref name="port"/>: <c>brain ui</c>, or <c>brain maintenance</c>.
-    /// It closes the window of that kind open before it, and none of the other kind.
+    /// Opens the window of <paramref name="app"/> on <paramref name="port"/>: <c>brain ui</c>, or <c>brain maintenance</c>.
+    /// It closes the window of that app open before it, and none of the other.
     /// </summary>
     // navarone: 0000079
     // navarone: 0000122
-    internal static int Open(BrainEnv env, WindowApp kind, int port)
+    internal static int Open(BrainEnv env, WindowApp app, int port)
     {
-        var command = kind == WindowApp.Maintenance ? "brain maintenance" : "brain ui";
         var files = new ServeFiles(env.Home);
         using var client = Client(port);
         if (Answering(client, files, port) != HttpStatusCode.OK)
         {
-            Start(env, client, files, port, kind);
-            env.Out.WriteLine($"{command}: started brain serve on 127.0.0.1:{port}, and it opens the window");
+            Start(env, client, files, port, app);
+            env.Out.WriteLine($"{app.Command}: started brain serve on 127.0.0.1:{port}, and it opens the window");
             return ExitCodes.Ok;
         }
 
-        var path = kind == WindowApp.Maintenance ? "/api/window?window=maintenance" : "/api/window";
-        using var request = Keyed(HttpMethod.Post, path, files);
+        using var request = Keyed(HttpMethod.Post, "/api/window?window=" + app.Name, files);
         using var response = client.Send(request);
         var window = response.IsSuccessStatusCode ? response.Content.ReadFromJsonAsync(ReviewJson.Default.WindowReply).GetAwaiter().GetResult()?.Window : null;
         if (window != "opened")
@@ -77,7 +75,7 @@ internal static class UiCommand
             throw new BrainException($"brain serve could not open a window: set {Browser.Variable} to a Chromium-family browser");
         }
 
-        env.Out.WriteLine($"{command}: opened {(kind == WindowApp.Maintenance ? "brain maintenance's" : "brain's")} window; it closes the one of its kind open before it");
+        env.Out.WriteLine($"{app.Command}: opened {app.Whose} window; it closes the one of its kind open before it");
         return ExitCodes.Ok;
     }
 
@@ -219,15 +217,15 @@ internal static class UiCommand
         Await(env, client, files, port, () => files.ReadKey() != old);
     }
 
-    /// <summary>Starts brain serve in its own process, opening a window of <paramref name="kind"/>, and waits until it answers.</summary>
-    private static void Start(BrainEnv env, HttpClient client, ServeFiles files, int port, WindowApp kind)
+    /// <summary>Starts brain serve in its own process, opening the window of <paramref name="app"/>, and waits until it answers.</summary>
+    private static void Start(BrainEnv env, HttpClient client, ServeFiles files, int port, WindowApp app)
     {
         if (Browser.Find() is null)
         {
             throw new BrainException($"no Chromium-family browser found: set {Browser.Variable} to one");
         }
 
-        ServeProcess.Start(env, kind);
+        ServeProcess.Start(env, app);
         Await(env, client, files, port, () => true);
     }
 
