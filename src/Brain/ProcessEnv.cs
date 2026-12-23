@@ -19,6 +19,7 @@ internal static class ProcessEnv
     private const string ModelFromBinary = "../model";
     private const string PackagedHarnessFromBinary = "../share/brain/harness";
     private const string CheckoutFromBinary = "../..";
+    private const string GmailFromBinary = "../plugins/gmail/brain-gmail";
     private const string DataVariable = "XDG_DATA_HOME";
     private const string DefaultData = ".local/share";
     private const string BrainDir = "brain";
@@ -47,7 +48,23 @@ internal static class ProcessEnv
             models,
             SkillFile: Path.Combine(ClaudeHome(), Rules),
             CodeSession: CodeSession(),
-            CodeProject: CodeProject());
+            CodeProject: CodeProject(),
+            Gmail: Gmail());
+    }
+
+    /// <summary>
+    /// The brain-gmail plugin the installer builds into cache/plugins, beside the binary's cache/publish; null when it
+    /// is not built there.
+    /// </summary>
+    private static string? Gmail()
+    {
+        var plugin = FromBinary(GmailFromBinary);
+        if (!File.Exists(plugin))
+        {
+            return null;
+        }
+
+        return plugin;
     }
 
     /// <summary>The brain root: BRAIN_HOME, or the default when it is unset.</summary>

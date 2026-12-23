@@ -14,7 +14,7 @@ public sealed class ServerTests
         using var temp = new TempAccounts();
         var message = $$$"""{"mimeType":"text/plain","headers":{{{Mail.Headers("Anna", "Hi", "today")}}},"body":{"data":"{{{Mail.Body("Hello")}}}"}}""";
         using var google = new FakeGoogle();
-        google.Refreshes().Answer(FakeGoogle.Gmail + "threads/t1?format=full", $$"""{"id":"t1","messages":[{"payload":{{message}}}]}""");
+        google.Refreshes().Answer(FakeGoogle.Gmail + "threads/t1?format=full", $$"""{"id":"t1","messages":[{"id":"m1","payload":{{message}}}]}""");
 
         await Talk(TempAccounts.Work, temp.With(TempAccounts.Work), google, async client =>
         {

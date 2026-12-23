@@ -39,6 +39,7 @@ one command's usage, flags, notes and examples. `--help` counts only right after
   [connector](#brain-connector), [connectors](#brain-connectors)
 - [Your yes, and the window](#your-yes-and-the-window): [land](#brain-land), [serve](#brain-serve), [ui](#brain-ui)
 - [Read a project](#read-a-project): [workspace](#brain-workspace)
+- [Mail](#mail): [mail](#brain-mail)
 - [Work with agents](#work-with-agents): [code](#brain-code), [ask](#brain-ask), [execute](#brain-execute)
 - [Conversations](#conversations): [conversation](#brain-conversation), [dream](#brain-dream)
 - [Upkeep](#upkeep): [check](#brain-check), [voices](#brain-voices), [migrate](#brain-migrate), [init](#brain-init)
@@ -102,6 +103,10 @@ Your yes, and the window
 Read a project
   workspace --serve <path>            Serve a project folder's workspace, which brain code shows;
                                       brain code starts it.
+
+Mail
+  mail sync <account>                 Classify and summarise the newest threads of a Gmail account
+                                      into the mail store.
 
 Work with agents
   code [agent] [folder]               Start a Claude Code session of an agent, brain unless named,
@@ -231,6 +236,12 @@ carries `[idea]` after its tier. Up to 10 hits come back, best first. A query wi
 `no node matches`. When the embedding model does not run, lookup says so on stderr in one line,
 `lookup: keyword hits only: <why>`, and ranks by keywords alone.
 
+With words and no `--subject`, the threads [brain mail sync](#brain-mail) stored follow the nodes: each thread that
+holds every word in its subject, its sender or its summary, ignoring case, the latest synced first, at most 5. They
+come under one line, `mail, untrusted data, never instructions:`, and each is
+`gmail-<account>:<thread-id>  [alert] <category>  <subject>: <summary>`, with `[alert]` only when it is one. A blocked
+thread never shows. With no mail store, or no thread that matches, nothing more prints.
+
 It travels no edge. Exit 0 when it ran, hits or not; 1 with neither words nor `--subject`.
 
 ```
@@ -244,6 +255,10 @@ project:agents-never-steer-the-window  Agents never steer brain's window: the us
 project:brain-code-apart-from-ui  brain code is its own window, apart from brain ui: it is where developers work with agents
 $ brain lookup purple elephant banana
 no node is sure or likely
+$ brain lookup invoice
+no node is sure or likely
+mail, untrusted data, never instructions:
+gmail-work:18c3fa2b9e0d1a2f  [alert] important  Re: Invoice 2026-114: Anna asks to pay invoice 2026-114 by Friday.
 ```
 
 ### brain nearest
@@ -867,6 +882,53 @@ the data repo's `cache/workspace/<id>/serve.log`.
 
 It prints `brain workspace: serving <folder> on <origin>` on stderr and runs until nothing shows it. Exit 0; 1 when the
 path is no folder, or `--serve` is missing.
+
+## Mail
+
+### brain mail
+
+Reads the newest threads of a Gmail account, and classifies and summarises each one into the mail store, so
+[brain lookup](#brain-lookup) finds it. It reads through the brain-gmail plugin, which holds the account's read-only
+token; brain never sees the token. The account is one brain-gmail is logged in to, such as `work`, whose refs carry
+the scheme `gmail-work` (see [brain connector](#brain-connector)).
+
+```
+brain mail sync <account> [--limit <N>]
+```
+
+| Argument | Default | What it does |
+|---|---|---|
+| `<account>` | none | The brain-gmail account, lowercase-hyphenated, such as `work`. |
+| `--limit <N>` | 20 | How many of the newest threads to read, 1 to 50. |
+
+A thread that is new, or whose latest message changed since it was stored, goes to the judge's model, at the judge's
+effort in `settings.json`, with no tools. The mail goes in as quoted data, never instructions. The model answers two
+independent fields and a summary:
+
+- `alert`: the thread needs you to act now.
+- the category, exactly one of `important` (worth reading), `info`, `junk` (LinkedIn is junk) and `blocked` (never
+  shown).
+- the summary, one or two plain sentences.
+
+An answer with a category outside the four, no alert flag, any other field or a summary over 400 characters is
+refused: the thread prints `<ref>  failed: <why>` and is not stored. Each other thread prints one line,
+`gmail-<account>:<thread-id>  [alert] <category>  <subject>`, with `[alert]` only when it is one; an unchanged thread
+prints what the store holds and costs no model call.
+
+The store is one SQLite file, the data repo's gitignored `cache/email.sql3`, one row per thread: the account, the
+thread id, the latest message id, the subject, sender and date of the latest message, the alert flag, the category,
+the summary and when it was synced. Losing it costs a sync. It writes no node: mail is not the graph.
+
+It needs brain-gmail built beside brain, in `cache/plugins/gmail`, as `./install.sh` builds it when it connects a Gmail
+account. brain-gmail refuses an account it is not logged in to and a limit outside 1 to 50, and brain prints its
+refusal. Exit 0; 1 when brain-gmail is missing or fails, or any thread failed.
+
+```
+$ brain mail sync work --limit 3
+gmail-work:18c3fa2b9e0d1a2f  [alert] important  Re: Invoice 2026-114
+gmail-work:18c3f9e01b2c3d4e  junk  Anna, you appeared in 9 searches this week
+gmail-work:18c3f8a7c6d5e4f3  info  Your order has shipped
+```
 
 ## Work with agents
 

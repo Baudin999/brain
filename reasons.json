@@ -1,5 +1,5 @@
 {
-  "granted": 290,
+  "granted": 296,
   "problems": [
     {
       "id": "0000001",
@@ -2327,6 +2327,66 @@
         "reason": "Start reads as guard, resolve, return: a chain only when there are commands, then the shell. Its helpers are the terminal\u0027s own lifetime, not Start\u0027s: Read is the reader thread, Publish and PublishOutput send what the shell says, Chained says how the chain ended, Finish ends the listeners, and Environment builds the shell\u0027s variables. They are counted under Start only because the thread starts there.",
         "fingerprint": "429343de74731736db5938afa0a5a88a35791ea0bba337ccc86e4417ecf6b415",
         "value": 15
+      }
+    },
+    {
+      "id": "0000291",
+      "check": "cyclomatic",
+      "symbol": "brain::Brain.Mail.Classification.Read(JsonElement)",
+      "fingerprint": "a2b9bfd841c351a01e33142a9f398b6667edb488c0db8f4afbd98970d452ff2b",
+      "value": 13,
+      "resolution": {
+        "reason": "A strict parse of a model answer about untrusted mail: each path is one refusal, a guard as a plain if in the order the doc comment names them, object, three fields, alert a boolean, category a string, category one of four, summary a string, summary one line of 1 to 400 characters, then one return. Split into helpers the same refusals would hide behind names and the reader would lose the whole contract at a glance (rule 4: guard, resolve, return).",
+        "fingerprint": "a2b9bfd841c351a01e33142a9f398b6667edb488c0db8f4afbd98970d452ff2b",
+        "value": 13
+      }
+    },
+    {
+      "id": "0000292",
+      "check": "cyclomatic",
+      "symbol": "brain-gmail::Brain.Gmail.Cli.Run(IReadOnlyList\u003Cstring\u003E, AccountStore, Stream, TextWriter, CancellationToken)",
+      "fingerprint": "70f3e418d1d41450ba7a0de76941a713aed06c84e8bc0086f3c8fc13a32164f7",
+      "value": 11,
+      "resolution": {
+        "reason": "The plugin\u0027s one dispatch: one list pattern per command, login, serve and threads, the usage and the catch that turns a GmailException into its line. The third command adds the one path. Each branch is a guard that runs one command and returns; a table of commands would hide the argument shapes that the patterns show at a glance.",
+        "fingerprint": "70f3e418d1d41450ba7a0de76941a713aed06c84e8bc0086f3c8fc13a32164f7",
+        "value": 11
+      }
+    },
+    {
+      "id": "0000293",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Commands.LookupCommand.Run(BrainEnv, IReadOnlyList\u003Cstring\u003E)",
+      "fingerprint": "4d9141a555fa2d48da5126a5365fea4612360f5c4247ed7b7ed406f89da50db0",
+      "value": 11,
+      "resolution": {
+        "reason": "Run is lookup\u0027s one flow, read top to bottom: the subject listing, the ranked hits, then the mail. The mail adds one decision, whether --subject is on, since mail carries no subject; its search and lines live in MailLookup, not here. The helpers each hold one named step: Tag(Node) adds 1, the idea tag; Terms(IReadOnlyList\u003Cstring\u003E) adds 1, the usage refusal; Visibility(string?) adds 1, the subject filter; Write(BrainEnv, List\u003CPlacedNode\u003E, List\u003Cstring\u003E, string) adds 2, the refs and the none line. Inlining them would put four concerns in one method.",
+        "fingerprint": "4d9141a555fa2d48da5126a5365fea4612360f5c4247ed7b7ed406f89da50db0",
+        "value": 11
+      }
+    },
+    {
+      "id": "0000294",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Commands.MailCommand.Run(BrainEnv, IReadOnlyList\u003Cstring\u003E)",
+      "fingerprint": "3c4468b2c53d8e1eee07dc02e47413f3de046bfe9856271b8ef2024bfd91469b",
+      "value": 13,
+      "resolution": {
+        "reason": "Run is the command: the usage guard, the missing plugin guard, the read, and the loop that counts failures for the exit code. SyncOne(BrainEnv, MailStore, string, MailThread) adds 4 and is one thread\u0027s flow, guard an empty thread, print an unchanged one from the store, classify or print the failure, store and print: one unit the loop calls per thread, whose bool is the failure the exit code counts. Inlined, the loop body would mix one thread\u0027s decisions with the run\u0027s.",
+        "fingerprint": "3c4468b2c53d8e1eee07dc02e47413f3de046bfe9856271b8ef2024bfd91469b",
+        "value": 13
+      }
+    },
+    {
+      "id": "0000296",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Mail.GmailThreads.Newest(string, string, string)",
+      "fingerprint": "6471e50825bdd8fc5a7f2097f8a0fd7a30510bf50fafe06a4c166494f7124b8d",
+      "value": 12,
+      "resolution": {
+        "reason": "GmailThreads is the one door to the plugin, two steps: run the process and parse what it prints. Start(string, string, string) adds 2, the start and its Win32 refusal; Parse(string) adds 4, the catch of each malformed shape as one refusal; Threads(JsonElement) adds 2, the two loops over threads and messages; Text(JsonElement, string) adds 1, a string field or a throw. Each is one step a reader can check alone; Parse is public, so a test reads a malformed answer without a process.",
+        "fingerprint": "6471e50825bdd8fc5a7f2097f8a0fd7a30510bf50fafe06a4c166494f7124b8d",
+        "value": 12
       }
     }
   ]

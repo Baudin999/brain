@@ -7,14 +7,14 @@ namespace Brain.Gmail;
 /// <summary>A thread as a search lists it, from its latest message.</summary>
 internal sealed record ThreadSummary(string Id, string Subject, string From, string Date, string Snippet);
 
-/// <summary>One message of a thread, its body as plain text.</summary>
-internal sealed record MailMessage(string From, string To, string Date, string Subject, string Body);
+/// <summary>One message of a thread, by Gmail's message id, its body as plain text.</summary>
+internal sealed record MailMessage(string Id, string From, string To, string Date, string Subject, string Body);
 
 internal sealed record MailThread(string Id, IReadOnlyList<MailMessage> Messages);
 
 /// <summary>
-/// The two reads of the Gmail API this server makes: list the threads a query matches, and get one thread whole. Every
-/// call is a GET with a read-only token, so nothing here can change the mailbox.
+/// The reads of the Gmail API this server makes: list the threads a query matches, get one thread whole, and get the
+/// newest threads whole. Every call is a GET with a read-only token, so nothing here can change the mailbox.
 /// </summary>
 internal sealed class GmailApi(HttpClient http, AccessTokens tokens)
 {
@@ -56,6 +56,30 @@ internal sealed class GmailApi(HttpClient http, AccessTokens tokens)
         using var listed = await Get("threads?maxResults=1", cancel).ConfigureAwait(false);
     }
 
+    /// <summary>The newest <paramref name="limit"/> threads of the mailbox, newest first, each whole.</summary>
+    public async Task<IReadOnlyList<MailThread>> Newest(int limit, CancellationToken cancel)
+    {
+        var ids = new List<string>();
+        using (var listed = await Get($"threads?maxResults={limit}", cancel).ConfigureAwait(false))
+        {
+            if (listed.RootElement.TryGetProperty("threads", out var threads))
+            {
+                foreach (var thread in threads.EnumerateArray())
+                {
+                    ids.Add(thread.GetProperty("id").GetString() ?? string.Empty);
+                }
+            }
+        }
+
+        var whole = new List<MailThread>();
+        foreach (var id in ids)
+        {
+            whole.Add(await Fetch(id, cancel).ConfigureAwait(false));
+        }
+
+        return whole;
+    }
+
     public async Task<MailThread> Fetch(string threadId, CancellationToken cancel)
     {
         using var thread = await Get($"threads/{Uri.EscapeDataString(threadId)}?format=full", cancel).ConfigureAwait(false);
@@ -64,6 +88,7 @@ internal sealed class GmailApi(HttpClient http, AccessTokens tokens)
         {
             var payload = message.GetProperty("payload");
             messages.Add(new MailMessage(
+                message.GetProperty("id").GetString() ?? string.Empty,
                 MailHeaders.Of(payload, "From"),
                 MailHeaders.Of(payload, "To"),
                 MailHeaders.Of(payload, "Date"),

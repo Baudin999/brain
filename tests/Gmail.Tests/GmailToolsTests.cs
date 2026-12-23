@@ -87,7 +87,7 @@ public sealed class GmailToolsTests : IDisposable
         var shown = Mail.Body("<html><head><style>p { color: red }</style></head><body><p>Yes &amp; see you</p><div>Bob<br>CEO</div></body></html>");
         var reply = $$$"""{"mimeType":"text/html","filename":"","body":{"data":"{{{shown}}}"}}""";
         var second = $$"""{"mimeType":"multipart/mixed","headers":{{Mail.Headers("Bob <bob@example.com>", "Re: Coffee", "Mon, 14 Dec 2026 10:00:00 +0100", "anna@example.com")}},"parts":[{{attachment}},{{reply}}]}""";
-        google.Answer(FakeGoogle.Gmail + "threads/t1?format=full", $$$"""{"id":"t1","messages":[{"payload":{{{first}}}},{"payload":{{{second}}}}]}""");
+        google.Answer(FakeGoogle.Gmail + "threads/t1?format=full", $$$"""{"id":"t1","messages":[{"id":"m1","payload":{{{first}}}},{"id":"m2","payload":{{{second}}}}]}""");
 
         var text = await tools.Fetch("t1");
 
@@ -123,7 +123,7 @@ public sealed class GmailToolsTests : IDisposable
         var windows1252 = CodePagesEncodingProvider.Instance.GetEncoding(1252)!;
         var data = Mail.Body("\u201cCaf\u00e9\u201d costs \u20ac5", windows1252);
         var payload = $$$"""{"mimeType":"text/plain","filename":"","headers":[{"name":"Content-Type","value":"text/plain; charset=windows-1252"}],"body":{"data":"{{{data}}}"}}""";
-        google.Answer(FakeGoogle.Gmail + "threads/t1?format=full", $$"""{"id":"t1","messages":[{"payload":{{payload}}}]}""");
+        google.Answer(FakeGoogle.Gmail + "threads/t1?format=full", $$"""{"id":"t1","messages":[{"id":"m1","payload":{{payload}}}]}""");
 
         var text = await tools.Fetch("t1");
 

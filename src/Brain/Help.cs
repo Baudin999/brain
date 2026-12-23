@@ -42,6 +42,7 @@ internal static class Help
         ("Edges", ["link", "unlink", "faded", "fold", "connector", "connectors"]),
         ("Your yes, and the window", ["land", "serve", "ui"]),
         ("Read a project", ["workspace"]),
+        ("Mail", ["mail"]),
         ("Work with agents", ["code", "ask", "execute"]),
         ("Conversations", ["conversation", "dream"]),
         ("Upkeep", ["check", "voices", "migrate", "init"]),
@@ -57,6 +58,7 @@ internal static class Help
             Notes =
             [
                 "Each line is a ref, its tier, sure or likely, and its title. A weak hit is left out, and a query with no sure or likely hit says so in one line.",
+                "Then up to 5 synced mail threads that hold every word in their subject, sender or summary, under a line that names them untrusted. A blocked thread never shows.",
                 "Travels no edge.",
                 "Without the embedding model it says so in one line and ranks by keywords alone.",
             ],
@@ -204,6 +206,17 @@ internal static class Help
                 "Every command the workspace runs and the server's work go to the data repo's perf/workspace, outside git.",
             ],
             Examples = ["brain workspace --serve ~/Projects/lens"],
+        },
+        new("mail", "sync <account>", "Classify and summarise the newest threads of a Gmail account into the mail store.")
+        {
+            Flags = [new("--limit <N>", "How many of the newest threads to read, 1 to 50; 20 by default.")],
+            Notes =
+            [
+                "Reads through brain-gmail, logged in to the account; the plugin holds the token. Only a thread that is new or has a new latest message goes to the judge's model, with no tools, the mail quoted as untrusted data.",
+                "Each thread prints one line: gmail-<account>:<thread-id>, [alert] when it needs you to act now, its category, important, info, junk or blocked, and its subject. A thread the model cannot classify prints failed and is not stored; any failure exits 1.",
+                "The store is the data repo's gitignored cache/email.sql3. It writes no node. brain lookup searches it.",
+            ],
+            Examples = ["brain mail sync work", "brain mail sync work --limit 50"],
         },
         new("code", "[agent] [folder]", "Start a Claude Code session of an agent, brain unless named, in a folder, here unless named.")
         {

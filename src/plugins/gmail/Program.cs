@@ -1,3 +1,7 @@
 using Brain.Gmail;
 
-return await Cli.Run(args, AccountStore.ForUser(), Console.Error, CancellationToken.None).ConfigureAwait(false);
+var stdout = Console.OpenStandardOutput();
+await using (stdout.ConfigureAwait(false))
+{
+    return await Cli.Run(args, AccountStore.ForUser(), stdout, Console.Error, CancellationToken.None).ConfigureAwait(false);
+}

@@ -12,11 +12,16 @@ It has two tools:
 
 The thread id is Gmail's stable id for a thread, and it is the id a brain edge carries, such as `gmail-work:<thread-id>`.
 
+For brain's mail sync it has one more command, outside MCP: `brain-gmail threads <account> <limit>` prints the newest 1
+to 50 threads of the account whole, as a JSON array. Each thread is its `id` and its `messages`, oldest first, and each
+message its `id`, `from`, `to`, `date`, `subject` and `body`. `brain mail sync` runs it, so the token stays here.
+
 ## What it can and cannot do
 
 - It asks Google for the `gmail.readonly` scope and nothing else, and it refuses to store a login that Google granted
   more. Google itself refuses every send, draft, label and delete made with that token.
-- It returns mail as content under a line that names it untrusted. It does nothing with mail beyond returning it.
+- It returns mail as content under a line that names it untrusted. It does nothing with mail beyond returning it. The
+  JSON of `threads` is the same untrusted content.
 - One instance serves one account. The accounts `private` and `work` are two instances, each started with its own
   account and holding its own token, and their refs carry the schemes `gmail-private` and `gmail-work`. Swapping
   accounts means registering another instance.

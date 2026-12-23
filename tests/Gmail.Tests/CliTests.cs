@@ -14,7 +14,7 @@ public sealed class CliTests : IDisposable
     [Fact]
     public async Task AWrongCommandLineShowsTheUsage()
     {
-        var exit = await Cli.Run(["send", "work"], temp.Store, err, CancellationToken.None);
+        var exit = await Cli.Run(["send", "work"], temp.Store, Stream.Null, err, CancellationToken.None);
 
         Assert.Equal(2, exit);
         Assert.StartsWith("usage:", err.ToString(), StringComparison.Ordinal);
@@ -23,7 +23,7 @@ public sealed class CliTests : IDisposable
     [Fact]
     public async Task ALoginNamesAWrongAccountBeforeItReadsTheClient()
     {
-        var exit = await Cli.Run(["login", "Work", "missing.json"], temp.Store, err, CancellationToken.None);
+        var exit = await Cli.Run(["login", "Work", "missing.json"], temp.Store, Stream.Null, err, CancellationToken.None);
 
         Assert.Equal(1, exit);
         Assert.Equal("brain-gmail: account \"Work\" is not lowercase-hyphenated, such as work or private-mail\n", err.ToString());
@@ -40,7 +40,7 @@ public sealed class CliTests : IDisposable
         var client = Path.Combine(temp.Root, "client.json");
         await File.WriteAllTextAsync(client, json);
 
-        var exit = await Cli.Run(["login", "work", client], temp.Store, err, CancellationToken.None);
+        var exit = await Cli.Run(["login", "work", client], temp.Store, Stream.Null, err, CancellationToken.None);
 
         Assert.Equal(1, exit);
         Assert.Contains(said, err.ToString(), StringComparison.Ordinal);

@@ -1,3 +1,4 @@
+using Brain.Mail;
 using Brain.Search;
 
 namespace Brain.Commands;
@@ -7,7 +8,7 @@ namespace Brain.Commands;
 /// with too. Each hit prints with its tier, sure or likely; a weak hit is left out, and a query with neither says so in
 /// one line. It reads, so it travels no edge, and when the embedding model does not load it says so in one line and
 /// answers from keywords alone. <c>--subject</c> keeps only the nodes that carry it; with no words it lists every such
-/// node, by ref.
+/// node, by ref. With words and no subject, the synced mail of <see cref="MailLookup"/> follows the nodes.
 /// </summary>
 internal static class LookupCommand
 {
@@ -21,6 +22,7 @@ internal static class LookupCommand
     private const string TagClose = "]";
     private const char Space = ' ';
 
+    // navarone: 0000293
     public static int Run(BrainEnv env, IReadOnlyList<string> arguments)
     {
         var options = Options.Parse(arguments, SubjectOption);
@@ -33,14 +35,24 @@ internal static class LookupCommand
             return Write(env, carriers, [.. carriers.Select(node => node.Ref + Tag(node.Node) + Gap + node.Node.Title)], NoMatch);
         }
 
-        var ranked = Ranking.Rank(env, graph, visible, string.Join(Space, Terms(options.Positional)));
+        var terms = Terms(options.Positional);
+        var ranked = Ranking.Rank(env, graph, visible, string.Join(Space, terms));
         if (ranked.KeywordsOnly)
         {
             env.Err.WriteLine($"lookup: keyword hits only: {env.Embedder.Silence}");
         }
 
         var lines = ranked.Hits.Select(hit => hit.Node.Ref + Gap + hit.Tier.Name() + Tag(hit.Node.Node) + Gap + hit.Node.Node.Title);
-        return Write(env, [.. ranked.Hits.Select(hit => hit.Node)], [.. lines], NoneSure);
+        Write(env, [.. ranked.Hits.Select(hit => hit.Node)], [.. lines], NoneSure);
+        if (subject is null)
+        {
+            foreach (var line in MailLookup.Lines(env.Home, terms))
+            {
+                env.Out.WriteLine(line);
+            }
+        }
+
+        return ExitCodes.Ok;
     }
 
     /// <summary>

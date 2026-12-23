@@ -35,6 +35,7 @@ internal static class Cli
             [ServeCommand.Name] = ServeCommand.Run,
             [UiCommand.Name] = UiCommand.Run,
             [WorkspaceCommand.Name] = WorkspaceCommand.Run,
+            [MailCommand.Name] = MailCommand.Run,
             [CodeCommand.Name] = CodeCommand.Run,
             [AskCommand.Name] = AskCommand.Run,
             [ExecuteCommand.Name] = ExecuteCommand.Run,
