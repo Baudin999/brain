@@ -34,7 +34,8 @@ internal sealed record InstallerView(
     IReadOnlyList<string> Log,
     BuildView Build,
     SettingsView Settings,
-    GmailView Gmail);
+    GmailView Gmail,
+    string? ExportLine);
 
 /// <summary>One command from the window: its name and its arguments.</summary>
 internal sealed record InstallerCommand(string Name, IReadOnlyDictionary<string, string>? Args);
@@ -114,7 +115,7 @@ internal sealed class Setup
         {
             var modes = PermissionModes.All.Select(each => new ModeView(each.Mode, each.Meaning)).ToList();
             var settings = new SettingsView(Chosen(), modes, InstallPlan.Parts, refusal, preview, Own());
-            return new InstallerView(publish, checkout, file.Path, InstallText.About, status, problem, [.. log], builds.View(Aot), settings, gmailView);
+            return new InstallerView(publish, checkout, file.Path, InstallText.About, status, problem, [.. log], builds.View(Aot), settings, gmailView, InstallText.ExportLine(home, at.DefaultBrainHome));
         }
     }
 

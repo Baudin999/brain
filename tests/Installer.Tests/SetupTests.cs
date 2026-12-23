@@ -49,6 +49,18 @@ public sealed class SetupTests : IDisposable
     }
 
     [Fact]
+    public void TheViewCarriesTheExportLineOnlyForADataRepoOffTheDefault()
+    {
+        var setup = NewSetup();
+        Assert.Null(setup.View().ExportLine);
+
+        var elsewhere = Path.Combine(temp.Root, "my data");
+        Execute(setup, "choose", ("field", "data"), ("value", elsewhere));
+
+        Assert.Equal($"export BRAIN_HOME='{elsewhere}'", setup.View().ExportLine);
+    }
+
+    [Fact]
     public void AnOwnClaudeMdMustBeReplacedOrKeptBeforeTheInstallRuns()
     {
         Directory.CreateDirectory(temp.At.ClaudeHome);

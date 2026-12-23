@@ -85,7 +85,7 @@ const keymap = [
   { key: 'm', command: 'choose', args: (state) => ({ field: 'mode', value: nextMode(state) }) },
   { key: 'r', command: 'choose', args: (state) => ({ field: firstAsk(state), value: 'false' }), when: (state) => firstAsk(state) !== null },
   { key: 'k', command: 'choose', args: (state) => ({ field: firstAsk(state), value: 'true' }), when: (state) => firstAsk(state) !== null },
-  { key: 'Enter', command: 'install', args: () => ({}), when: (state) => !busy(state) },
+  { key: 'Enter', command: 'install', args: () => ({}), when: (state) => !busy(state) && state.view.status !== 'installed' },
   { key: 'l', command: 'gmail-login', args: (state) => ({ name: current(state, 'login').name }), when: (state) => current(state, 'login') !== null },
   { key: 'o', command: 'gmail-fix', args: (state) => ({ name: current(state, 'api').name }), when: (state) => current(state, 'api') !== null },
   { key: 'Shift+D', command: 'gmail-done', args: (state) => ({ name: current(state, 'api').name }), when: (state) => current(state, 'api') !== null },
@@ -571,8 +571,25 @@ async function pickClient(name, event) {
   execute('gmail-client', { name, json: await file.text() });
 }
 
+// What to do once the install is done, with the export line the view carries when the data repo is not at the default.
+function doneView(view) {
+  return html`
+    <section id="continue" class="installer-section installer-continue" aria-label="Done">
+      <h3 class="installer-subtitle">Done. Next:</h3>
+      <ol>
+        <li>Open a new terminal.</li>
+        <li>Run <code>claude</code> in any project.</li>
+        <li><code>brain ui</code> opens brain's window.</li>
+        <li><code>brain code</code> opens brain code.</li>
+        ${view.exportLine ? html`<li>Add this line to your shell profile: <code>${view.exportLine}</code></li>` : nothing}
+      </ol>
+      <p class="installer-muted">brain uninstall puts everything back the way it was.</p>
+    </section>`;
+}
+
 function continueView(state) {
   const view = state.view;
+  if (view.status === 'installed') return doneView(view);
   const preview = view.settings.preview;
   const running = busy(state);
   const asks = chosen(state).asks.length;

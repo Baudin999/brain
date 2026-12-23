@@ -203,7 +203,7 @@ public sealed class InstallTests : IDisposable
         var settings = JsonNode.Parse(File.ReadAllText(Settings))!;
         Assert.Equal(elsewhere, settings["env"]!["BRAIN_HOME"]!.GetValue<string>());
         Assert.Equal("plan", settings["permissions"]!["defaultMode"]!.GetValue<string>());
-        Assert.Contains("export BRAIN_HOME=" + elsewhere, output, StringComparison.Ordinal);
+        Assert.Contains($"export BRAIN_HOME='{elsewhere}'", output, StringComparison.Ordinal);
     }
 
     [Fact]

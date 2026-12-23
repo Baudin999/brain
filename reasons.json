@@ -1937,11 +1937,11 @@
       "id": "0000250",
       "check": "split-complexity",
       "symbol": "brain::Brain.Installing.Installer.Apply(TextWriter)",
-      "fingerprint": "8d6fa8fe83508558b4baf4082230335097c8099a436833f112e260bf4746634c",
+      "fingerprint": "18f557c35485595dee80ab22d3c0304a770c68eda02c165ae20db4e9fe51fd22",
       "value": 20,
       "resolution": {
-        "reason": "each helper is one step of the install in its order: Model downloads, moves and removes the model files, MoveAside puts what stood in the way into the backup, Place makes one change, and RecordCreated records the directories made; Apply reads as that sequence, which the uninstall\u0027s record mirrors.",
-        "fingerprint": "8d6fa8fe83508558b4baf4082230335097c8099a436833f112e260bf4746634c",
+        "reason": "Model(ModelPlan, TextWriter) is the model download, one step with its own failure cases; MoveAside(Placement, bool, TextWriter) is the backup of a file in the way; Place(Placement, HarnessChoice, TextWriter) is linking or writing one target by its kind; RecordCreated(string) is the manifest entry for a created path. Each is one install step Apply runs in order, and this change only swaps Apply\u0027s export-line condition for InstallText.ExportLine, adding no decision.",
+        "fingerprint": "18f557c35485595dee80ab22d3c0304a770c68eda02c165ae20db4e9fe51fd22",
         "value": 20
       }
     },

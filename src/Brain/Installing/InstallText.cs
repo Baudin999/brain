@@ -13,6 +13,20 @@ internal static class InstallText
         "Below are every choice this install makes and every change on disk with its diff. Nothing is changed before you press continue, and brain uninstall puts everything back the way it was.",
     ];
 
+    /// <summary>
+    /// The line the user's shell profile needs when the data repo is not at the default, with the path single-quoted
+    /// for the shell, or null when it is at the default.
+    /// </summary>
+    public static string? ExportLine(string brainHome, string defaultBrainHome)
+    {
+        if (string.Equals(brainHome, defaultBrainHome, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return $"export BRAIN_HOME='{brainHome.Replace("'", "'\\''", StringComparison.Ordinal)}'";
+    }
+
     /// <summary>The choice to replace or keep a CLAUDE.md or settings.json of the user's own, and what keeping it costs.</summary>
     public static string ReplaceOrKeep(string backup, string loss) =>
         $"This file is yours, not brain's. Replace it with brain's, as shown: yours moves to {backup}/, and brain uninstall puts it back. Or keep yours: brain installs the rest, but {loss}";

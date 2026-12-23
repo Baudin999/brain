@@ -150,9 +150,9 @@ internal sealed class Installer(Installation at, string userHome, InstallRequest
 
         var downloaded = Model(plan.Model, output);
         output.WriteLine($"install: {linked} linked, {written} written, {backedUp} backed up, {plan.InPlace.Count} already in place, {kept} kept, {downloaded} downloaded");
-        if (!string.Equals(request.BrainHome, at.DefaultBrainHome, StringComparison.Ordinal))
+        if (InstallText.ExportLine(request.BrainHome, at.DefaultBrainHome) is { } export)
         {
-            output.WriteLine($"Your data repo is at {request.BrainHome}, not at {at.DefaultBrainHome}, so brain finds it only through BRAIN_HOME. brain's settings.json sets it for Claude Code; your shell profile needs: export BRAIN_HOME={request.BrainHome}");
+            output.WriteLine($"Your data repo is at {request.BrainHome}, not at {at.DefaultBrainHome}, so brain finds it only through BRAIN_HOME. brain's settings.json sets it for Claude Code; your shell profile needs: {export}");
         }
 
         output.WriteLine($"Undo it with brain uninstall. Run it before you remove brain's package: a package manager runs nothing per user, so it cannot take brain out of {at.ClaudeHome}.");
