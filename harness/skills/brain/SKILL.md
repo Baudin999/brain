@@ -145,8 +145,8 @@ likely duplicate, and the user sees the same entries in the window.
 it is stopped before the answer, run it again: it waits again, or returns the answer already given. A pending write is
 answered once: after a no, stage it again. One that waits a day is swept. If a node changed since its write was
 staged, the yes lands nothing and the command says so: read the node again and stage the write again. Pending writes
-live in the data repo's gitignored `cache/pending`, never in the graph. Never run `brain serve` or `brain ui` and never
-call the window's server: the window and its answers are the user's.
+live in the data repo's gitignored `cache/pending`, never in the graph. Never run `brain serve`, `brain ui` or
+`brain maintenance` and never call the window's server: the windows and their answers are the user's.
 
 ## Merging a block
 
