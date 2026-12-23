@@ -23,6 +23,20 @@ public sealed class ConnectorTests : IDisposable
         Assert.Equal($"gmail-work  {Server}\n", brain.Ok("connectors"));
     }
 
+    [Fact]
+    public void RemoveTakesTheSchemesLineOutAndRefusesASchemeNoConnectorHas()
+    {
+        brain.Ok("connector", "add", "gmail-work", Server);
+        brain.Ok("connector", "add", "gmail-home", "brain-gmail-home");
+
+        Assert.Equal($"removed gmail-work {Server}\n", brain.Ok("connector", "remove", "gmail-work"));
+        var (code, _, errors) = brain.Run("connector", "remove", "gmail-work");
+
+        Assert.Equal("scheme\tserver\ngmail-home\tbrain-gmail-home\n", File.ReadAllText(Registry));
+        Assert.Equal(1, code);
+        Assert.Contains("no connector gmail-work in connectors.tsv", errors, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("global", "is a scope or a ref kind")]
     [InlineData("url", "is a scope or a ref kind")]

@@ -14,13 +14,14 @@ const SESSION_KEY = 'installer.session';
 const SECTIONS = ['build', 'settings', 'gmail'];
 
 // The window's state: the installer's, as the last query returned it, and the window's own: the section the keys are
-// in, the command the server refused last with its arguments and why, shown beside the control that ran it, and why
-// the window shut.
+// in, the command the server refused last with its arguments and why, shown beside the control that ran it, the
+// working connection whose removal waits on the user's confirm, and why the window shut.
 const installer = {
   session: null,
   view: null,
   section: 'build',
   refused: null,
+  removing: null,
   shut: null,
 };
 
@@ -53,6 +54,20 @@ serverCommand('gmail-cancel', 'Cancel a login that waits on Google');
 serverCommand('gmail-fix', 'Open the page that fixes a connection');
 serverCommand('gmail-done', 'Done: check the connection again');
 serverCommand('gmail-check', 'Check a connection');
+serverCommand('gmail-remove', 'Remove a connection: its registrations, its client and token, and its entry in install.json');
+
+// A working connection is removed only once the user confirmed it; any other goes at once.
+command('gmail-ask-remove', 'Remove a connection, asking first when it works', (state, args) => {
+  const connection = state.view.gmail.connections.find((each) => each.name === args.name);
+  if (connection?.health === 'working') {
+    state.removing = args.name;
+    return;
+  }
+  return post('gmail-remove', { name: args.name });
+});
+command('gmail-keep', 'Keep the connection after all', (state) => {
+  state.removing = null;
+});
 
 // The keymap: a key, the command it executes, the arguments it takes from the state, and when it applies. The fields
 // take their own Enter.
@@ -415,7 +430,9 @@ function connectionView(state, connection) {
         <span class="installer-target-name">${connection.name}</span>
         <span class="installer-muted">${connection.email ?? 'no account yet'} · ${connection.project ?? 'no project yet'} · ${connection.scheme} · ${connection.server}</span>
         <span class="chip">${connection.health}${connection.registered ? ' · registered' : ''}</span>
+        <button class="button no" ?disabled=${connection.busy} @click=${() => execute('gmail-ask-remove', { name: connection.name })}>Remove</button>
       </div>
+      ${removeView(state, connection)}
       <ol class="installer-stages">
         ${connection.stages.map((stage) => html`<li data-state=${stage.state}><span class="chip">${stage.state}</span> ${stage.title}</li>`)}
       </ol>
@@ -423,6 +440,25 @@ function connectionView(state, connection) {
       ${refusedHere(state, mine)}
       ${connection.stages.map((stage) => stageView(connection, stage))}
     </li>`;
+}
+
+// The confirm a working connection asks before it is removed.
+function removeView(state, connection) {
+  if (state.removing !== connection.name) return nothing;
+  const name = connection.name;
+  return html`
+    <div class="installer-own" role="alertdialog" aria-label="Remove ${name}">
+      <p>${name} works. Removing it unregisters ${connection.server} from Claude Code and ${connection.scheme} from brain, deletes its client and token and takes it out of install.json. To use ${connection.email ?? 'the account'} again you give its client and log in again.</p>
+      <div class="installer-controls">
+        <button class="button no" @click=${() => removeConfirmed(name)}>Remove ${name}</button>
+        <button class="button" @click=${() => execute('gmail-keep')}>Keep it</button>
+      </div>
+    </div>`;
+}
+
+async function removeConfirmed(name) {
+  installer.removing = null;
+  await execute('gmail-remove', { name, sure: 'true' });
 }
 
 // A stage's controls: open while it is not done, and folded once it is, where the account and the client can change.

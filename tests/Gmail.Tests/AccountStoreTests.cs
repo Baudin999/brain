@@ -31,6 +31,25 @@ public sealed class AccountStoreTests
     }
 
     [Fact]
+    public void AClientKeptBeforeItsLoginIsNoLoginAndALogoutKeepsTheClient()
+    {
+        using var temp = new TempAccounts();
+        temp.Store.Save(TempAccounts.Work, new StoredAccount("id", "secret", null, Project: "example-project-123456"));
+
+        var kept = File.ReadAllText(temp.Store.PathOf(TempAccounts.Work));
+        var unread = Assert.Throws<GmailException>(() => temp.Store.Load(TempAccounts.Work));
+        temp.Store.Save(TempAccounts.Private, new StoredAccount("id", "secret", "refresh", "me@example.com", "example-project-123456"));
+        temp.Store.Logout(TempAccounts.Private);
+
+        Assert.False(temp.Store.Has(TempAccounts.Work));
+        Assert.Equal(["private", "work"], temp.Store.Names());
+        Assert.DoesNotContain("refresh_token", kept, StringComparison.Ordinal);
+        Assert.Contains("holds no refresh token", unread.Message, StringComparison.Ordinal);
+        Assert.False(temp.Store.Has(TempAccounts.Private));
+        Assert.Equal(new StoredAccount("id", "secret", null, null, "example-project-123456"), temp.Store.Peek(TempAccounts.Private));
+    }
+
+    [Fact]
     public void AnAccountWithoutALoginSaysHowToLogIn()
     {
         using var temp = new TempAccounts();

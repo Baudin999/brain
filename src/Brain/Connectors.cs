@@ -76,6 +76,29 @@ internal sealed class Connectors
         return true;
     }
 
+    /// <summary>
+    /// Removes the connector registered under <paramref name="scheme"/> and returns it; a scheme registered for none is
+    /// refused. Edges that rest on its documents stay as they are.
+    /// </summary>
+    public static Connector Remove(string home, string scheme)
+    {
+        var removed = Load(home).Of(scheme) ?? throw new BrainException($"no connector {scheme} in {FileName}");
+        var path = Path.Combine(home, FileName);
+        var kept = new List<string>();
+        foreach (var line in File.ReadLines(path))
+        {
+            if (Parse(line) == removed)
+            {
+                continue;
+            }
+
+            kept.Add(line + NodeSyntax.NewLine);
+        }
+
+        File.WriteAllText(path, string.Concat(kept));
+        return removed;
+    }
+
     private static string? Problem(string home, Connector connector)
     {
         var scheme = connector.Scheme;

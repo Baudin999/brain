@@ -67,6 +67,11 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(account);
         ArgumentNullException.ThrowIfNull(login);
+        if (string.IsNullOrEmpty(login.RefreshToken))
+        {
+            throw new GmailException($"account {account.Name} is not logged in yet");
+        }
+
         try
         {
             using var token = await Token(

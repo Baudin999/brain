@@ -174,15 +174,16 @@ internal static class Help
         },
         new("faded", "[N]", "List the N weakest edges, the candidates to doubt; N defaults to 10."),
         new("fold", string.Empty, "Fold the edge log of every scope to one line per edge."),
-        new("connector", "add <scheme> <server>", "Register a connector: edges to scheme:<id> are read through that MCP server.")
+        new("connector", "add <scheme> <server> | remove <scheme>", "Register a connector, whose edges to scheme:<id> are read through that MCP server, or remove one.")
         {
             Notes =
             [
                 "A connector is one account of an outside source, such as Gmail, read through our own MCP server, which the agent's MCP client registers under the name given here. Reading needs no node; an edge names a document only when a node rests on it.",
                 "Each account gets its own scheme, such as gmail-work and gmail-private, each served by its own instance of the server.",
                 "The scheme is lowercase-hyphenated and may not be a scope, a ref kind or a project in projects.tsv. The line lands in the data repo's connectors.tsv; nothing is committed.",
+                "remove takes the scheme's line out of connectors.tsv; exit 1 when no connector has that scheme. Edges that rest on its documents stay.",
             ],
-            Examples = ["brain connector add gmail-work brain-gmail-work"],
+            Examples = ["brain connector add gmail-work brain-gmail-work", "brain connector remove gmail-work"],
         },
         new("connectors", string.Empty, "List the connectors and the MCP server that reads each one's refs."),
         new("land", "<id>", "Put a pending write before you in brain's window; print your answer.")

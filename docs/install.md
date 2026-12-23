@@ -189,7 +189,9 @@ the controls of each stage not done yet:
    consent screen, allow `gmail.readonly`, create a Desktop app client. It takes the client as the JSON Google lets you
    download, or as the client ID and secret pasted into two fields. It refuses a client ID that is not a Google client
    ID, digits, a dash and more ending in `.apps.googleusercontent.com`, and an empty or placeholder secret, before any
-   login. When the JSON names its project, it must be the connection's.
+   login. When the JSON names its project, it must be the connection's. The client is kept in its token file the
+   moment you give it, before any login, so an install left before the login opens past this stage. A client other
+   than the one a login used drops that login, since Google gave its token to the other client.
 3. **Log in.** It opens Google's consent page with `prompt=select_account consent` and `login_hint=<address>`: Google's
    account chooser shows with the account picked, and you can still switch. It asks for `gmail.readonly` only and
    refuses a login that Google granted more. Before storing the token it reads Gmail's profile: a login as another
@@ -202,7 +204,14 @@ the controls of each stage not done yet:
 5. **Registered.** Only a connection that works is registered, each step skipped when it is registered the same already:
    `claude mcp add --scope user brain-gmail-<name> -- <checkout>/cache/plugins/gmail/brain-gmail serve <name>`, and
    `brain connector add gmail-<name> brain-gmail-<name>`. A connection that works before brain is built is registered
-   by the install.
+   by the install. Whether a connection is registered is read, never remembered: it is when Claude Code's
+   `.claude.json` starts this checkout's server for it and brain's `connectors.tsv` names its scheme, so a connection
+   registered by an earlier install opens registered.
+
+Each connection can be removed, and removing it removes all of it: `brain connector remove gmail-<name>` and
+`claude mcp remove --scope user brain-gmail-<name>`, each only where it is registered, then its token file, then its
+entry in install.json. A registration that cannot be removed leaves the connection whole. The window asks you to
+confirm before it removes a connection that works.
 
 When Google refuses a login on its redirect, the section says what the error means and opens the page that fixes it:
 `access_denied`, you pressed Cancel or the app is in Testing without the account as a test user; `org_internal`, an
@@ -216,12 +225,12 @@ The installer opens each Google page in your own browser, with `xdg-open`, or `o
 `BRAIN_OPEN` names.
 
 The secrets stay in `${XDG_CONFIG_HOME:-~/.config}/brain-gmail/<name>.json`, mode 0600: the client id and secret, the
-refresh token, the address and the project ID. They are never in install.json and never in git. install.json keeps each
+refresh token once a login got one, the address it read and the project ID. They are never in install.json and never in git. install.json keeps each
 connection's name, address and project ID, which are not secrets.
 
 The installer opens on every connection with a token file, also one install.json does not name. What install.json lacks
 of one, its address or its project ID, it takes from the token file; opening writes nothing. A login writes the project
-ID into the token file. A connection whose client and token are stored never asks for a client again.
+ID into the token file. A connection whose client is kept never asks for a client again.
 
 ## Uninstall
 

@@ -5,19 +5,21 @@ using System.Text.Json.Serialization;
 namespace Brain.Gmail;
 
 /// <summary>
-/// What one account's login leaves behind: the OAuth client it ran from, the refresh token Google gave, once Gmail's
-/// profile was read with it the account's address, and the Cloud project the client lives in when it is known. A file
-/// from before the project was kept reads with none.
+/// What one account keeps: the OAuth client the user gave, the refresh token a login with it got from Google, once
+/// Gmail's profile was read with it the account's address, and the Cloud project the client lives in when it is known.
+/// A client given before any login is kept with no refresh token and no address. A file from before the project was
+/// kept reads with none.
 /// </summary>
-internal sealed record StoredAccount(string ClientId, string ClientSecret, string RefreshToken, string? Address = null, string? Project = null);
+internal sealed record StoredAccount(string ClientId, string ClientSecret, string? RefreshToken, string? Address = null, string? Project = null);
 
 /// <summary>The account file's JSON, generated at build time, so a Native AOT build reads and writes it too.</summary>
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower, WriteIndented = true)]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower, WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(StoredAccount))]
 internal sealed partial class AccountJson : JsonSerializerContext;
 
 /// <summary>
-/// The accounts' tokens, one file per account in a directory outside every git repo, both readable only by the user.
+/// The accounts' clients and tokens, one file per account in a directory outside every git repo, both readable only by
+/// the user.
 /// </summary>
 internal sealed class AccountStore
 {
@@ -47,7 +49,7 @@ internal sealed class AccountStore
         return Path.Combine(Directory, account.Name + Extension);
     }
 
-    /// <summary>The name of every account with a token file, sorted.</summary>
+    /// <summary>The name of every account with a file, a client kept before its login included, sorted.</summary>
     public IReadOnlyList<string> Names()
     {
         if (!System.IO.Directory.Exists(Directory))
@@ -65,8 +67,8 @@ internal sealed class AccountStore
         return names;
     }
 
-    /// <summary>True when <paramref name="account"/> has a token file.</summary>
-    public bool Has(Account account) => File.Exists(PathOf(account));
+    /// <summary>True when <paramref name="account"/> is logged in: its file holds a refresh token.</summary>
+    public bool Has(Account account) => !string.IsNullOrEmpty(Peek(account)?.RefreshToken);
 
     /// <summary>The address stored for <paramref name="account"/>, or null when it has none or no readable token file.</summary>
     public string? AddressOf(Account account) => Peek(account)?.Address;
@@ -83,8 +85,27 @@ internal sealed class AccountStore
         return Read(path);
     }
 
-    /// <summary>Removes the account's token file, when there is one.</summary>
-    public void Remove(Account account) => File.Delete(PathOf(account));
+    /// <summary>Removes the account's file, its client and its token, when there is one.</summary>
+    public void Remove(Account account)
+    {
+        var path = PathOf(account);
+        if (File.Exists(path))
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>Drops the account's login, its refresh token and the address it read, and keeps its client and project.</summary>
+    public void Logout(Account account)
+    {
+        var stored = Peek(account);
+        if (stored is null)
+        {
+            return;
+        }
+
+        Save(account, stored with { RefreshToken = null, Address = null });
+    }
 
     /// <summary>The account's login, or a failure that says how to log it in when it has none.</summary>
     public StoredAccount Load(Account account)

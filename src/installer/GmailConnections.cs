@@ -48,7 +48,9 @@ internal sealed record ConnectionProblem(string Text, Uri? Fix = null);
 /// login, which preselects the account on Google's chooser, and refuses a login as another account before anything is
 /// stored; then it checks the connection with one call to Gmail. Each refusal, Google's on the redirect included, is
 /// told with the page that fixes it, and a login that never comes back can be cancelled. Only a working connection is
-/// registered. The client and token stay in brain-gmail's own directory, mode 0600, never in install.json.
+/// registered, and whether it is comes from Claude Code and brain. The client is kept the moment it is given and the
+/// token the moment a login gets it, in brain-gmail's own directory, mode 0600, never in install.json. A connection
+/// can be removed, client and token with it.
 /// </summary>
 internal sealed partial class GmailConnections(AccountStore store, HttpClient http, TimeProvider time, IMachine machine, Action changed)
 {
@@ -130,7 +132,7 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
         var id = ProjectOf(project);
         lock (gate)
         {
-            if (states.ContainsKey(account.Name) || store.Has(account))
+            if (states.ContainsKey(account.Name) || store.Names().Contains(account.Name))
             {
                 throw new InstallerException($"a connection named {account.Name} is there already");
             }
@@ -144,7 +146,7 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
     /// <summary>
     /// Says which Google account and Cloud project the connection <paramref name="name"/> is for. Moving it to another
     /// project drops the client given for the old one and the token logged in with it, so the connection takes the new
-    /// project's client and logs in again; a token of another address goes at the next check.
+    /// project's client and logs in again; a token of another address goes at the next check, and its client stays.
     /// </summary>
     public void ChangeAccount(string name, string email, string project)
     {
@@ -160,7 +162,6 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
             state.Project = id;
             if (moved)
             {
-                state.Client = null;
                 store.Remove(account);
             }
 
@@ -193,6 +194,27 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
                 Recall(account, StateOf(account));
             }
         }
+    }
+
+    /// <summary>
+    /// Removes the connection <paramref name="name"/>: its client and token go from brain-gmail's directory, and the
+    /// installer no longer knows it. Its registrations and its entry in install.json are the caller's to remove.
+    /// </summary>
+    public void Remove(string name)
+    {
+        var account = Named(name);
+        lock (gate)
+        {
+            if (states.TryGetValue(account.Name, out var state))
+            {
+                Busy(account, state);
+            }
+
+            store.Remove(account);
+            states.Remove(account.Name);
+        }
+
+        changed();
     }
 
     /// <summary>The connection <paramref name="name"/> as install.json keeps it.</summary>
@@ -269,7 +291,7 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
 
             email = given;
             project = inProject;
-            client = state.Client ?? StoredClient(account, state) ?? throw new InstallerException($"{account.Name} has no OAuth client yet: create one and give it first");
+            client = StoredClient(account, state) ?? throw new InstallerException($"{account.Name} has no OAuth client yet: create one and give it first");
             state.Busy = Waiting;
             state.Login = waiting;
             state.Cancelled = false;
@@ -409,24 +431,13 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
             state.Check = check;
             if (check.Health is Health.Duplicate or Health.WrongAccount)
             {
-                store.Remove(account);
+                store.Logout(account);
                 state.Problem = Mismatched(check, email);
             }
         }
 
         changed();
         return check;
-    }
-
-    /// <summary>Says the connection <paramref name="name"/> is registered, with what each registration said.</summary>
-    public void Registered(string name, bool registered)
-    {
-        lock (gate)
-        {
-            StateOf(Named(name)).Registered = registered;
-        }
-
-        changed();
     }
 
     /// <summary>True when the last check of <paramref name="name"/> found it working.</summary>
@@ -438,23 +449,25 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
         }
     }
 
+    /// <summary>Every connection as the window shows it; <paramref name="registered"/> asks Claude Code and brain whether a connection is registered with them.</summary>
     // navarone: 0000252
-    public GmailView View()
+    public GmailView View(Func<string, bool> registered)
     {
+        ArgumentNullException.ThrowIfNull(registered);
         var views = new List<ConnectionView>();
         foreach (var name in Names())
         {
             var account = Named(name);
             lock (gate)
             {
-                views.Add(ViewOf(account, StateOf(account)));
+                views.Add(ViewOf(account, StateOf(account), registered(account.Name)));
             }
         }
 
         return new GmailView(views, store.Directory);
     }
 
-    private ConnectionView ViewOf(Account account, State state)
+    private ConnectionView ViewOf(Account account, State state, bool registered)
     {
         var check = state.Check;
         var health = "unchecked";
@@ -464,7 +477,7 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
         }
 
         var console = ConsoleOf(state);
-        var client = state.Client ?? StoredClient(account, state);
+        var client = StoredClient(account, state);
         var (step, detail) = Step(account, state);
         return new ConnectionView(
             account.Name,
@@ -480,18 +493,19 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
             state.Busy is not null,
             state.Login is not null,
             client?.Id,
-            state.Registered,
-            Stages(account, state, client is not null),
+            registered,
+            Stages(account, state, client is not null, registered),
             console.Page(GoogleConsole.Project).AbsoluteUri,
             console.Steps(),
             console.Troubles());
     }
 
     /// <summary>
-    /// Where the connection stands: each stage done, or, from the first not done, that one failed or next and the rest
-    /// still to come.
+    /// Where the connection stands: each stage done that is, the first not done failed or next, and every other not
+    /// done still to come. A stage past the first not done can be done: a connection registered in an earlier install
+    /// is registered before this run checked it.
     /// </summary>
-    private List<StageView> Stages(Account account, State state, bool hasClient)
+    private List<StageView> Stages(Account account, State state, bool hasClient, bool registered)
     {
         var stages = new (string Id, string Title, bool Done)[]
         {
@@ -499,7 +513,7 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
             ("client", "OAuth client", hasClient),
             ("login", "Log in", store.Has(account)),
             ("check", "Gmail reads", state.Check?.Health == Health.Working),
-            ("register", "Registered with Claude Code and brain", state.Registered),
+            ("register", "Registered with Claude Code and brain", registered),
         };
         var first = Array.FindIndex(stages, stage => !stage.Done);
         var next = Failing(state) ? "failed" : "next";
@@ -512,7 +526,7 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
                 standing = next;
             }
 
-            if (first >= 0 && at > first)
+            if (!stages[at].Done && at > first)
             {
                 standing = "todo";
             }
@@ -558,7 +572,7 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
         var check = state.Check;
         if (!store.Has(account))
         {
-            if (StoredClient(account, state) is null && state.Client is null)
+            if (StoredClient(account, state) is null)
             {
                 return ("client", $"No OAuth client yet: create your own in {state.Project}, as the steps below say, then give its JSON or its ID and secret.");
             }
@@ -616,7 +630,11 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
         return new ConnectionProblem(mismatch.Detail + ". Nothing was kept. Log in with another account, or use the other name.");
     }
 
-    /// <summary>Takes the client <paramref name="read"/> gives, refused before any login when it is not one Google would know or belongs to another project.</summary>
+    /// <summary>
+    /// Takes the client <paramref name="read"/> gives and keeps it in brain-gmail's directory at once, refused before any
+    /// login when it is not one Google would know or belongs to another project. The login of the same client stays; a
+    /// login of another client goes, since Google gave its token to that client.
+    /// </summary>
     private void Take(string name, Func<OAuthClient> read)
     {
         var account = Named(name);
@@ -640,7 +658,14 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
                 throw new InstallerException($"this client belongs to the Cloud project {belongs}, not {project}: give the client of {project}, or change the connection's project ID to {belongs}");
             }
 
-            state.Client = client;
+            var stored = new StoredAccount(client.Id, client.Secret, null, null, project);
+            var kept = store.Peek(account);
+            if (kept is not null && kept.ClientId == client.Id)
+            {
+                stored = kept with { ClientSecret = client.Secret, Project = project };
+            }
+
+            store.Save(account, stored);
             state.Problem = null;
         }
 
@@ -750,33 +775,23 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
     private static GoogleConsole ConsoleOf(State state) => new(state.Email, state.Project);
 
     /// <summary>
-    /// The OAuth client a login of <paramref name="account"/> stored, or of another connection in the same Cloud project:
-    /// one client serves every connection of its project.
+    /// The OAuth client kept for <paramref name="account"/>, or for another connection in the same Cloud project: one
+    /// client serves every connection of its project.
     /// </summary>
     private OAuthClient? StoredClient(Account account, State state)
     {
         foreach (var name in store.Names().Prepend(account.Name))
         {
             var other = Account.Parse(name);
-            if (!store.Has(other))
-            {
-                continue;
-            }
-
             var own = other.Name == account.Name;
             if (!own && !SameProject(other, state))
             {
                 continue;
             }
 
-            try
+            if (store.Peek(other) is { } stored)
             {
-                var stored = store.Load(other);
                 return new OAuthClient(stored.ClientId, stored.ClientSecret);
-            }
-            catch (GmailException)
-            {
-                // A token file that does not read lends no client.
             }
         }
 
@@ -872,8 +887,6 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
 
         public string? Project { get; set; }
 
-        public OAuthClient? Client { get; set; }
-
         public ConnectionCheck? Check { get; set; }
 
         public string? Busy { get; set; }
@@ -883,7 +896,5 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
         public bool Cancelled { get; set; }
 
         public ConnectionProblem? Problem { get; set; }
-
-        public bool Registered { get; set; }
     }
 }

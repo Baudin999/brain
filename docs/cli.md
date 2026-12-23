@@ -88,8 +88,9 @@ Edges
   faded [N]                           List the N weakest edges, the candidates to doubt; N defaults
                                       to 10.
   fold                                Fold the edge log of every scope to one line per edge.
-  connector add <scheme> <server>     Register a connector: edges to scheme:<id> are read through
-                                      that MCP server.
+  connector add <scheme> <server> | remove <scheme>
+                                      Register a connector, whose edges to scheme:<id> are read
+                                      through that MCP server, or remove one.
   connectors                          List the connectors and the MCP server that reads each one's
                                       refs.
 
@@ -729,13 +730,14 @@ $ brain fold
 
 ### brain connector
 
-Registers a connector in the data repo's `connectors.tsv`: one account of an outside source, such as Gmail, read through
+Registers a connector in the data repo's `connectors.tsv`, or removes one: one account of an outside source, such as Gmail, read through
 our own MCP server, which the agent's MCP client registers under the name the line gives. Any MCP client can read it.
 Reading a connector needs no node. Register one when a node rests on one of its documents, so an edge can name it as
 `<scheme>:<id>`. Each account gets its own scheme, served by its own instance of the server.
 
 ```
 brain connector add <scheme> <server>
+brain connector remove <scheme>
 ```
 
 | Argument | Default | What it does |
@@ -743,10 +745,13 @@ brain connector add <scheme> <server>
 | `<scheme>` | none | The prefix its refs carry, one per account, such as `gmail-work`, lowercase-hyphenated. |
 | `<server>` | none | The name the MCP client registers the account's server under, such as `brain-gmail-work`. |
 
-It prints `registered <scheme> <server>`, or `already registered <scheme> <server>` when the line is there already, and
+`add` prints `registered <scheme> <server>`, or `already registered <scheme> <server>` when the line is there already, and
 then changes nothing. It refuses a scheme that is not lowercase-hyphenated, a scope or a ref kind (`personal`,
 `global`, `project`, `commit`, `session`, `file`, `url`), a project in `projects.tsv`, and a scheme registered for
 another server. It commits nothing. Exit 0; 1 on a refusal.
+
+`remove` takes the scheme's line out of `connectors.tsv` and prints `removed <scheme> <server>`. Edges that rest on the
+scheme's documents stay as they are. It refuses a scheme no connector has. It commits nothing. Exit 0; 1 on a refusal.
 
 ```
 $ brain connector add gmail-work brain-gmail-work

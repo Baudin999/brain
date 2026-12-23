@@ -1,5 +1,5 @@
 {
-  "granted": 296,
+  "granted": 297,
   "problems": [
     {
       "id": "0000001",
@@ -1905,12 +1905,12 @@
       "id": "0000247",
       "check": "cyclomatic",
       "symbol": "brain-installer::BrainInstaller.Setup.Execute(InstallerCommand, CancellationToken)",
-      "fingerprint": "91d5508c40064dfbe2bef56e3e5503cacf38edcc9cb794c79aa954c2bf4078df",
-      "value": 15,
+      "fingerprint": "87c32f52915e47c8d0753b7e2b5e80f34759da620d8cd7a053cac4616c535b66",
+      "value": 16,
       "resolution": {
-        "reason": "Execute is the window\u0027s one door: one case per command, each a single call into the step that runs it, its arguments read before anything starts. This change adds no case and no path: gmail-add and gmail-account each also store the connection in install.json with Remember, one call after the step.",
-        "fingerprint": "91d5508c40064dfbe2bef56e3e5503cacf38edcc9cb794c79aa954c2bf4078df",
-        "value": 15
+        "reason": "Execute is the window\u0027s one door: one case per command, each a single call into the step that runs it, its arguments read before anything starts. This change adds one case, gmail-remove, one call into StartRemove with its name and the user\u0027s confirm read from the arguments.",
+        "fingerprint": "87c32f52915e47c8d0753b7e2b5e80f34759da620d8cd7a053cac4616c535b66",
+        "value": 16
       }
     },
     {
@@ -1960,13 +1960,13 @@
     {
       "id": "0000252",
       "check": "split-complexity",
-      "symbol": "brain-installer::BrainInstaller.GmailConnections.View()",
-      "fingerprint": "215e2d2e6132c4b27f05e86c4917afaac55da919ba70ff12be7823c71ea2afd8",
-      "value": 25,
+      "symbol": "brain-installer::BrainInstaller.GmailConnections.View(Func\u003Cstring, bool\u003E)",
+      "fingerprint": "cd8d17dbe558354b70c92ac22f29e65293f8347369933725152bf6b03e71190b",
+      "value": 24,
       "resolution": {
-        "reason": "GmailConnections holds two jobs: the connection flow (add, account, client, login, cancel, check, with its state and lock) and the window\u0027s projection of that state with every user-facing text (ViewOf, Stages, Step, Busy, HealthName, Mismatched, Refused, Unread, NeverBack). It shows as View\u0027s split-complexity of 25. The fix: move the projection into its own class, such as ConnectionViews, that takes a read-only snapshot of each connection\u0027s state and the store and returns the ConnectionView, so GmailConnections keeps the flow and the problems it records, and the texts live in one place beside GoogleConsole\u0027s.",
-        "fingerprint": "215e2d2e6132c4b27f05e86c4917afaac55da919ba70ff12be7823c71ea2afd8",
-        "value": 25
+        "reason": "View walks the connections and ViewOf projects one connection\u0027s state onto its view; each helper computes one field of it: HealthName the health\u0027s name, Stages where each stage stands, Failing whether the last step failed. This change only passes in the registration query, which Setup answers from Claude Code and brain, and Stages now shows a stage done whenever it is done. The cohesion fix, the projection out of GmailConnections, is logged as large on this id already.",
+        "fingerprint": "cd8d17dbe558354b70c92ac22f29e65293f8347369933725152bf6b03e71190b",
+        "value": 24
       }
     },
     {
@@ -2117,12 +2117,12 @@
       "id": "0000270",
       "check": "cyclomatic",
       "symbol": "brain-installer::BrainInstaller.GmailConnections.Step(Account, State)",
-      "fingerprint": "82b49b212158ac9b110d55e49ffa906c338a0c864e1dd260be29ee216e882e2f",
-      "value": 12,
+      "fingerprint": "fadc36c6be155072bdcf219a5ba1b0f38d22491056be3ad666d3cd50a6f12f73",
+      "value": 11,
       "resolution": {
-        "reason": "Step reads the connection\u0027s one next step off its state, a guard ladder in its order: busy, no account or project, a problem, no token with or without a client, unchecked, then one arm per health. Each rung is a different thing the user does next.",
-        "fingerprint": "82b49b212158ac9b110d55e49ffa906c338a0c864e1dd260be29ee216e882e2f",
-        "value": 12
+        "reason": "Step reads the connection\u0027s one next step off its state, a guard ladder in its order: busy, no account or project, a problem, no token with or without a client, unchecked, then one arm per health. Each rung is a different thing the user does next. This change drops the in-memory client from the client rung, which now reads the kept client only; no rung is added.",
+        "fingerprint": "fadc36c6be155072bdcf219a5ba1b0f38d22491056be3ad666d3cd50a6f12f73",
+        "value": 11
       }
     },
     {
@@ -2226,23 +2226,15 @@
       }
     },
     {
-      "id": "0000282",
-      "check": "cyclomatic",
-      "symbol": "brain-installer::BrainInstaller.GmailConnections.Stages(Account, State, bool)",
-      "fingerprint": "1d79ddb76dabadb60da51b57fe5660a0578e88900606979766981a0486743d40",
-      "value": 12,
-      "resolution": null
-    },
-    {
       "id": "0000283",
       "check": "split-complexity",
       "symbol": "brain-installer::BrainInstaller.GmailConnections.Login(string, CancellationToken)",
-      "fingerprint": "90979cf3a3cc0f6db354a873874d6041085fd1c4aa75587b4db194407c5340c4",
-      "value": 17,
+      "fingerprint": "ab0e3abab89431cb6b9c0286adb1f221f86067f55ef59466c5ce89f7333d5c9a",
+      "value": 16,
       "resolution": {
-        "reason": "Login runs one login in its order: claim the connection, with its account and project resolved as plain locals, wait on Google, keep the token, check it. Keep decides whether the token may be stored at all, and Refused, Unread and NeverBack put the three ways a login fails into words with the page that fixes it. This change adds no decision: the project, already checked, is now a local that Keep stores beside the token.",
-        "fingerprint": "90979cf3a3cc0f6db354a873874d6041085fd1c4aa75587b4db194407c5340c4",
-        "value": 17
+        "reason": "Login runs one login in its order: claim the connection, with its account and project resolved as plain locals, wait on Google, keep the token, check it. Keep decides whether the token may be stored at all, and Refused, Unread and NeverBack put the three ways a login fails into words with the page that fixes each. This change only reads the client from brain-gmail\u0027s directory, where it is kept the moment it is given, instead of memory first.",
+        "fingerprint": "ab0e3abab89431cb6b9c0286adb1f221f86067f55ef59466c5ce89f7333d5c9a",
+        "value": 16
       }
     },
     {
@@ -2387,6 +2379,18 @@
         "reason": "GmailThreads is the one door to the plugin, two steps: run the process and parse what it prints. Start(string, string, string) adds 2, the start and its Win32 refusal; Parse(string) adds 4, the catch of each malformed shape as one refusal; Threads(JsonElement) adds 2, the two loops over threads and messages; Text(JsonElement, string) adds 1, a string field or a throw. Each is one step a reader can check alone; Parse is public, so a test reads a malformed answer without a process.",
         "fingerprint": "6471e50825bdd8fc5a7f2097f8a0fd7a30510bf50fafe06a4c166494f7124b8d",
         "value": 12
+      }
+    },
+    {
+      "id": "0000297",
+      "check": "control-coupling",
+      "symbol": "brain-installer::BrainInstaller.Setup.StartRemove(string, bool, CancellationToken)",
+      "fingerprint": "db02061ed304e4d52b677401c6235fae1a6ad721eeb4fe1b1445d267dc26633a",
+      "value": 1,
+      "resolution": {
+        "reason": "sure is the user\u0027s answer to the window\u0027s confirm, carried in the command as choose carries its value; it picks no behaviour, it is the one input of the guard that refuses to remove a working connection unasked. Both paths start the same removal; without it a working connection is refused. Splitting it into two commands would make the window\u0027s door choose the guard instead of the installer.",
+        "fingerprint": "db02061ed304e4d52b677401c6235fae1a6ad721eeb4fe1b1445d267dc26633a",
+        "value": 1
       }
     }
   ]

@@ -80,7 +80,8 @@ access. Google sends the browser back to a listener on `127.0.0.1`, and the logi
 mode 0700, so only you can read it. It holds the client id and secret too, so the JSON you downloaded is no longer
 needed. It holds the Cloud project the client lives in too, when the client JSON or the installer names it. The installer
 stores the account's address there as well, read from Gmail's profile, so no two local names hold one address. A token
-file from before the project was kept still reads.
+file from before the project was kept still reads. The installer keeps a client given in its window in the same file
+before any login, with no refresh token, and such an account counts as not logged in.
 
 The server refreshes the access token itself. When an account has no token, or Google revoked it, every tool call fails
 with a message that says to run the login again. A running server picks up a new login without a restart.

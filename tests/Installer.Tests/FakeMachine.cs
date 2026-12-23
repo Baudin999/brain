@@ -1,4 +1,6 @@
+using System.Text.Json.Nodes;
 using System.Web;
+using Brain;
 
 namespace BrainInstaller.Tests;
 
@@ -6,7 +8,8 @@ namespace BrainInstaller.Tests;
 /// The machine in a test: every program run is recorded and answered as it says, and every page opened is recorded.
 /// A build writes the binary its project names into the folder it publishes to; the stamp is stamp-1. A consent page
 /// opened is answered as the browser would once the user allows the access, unless the test says it is not or that
-/// Google refuses it.
+/// Google refuses it. <c>claude mcp add</c> and <c>remove</c> change the .claude.json <see cref="ClaudeState"/> names, as
+/// Claude Code does, and <c>brain connector add</c> and <c>remove</c> change the connectors.tsv of their BRAIN_HOME.
 /// </summary>
 internal sealed class FakeMachine : IMachine, IDisposable
 {
@@ -30,6 +33,9 @@ internal sealed class FakeMachine : IMachine, IDisposable
     /// <summary>What happens on the machine while a build runs, before it publishes.</summary>
     public Action? WhileBuilding { get; set; }
 
+    /// <summary>The .claude.json Claude Code keeps its user-scope MCP servers in; null registers nothing.</summary>
+    public string? ClaudeState { get; set; }
+
     public IEnumerable<string> Commands => Runs.Select(run => Path.GetFileName(run.Program) + " " + string.Join(' ', run.Args));
 
     public Task<int> Run(string program, IReadOnlyList<string> args, string directory, IReadOnlyDictionary<string, string> variables, Action<string> line, CancellationToken cancel)
@@ -45,6 +51,7 @@ internal sealed class FakeMachine : IMachine, IDisposable
             }
         }
 
+        Registers(program, args, variables);
         if (program.EndsWith("build.sh", StringComparison.Ordinal))
         {
             line("stamp-1");
@@ -78,6 +85,61 @@ internal sealed class FakeMachine : IMachine, IDisposable
 
         var answer = new UriBuilder(asked["redirect_uri"]!) { Query = $"{said}&state={asked["state"]}" }.Uri;
         Redirects.Add(browser.GetAsync(answer));
+    }
+
+    /// <summary>Makes the registration a run of claude or brain makes.</summary>
+    private void Registers(string program, IReadOnlyList<string> args, IReadOnlyDictionary<string, string> variables)
+    {
+        if (program == "claude" && args is ["mcp", ..])
+        {
+            Mcp(args);
+        }
+
+        if (Path.GetFileName(program) == "brain" && args is ["connector", "add", var scheme, var server])
+        {
+            Connectors.Add(variables["BRAIN_HOME"], new Connector(scheme, server));
+        }
+
+        if (Path.GetFileName(program) == "brain" && args is ["connector", "remove", var removed])
+        {
+            Connectors.Remove(variables["BRAIN_HOME"], removed);
+        }
+    }
+
+    private void Mcp(IReadOnlyList<string> args)
+    {
+        if (ClaudeState is null)
+        {
+            return;
+        }
+
+        var state = new JsonObject();
+        if (File.Exists(ClaudeState))
+        {
+            state = JsonNode.Parse(File.ReadAllText(ClaudeState))!.AsObject();
+        }
+
+        if (state["mcpServers"] is not JsonObject servers)
+        {
+            servers = [];
+            state["mcpServers"] = servers;
+        }
+
+        var server = args[4];
+        servers.Remove(server);
+        if (args[1] == "add")
+        {
+            var started = args.Skip(args.ToList().IndexOf("--") + 1).ToList();
+            var arguments = new JsonArray();
+            foreach (var argument in started.Skip(1))
+            {
+                arguments.Add(argument);
+            }
+
+            servers[server] = new JsonObject { ["type"] = "stdio", ["command"] = started[0], ["args"] = arguments };
+        }
+
+        File.WriteAllText(ClaudeState, state.ToJsonString());
     }
 
     private static void Publish(string checkout, IReadOnlyList<string> args, Action<string> line)

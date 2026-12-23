@@ -1,6 +1,7 @@
 using System.Net;
 using System.Runtime.Versioning;
 using System.Web;
+using Brain.Code;
 using Brain.Gmail;
 using Brain.Gmail.Tests;
 
@@ -9,7 +10,8 @@ namespace BrainInstaller.Tests;
 /// <summary>
 /// The guided Gmail setup through the installer's commands, against a fake Google: the browser that opens Google's
 /// consent page answers on the loopback redirect as Google would, and every refusal Google gives is one the test
-/// queues. brain and the server count as built, so a working connection registers at once. The user's connection is
+/// queues. brain and the server count as built, so a working connection registers at once, and claude and brain
+/// register as Claude Code and brain do. The user's connection is
 /// work, for the account me@example.com, with its client in the Cloud project example-project-123456.
 /// </summary>
 [UnsupportedOSPlatform("windows")]
@@ -41,6 +43,7 @@ public sealed class GmailSetupTests : IDisposable
         }
 
         Directory.CreateDirectory(temp.Data);
+        machine.ClaudeState = ClaudeFiles.StateFile(temp.Root, temp.At.ClaudeHome);
         var gmail = new GmailConnections(store, http, TimeProvider.System, machine, () => { });
         var options = new InstallerOptions(temp.Choices, Publish: false, new InstallChoices { Data = temp.Data });
         setup = new Setup(temp.At, temp.Root, temp.Checkout, new ChoicesFile(temp.Choices), options, machine, gmail, TimeProvider.System, () => { });
@@ -245,6 +248,7 @@ public sealed class GmailSetupTests : IDisposable
 
         Assert.Equal("wrong-account", Connection("work").Health);
         Assert.False(store.Has(Account.Parse("work")));
+        Assert.Equal(ClientId, Connection("work").ClientId);
     }
 
     [Theory]
@@ -473,6 +477,126 @@ public sealed class GmailSetupTests : IDisposable
         Assert.Equal("login", Connection("work").Step);
         Assert.Null(Connection("home").ClientId);
         Assert.Equal("client", Connection("home").Step);
+    }
+
+    [Fact]
+    public void AConnectionRegisteredInAnEarlierInstallOpensRegistered()
+    {
+        store.Save(Account.Parse("work"), new StoredAccount(ClientId, "GOCSPX-secret", "refresh-0", Address, Project));
+        Register("work", Server);
+
+        var connection = Connection(Reopened(), "work");
+
+        Assert.True(connection.Registered);
+        Assert.Equal(["done", "done", "done", "next", "done"], connection.Stages.Select(stage => stage.State));
+        Assert.Empty(machine.Runs);
+    }
+
+    [Fact]
+    public void AConnectionRegisteredToStartAnotherServerOrNotWithBrainIsNotRegistered()
+    {
+        store.Save(Account.Parse("work"), new StoredAccount(ClientId, "GOCSPX-secret", "refresh-0", Address, Project));
+        Register("work", "/elsewhere/brain-gmail");
+        var elsewhere = Connection(Reopened(), "work");
+        Register("work", Server);
+        File.WriteAllText(Path.Combine(temp.Data, "connectors.tsv"), "scheme\tserver\n");
+
+        Assert.False(elsewhere.Registered);
+        Assert.False(Connection(Reopened(), "work").Registered);
+        Assert.Equal("todo", Connection("work").Stages.Single(stage => stage.Id == "register").State);
+    }
+
+    [Fact]
+    public void RemovingAWorkingConnectionAsksFirstThenRemovesAllOfIt()
+    {
+        Consents();
+        Works();
+        Connect("work");
+        Add("home");
+        var registered = Connection("work").Registered;
+
+        var asked = Assert.Throws<InstallerException>(() => Execute("gmail-remove", ("name", "work")));
+        Execute("gmail-remove", ("name", "work"), ("sure", "true"));
+
+        Assert.True(registered);
+        Assert.Equal("work works: confirm that you want to remove it", asked.Message);
+        Assert.Equal(["home"], setup.View().Gmail.Connections.Select(connection => connection.Name));
+        Assert.DoesNotContain(Reopened().View().Gmail.Connections, connection => connection.Name == "work");
+        Assert.Equal([new GmailChoice("home", Address, Project)], new ChoicesFile(temp.Choices).Load().Gmail);
+        Assert.False(File.Exists(store.PathOf(Account.Parse("work"))));
+        Assert.DoesNotContain("brain-gmail-work", File.ReadAllText(machine.ClaudeState!), StringComparison.Ordinal);
+        Assert.DoesNotContain("gmail-work", File.ReadAllText(Path.Combine(temp.Data, "connectors.tsv")), StringComparison.Ordinal);
+        Assert.Contains("brain connector remove gmail-work", machine.Commands);
+        Assert.Contains("claude mcp remove --scope user brain-gmail-work", machine.Commands);
+    }
+
+    [Fact]
+    public void AMistypedConnectionIsRemovedWithoutAConfirmAndNothingIsUnregistered()
+    {
+        Add("wrok");
+
+        Execute("gmail-remove", ("name", "wrok"));
+
+        Assert.Empty(setup.View().Gmail.Connections);
+        Assert.Empty(new ChoicesFile(temp.Choices).Load().Gmail ?? []);
+        Assert.Empty(machine.Runs);
+        Assert.Throws<InstallerException>(() => Execute("gmail-remove", ("name", "wrok")));
+    }
+
+    [Fact]
+    public void AConnectionThatCannotBeUnregisteredIsKeptWhole()
+    {
+        Consents();
+        Works();
+        Connect("work");
+        machine.Fails["brain"] = 1;
+
+        Execute("gmail-remove", ("name", "work"), ("sure", "true"));
+
+        Assert.Equal("work could not be unregistered, so it is kept whole; the log says why", setup.View().Problem);
+        Assert.True(store.Has(Account.Parse("work")));
+        Assert.True(Connection("work").Registered);
+        Assert.Equal([new GmailChoice("work", Address, Project)], new ChoicesFile(temp.Choices).Load().Gmail);
+    }
+
+    [Fact]
+    public void AClientIsKeptTheMomentItIsGivenSoAnInstallLeftBeforeTheLoginOpensPastIt()
+    {
+        Add("work");
+
+        Execute("gmail-client", ("name", "work"), ("json", ClientJson));
+
+        var connection = Connection(Reopened(), "work");
+        var path = store.PathOf(Account.Parse("work"));
+        Assert.Equal(ClientId, connection.ClientId);
+        Assert.Equal("login", connection.Step);
+        Assert.Equal(["done", "done", "next", "todo", "todo"], connection.Stages.Select(stage => stage.State));
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
+        Assert.Equal(new StoredAccount(ClientId, "GOCSPX-secret", null, null, Project), store.Peek(Account.Parse("work")));
+        Assert.DoesNotContain("GOCSPX-secret", File.ReadAllText(temp.Choices), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnotherClientGivenToALoggedInConnectionDropsTheLoginItsTokenWasForAndTheSameClientKeepsIt()
+    {
+        store.Save(Account.Parse("work"), new StoredAccount(ClientId, "GOCSPX-secret", "refresh-0", Address, Project));
+        Execute("gmail-account", ("name", "work"), ("email", Address), ("project", Project));
+
+        Execute("gmail-client-id", ("name", "work"), ("id", ClientId), ("secret", "GOCSPX-new"));
+        var same = store.Peek(Account.Parse("work"));
+        Execute("gmail-client-id", ("name", "work"), ("id", "223456789012-def456.apps.googleusercontent.com"), ("secret", "GOCSPX-other"));
+
+        Assert.Equal(new StoredAccount(ClientId, "GOCSPX-new", "refresh-0", Address, Project), same);
+        Assert.False(store.Has(Account.Parse("work")));
+        Assert.Equal("login", Connection("work").Step);
+    }
+
+    /// <summary>Registers the connection with Claude Code, started as <paramref name="command"/>, and with brain, as an earlier install did.</summary>
+    private void Register(string name, string command)
+    {
+        var registered = $$$$"""{"mcpServers":{"brain-gmail-{{{{name}}}}":{"type":"stdio","command":"{{{{command}}}}","args":["serve","{{{{name}}}}"]}}}""";
+        File.WriteAllText(machine.ClaudeState!, registered);
+        File.WriteAllText(Path.Combine(temp.Data, "connectors.tsv"), $"scheme\tserver\ngmail-{name}\tbrain-gmail-{name}\n");
     }
 
     /// <summary>Adds the connection for the account and project.</summary>
