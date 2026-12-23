@@ -10,7 +10,7 @@ internal sealed record StageView(string Id, string Title, string State);
 /// One Gmail connection as the window shows it: its local name, the scheme and server that name becomes, the Google
 /// account and Cloud project it is for, its address once read, its health, what the user does now and the page that
 /// does it, whether the installer works on it now and whether that is a login he can cancel, its client, whether it is
-/// registered, where it stands in each stage, the console steps that create its client and the errors Google may show
+/// registered, whether removing it asks the user first, where it stands in each stage, the console steps that create its client and the errors Google may show
 /// its login.
 /// </summary>
 internal sealed record ConnectionView(
@@ -28,6 +28,7 @@ internal sealed record ConnectionView(
     bool Waiting,
     string? ClientId,
     bool Registered,
+    bool AsksFirst,
     IReadOnlyList<StageView> Stages,
     string ProjectPage,
     IReadOnlyList<ConsoleStep> Console,
@@ -56,6 +57,7 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
 {
     public const string Working = "working";
     private const string Waiting = "waiting for Google in your browser";
+    private const string BeingRemoved = "being removed";
     private static readonly TimeSpan LoginWait = TimeSpan.FromMinutes(10);
 
     private readonly Lock gate = new();
@@ -197,17 +199,66 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
     }
 
     /// <summary>
-    /// Removes the connection <paramref name="name"/>: its client and token go from brain-gmail's directory, and the
-    /// installer no longer knows it. Its registrations and its entry in install.json are the caller's to remove.
+    /// True when removing the connection <paramref name="name"/> would take something the user gave beyond its name,
+    /// address and project: a kept client or a login in brain-gmail's directory, or, as <paramref name="registered"/>
+    /// says, a registration. Only a connection with none of them goes without asking.
+    /// </summary>
+    // navarone: 0000298
+    public bool AsksFirst(string name, bool registered)
+    {
+        if (registered)
+        {
+            return true;
+        }
+
+        return store.Names().Contains(Named(name).Name);
+    }
+
+    /// <summary>
+    /// Claims the connection <paramref name="name"/> for its removal, so nothing else works on it meanwhile; one the
+    /// installer works on already, such as one being checked, is refused.
+    /// </summary>
+    public void Removing(string name)
+    {
+        var account = Named(name);
+        lock (gate)
+        {
+            var state = StateOf(account);
+            Busy(account, state);
+            state.Busy = BeingRemoved;
+        }
+
+        changed();
+    }
+
+    /// <summary>Gives back a connection claimed for its removal that stays, as when its registrations could not be removed.</summary>
+    public void Release(string name)
+    {
+        var account = Named(name);
+        lock (gate)
+        {
+            if (states.TryGetValue(account.Name, out var state) && state.Busy == BeingRemoved)
+            {
+                state.Busy = null;
+            }
+        }
+
+        changed();
+    }
+
+    /// <summary>
+    /// Removes the connection <paramref name="name"/>, claimed with <see cref="Removing"/>: its client and token go from
+    /// brain-gmail's directory, and the installer no longer knows it. Its registrations and its entry in install.json
+    /// are the caller's to remove. One not claimed is refused.
     /// </summary>
     public void Remove(string name)
     {
         var account = Named(name);
         lock (gate)
         {
-            if (states.TryGetValue(account.Name, out var state))
+            if (!states.TryGetValue(account.Name, out var state) || state.Busy != BeingRemoved)
             {
-                Busy(account, state);
+                throw new InstallerException($"{account.Name} is not being removed");
             }
 
             store.Remove(account);
@@ -494,6 +545,7 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
             state.Login is not null,
             client?.Id,
             registered,
+            AsksFirst(account.Name, registered),
             Stages(account, state, client is not null, registered),
             console.Page(GoogleConsole.Project).AbsoluteUri,
             console.Steps(),

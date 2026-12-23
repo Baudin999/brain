@@ -6,7 +6,7 @@ namespace Brain.Gmail.Tests;
 /// <summary>
 /// Google in a test: answers each request whose URL starts with a prefix it was given, in the order the answers were
 /// added, and records every request. A request it has no answer for fails the test, and one it was told it cannot reach
-/// throws as HttpClient does offline. No test reaches Google.
+/// throws as HttpClient does offline. Every request waits on <see cref="Hold"/> first. No test reaches Google.
 /// </summary>
 internal sealed class FakeGoogle : HttpMessageHandler
 {
@@ -16,6 +16,9 @@ internal sealed class FakeGoogle : HttpMessageHandler
     private readonly List<(string Prefix, HttpStatusCode Status, string? Body)> answers = [];
 
     public List<(HttpRequestMessage Request, string Body)> Requests { get; } = [];
+
+    /// <summary>What every request waits on before it is answered, so a test can look at the work while Google holds it.</summary>
+    public Task Hold { get; set; } = Task.CompletedTask;
 
     public FakeGoogle Answer(string prefix, string body, HttpStatusCode status = HttpStatusCode.OK)
     {
@@ -38,6 +41,7 @@ internal sealed class FakeGoogle : HttpMessageHandler
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        await Hold.WaitAsync(cancellationToken).ConfigureAwait(false);
         var body = string.Empty;
         if (request.Content is not null)
         {

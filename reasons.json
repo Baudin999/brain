@@ -1,5 +1,5 @@
 {
-  "granted": 297,
+  "granted": 298,
   "problems": [
     {
       "id": "0000001",
@@ -1961,11 +1961,11 @@
       "id": "0000252",
       "check": "split-complexity",
       "symbol": "brain-installer::BrainInstaller.GmailConnections.View(Func\u003Cstring, bool\u003E)",
-      "fingerprint": "cd8d17dbe558354b70c92ac22f29e65293f8347369933725152bf6b03e71190b",
+      "fingerprint": "e9bfe7ff0a54589f6fc08dad9c3380f54ec863acf8118283fba01ba681f4b63f",
       "value": 24,
       "resolution": {
-        "reason": "View walks the connections and ViewOf projects one connection\u0027s state onto its view; each helper computes one field of it: HealthName the health\u0027s name, Stages where each stage stands, Failing whether the last step failed. This change only passes in the registration query, which Setup answers from Claude Code and brain, and Stages now shows a stage done whenever it is done. The cohesion fix, the projection out of GmailConnections, is logged as large on this id already.",
-        "fingerprint": "cd8d17dbe558354b70c92ac22f29e65293f8347369933725152bf6b03e71190b",
+        "reason": "View walks the connections and ViewOf projects one connection\u0027s state onto its view; each helper computes one field of it: HealthName the health\u0027s name, Stages where each stage stands, Failing whether the last step failed. The validator\u0027s round adds one field, AsksFirst, one call into the rule the server\u0027s refusal uses, so the window holds no copy of it. Stages is unchanged in this round. The cohesion fix, the projection out of GmailConnections, is logged as large on this id already.",
+        "fingerprint": "e9bfe7ff0a54589f6fc08dad9c3380f54ec863acf8118283fba01ba681f4b63f",
         "value": 24
       }
     },
@@ -2385,11 +2385,23 @@
       "id": "0000297",
       "check": "control-coupling",
       "symbol": "brain-installer::BrainInstaller.Setup.StartRemove(string, bool, CancellationToken)",
-      "fingerprint": "db02061ed304e4d52b677401c6235fae1a6ad721eeb4fe1b1445d267dc26633a",
+      "fingerprint": "9032dbc77716a27b3ab42e6d619c9206d46ebc25541d536a44dce19e5cfb814d",
       "value": 1,
       "resolution": {
-        "reason": "sure is the user\u0027s answer to the window\u0027s confirm, carried in the command as choose carries its value; it picks no behaviour, it is the one input of the guard that refuses to remove a working connection unasked. Both paths start the same removal; without it a working connection is refused. Splitting it into two commands would make the window\u0027s door choose the guard instead of the installer.",
-        "fingerprint": "db02061ed304e4d52b677401c6235fae1a6ad721eeb4fe1b1445d267dc26633a",
+        "reason": "sure is the user\u0027s answer to the window\u0027s confirm, carried in the command as choose carries its value; it picks no behaviour, it is the one input of the guard that refuses, unasked, to remove a connection that holds a kept client, a login or a registration, as AsksFirst decides. Both paths claim the connection and start the same removal. Splitting it into two commands would make the window\u0027s door choose the guard instead of the installer.",
+        "fingerprint": "9032dbc77716a27b3ab42e6d619c9206d46ebc25541d536a44dce19e5cfb814d",
+        "value": 1
+      }
+    },
+    {
+      "id": "0000298",
+      "check": "control-coupling",
+      "symbol": "brain-installer::BrainInstaller.GmailConnections.AsksFirst(string, bool)",
+      "fingerprint": "aa9e6bf1990a765e4793609e2914c4c488c9aa4cac76cb02907f71ede121e391",
+      "value": 1,
+      "resolution": {
+        "reason": "registered is a fact, not a mode: whether Claude Code and brain hold the connection, which Setup reads from .claude.json and connectors.tsv because Registrations owns those files and GmailConnections does not. AsksFirst is the one rule both the view and the server\u0027s refusal use: a registration, or a kept client or login in brain-gmail\u0027s directory, asks first. The branch is that rule\u0027s or, not a behaviour the caller picks.",
+        "fingerprint": "aa9e6bf1990a765e4793609e2914c4c488c9aa4cac76cb02907f71ede121e391",
         "value": 1
       }
     }

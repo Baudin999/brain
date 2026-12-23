@@ -123,7 +123,14 @@ internal sealed class Setup
     {
         foreach (var name in gmail.Names())
         {
-            await gmail.Check(name, cancel).ConfigureAwait(false);
+            try
+            {
+                await gmail.Check(name, cancel).ConfigureAwait(false);
+            }
+            catch (InstallerException)
+            {
+                // A connection the user works on already, such as one being removed, is not checked now.
+            }
         }
     }
 
@@ -518,8 +525,10 @@ internal sealed class Setup
     }
 
     /// <summary>
-    /// Starts removing the connection <paramref name="name"/>. One that works is removed only when the user is
-    /// <paramref name="sure"/>, which the window asks him first.
+    /// Starts removing the connection <paramref name="name"/>. One that holds anything the user gave beyond its name,
+    /// address and project, a kept client, a login or a registration, is removed only when he is
+    /// <paramref name="sure"/>; the view tells the window which ask first. The connection is claimed before anything is
+    /// removed, so one the installer works on, such as one being checked, is refused whole.
     /// </summary>
     // navarone: 0000297
     private void StartRemove(string name, bool sure, CancellationToken cancel)
@@ -530,21 +539,43 @@ internal sealed class Setup
             throw new InstallerException($"there is no connection named {account}");
         }
 
-        if (gmail.Works(account) && !sure)
+        if (gmail.AsksFirst(account, registrations.IsRegistered(account, Home())) && !sure)
         {
-            throw new InstallerException($"{account} works: confirm that you want to remove it");
+            throw new InstallerException($"{account} holds a client, a login or a registration: confirm that you want to remove it");
         }
 
-        Start(() => Remove(account, cancel));
+        gmail.Removing(account);
+        try
+        {
+            Start(() => Remove(account, cancel));
+        }
+        catch (InstallerException)
+        {
+            gmail.Release(account);
+            throw;
+        }
     }
 
     /// <summary>
-    /// Removes all of the connection <paramref name="name"/>: its registrations with brain and Claude Code first, so a
-    /// refused one leaves it whole, then its client and token, then its entry in install.json.
+    /// Removes all of the claimed connection <paramref name="name"/>: its registrations with brain and Claude Code
+    /// first, so a refused one leaves it whole and released, then its client and token, then its entry in install.json.
     /// </summary>
     private async Task Remove(string name, CancellationToken cancel)
     {
-        if (!await registrations.Unregister(name, Home(), Say, cancel).ConfigureAwait(false))
+        var unregistered = false;
+        try
+        {
+            unregistered = await registrations.Unregister(name, Home(), Say, cancel).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (!unregistered)
+            {
+                gmail.Release(name);
+            }
+        }
+
+        if (!unregistered)
         {
             throw new InstallerException($"{name} could not be unregistered, so it is kept whole; the log says why");
         }

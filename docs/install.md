@@ -210,8 +210,10 @@ the controls of each stage not done yet:
 
 Each connection can be removed, and removing it removes all of it: `brain connector remove gmail-<name>` and
 `claude mcp remove --scope user brain-gmail-<name>`, each only where it is registered, then its token file, then its
-entry in install.json. A registration that cannot be removed leaves the connection whole. The window asks you to
-confirm before it removes a connection that works.
+entry in install.json. A registration that cannot be removed leaves the connection whole, and a connection the installer
+works on, such as one being checked, is refused before anything is removed. The window asks you to confirm before it
+removes a connection that holds a kept client, a login or a registration; only one with nothing but its name, address
+and project, such as a mistyped one, goes at once.
 
 When Google refuses a login on its redirect, the section says what the error means and opens the page that fixes it:
 `access_denied`, you pressed Cancel or the app is in Testing without the account as a test user; `org_internal`, an

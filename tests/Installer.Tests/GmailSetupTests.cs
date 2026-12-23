@@ -519,7 +519,7 @@ public sealed class GmailSetupTests : IDisposable
         Execute("gmail-remove", ("name", "work"), ("sure", "true"));
 
         Assert.True(registered);
-        Assert.Equal("work works: confirm that you want to remove it", asked.Message);
+        Assert.Equal("work holds a client, a login or a registration: confirm that you want to remove it", asked.Message);
         Assert.Equal(["home"], setup.View().Gmail.Connections.Select(connection => connection.Name));
         Assert.DoesNotContain(Reopened().View().Gmail.Connections, connection => connection.Name == "work");
         Assert.Equal([new GmailChoice("home", Address, Project)], new ChoicesFile(temp.Choices).Load().Gmail);
@@ -534,13 +534,73 @@ public sealed class GmailSetupTests : IDisposable
     public void AMistypedConnectionIsRemovedWithoutAConfirmAndNothingIsUnregistered()
     {
         Add("wrok");
+        var asks = Connection("wrok").AsksFirst;
 
         Execute("gmail-remove", ("name", "wrok"));
 
+        Assert.False(asks);
         Assert.Empty(setup.View().Gmail.Connections);
         Assert.Empty(new ChoicesFile(temp.Choices).Load().Gmail ?? []);
         Assert.Empty(machine.Runs);
         Assert.Throws<InstallerException>(() => Execute("gmail-remove", ("name", "wrok")));
+    }
+
+    [Fact]
+    public void ARegisteredLoggedInConnectionAsksFirstWhetherItsCheckHasNotRunOrFailed()
+    {
+        store.Save(Account.Parse("work"), new StoredAccount(ClientId, "GOCSPX-secret", "refresh-0", Address, Project));
+        Register("work", Server);
+        Execute("gmail-account", ("name", "work"), ("email", Address), ("project", Project));
+        var opened = Connection("work");
+
+        Assert.Throws<InstallerException>(() => Execute("gmail-remove", ("name", "work")));
+        google.Answer(FakeGoogle.Token, """{"error":"invalid_grant","error_description":"Token has been expired or revoked."}""", HttpStatusCode.BadRequest);
+        Execute("gmail-check", ("name", "work"));
+        var revoked = Connection("work");
+        Assert.Throws<InstallerException>(() => Execute("gmail-remove", ("name", "work")));
+
+        Assert.Equal("unchecked", opened.Health);
+        Assert.True(opened.AsksFirst);
+        Assert.Equal("token-revoked", revoked.Health);
+        Assert.True(revoked.AsksFirst);
+        Assert.True(store.Has(Account.Parse("work")));
+        Assert.True(Connection("work").Registered);
+        Assert.Empty(machine.Runs);
+    }
+
+    [Fact]
+    public void AClientKeptBeforeAnyLoginAsksFirst()
+    {
+        Add("work");
+        Execute("gmail-client", ("name", "work"), ("json", ClientJson));
+
+        Assert.True(Connection("work").AsksFirst);
+        Assert.Throws<InstallerException>(() => Execute("gmail-remove", ("name", "work")));
+        Assert.Equal(ClientId, Connection("work").ClientId);
+    }
+
+    [Fact]
+    public async Task AConnectionBeingCheckedIsRefusedWholeBeforeAnythingIsUnregistered()
+    {
+        store.Save(Account.Parse("work"), new StoredAccount(ClientId, "GOCSPX-secret", "refresh-0", Address, Project));
+        Register("work", Server);
+        Execute("gmail-account", ("name", "work"), ("email", Address), ("project", Project));
+        var held = new TaskCompletionSource();
+        google.Hold = held.Task;
+        Works();
+
+        var checking = setup.CheckConnections(CancellationToken.None);
+        WaitUntil(() => Connection("work").Busy);
+        var refused = Assert.Throws<InstallerException>(() => Execute("gmail-remove", ("name", "work"), ("sure", "true")));
+        held.SetResult();
+        await checking.ConfigureAwait(true);
+
+        Assert.Equal("work is checking already", refused.Message);
+        Assert.Empty(machine.Runs);
+        Assert.True(store.Has(Account.Parse("work")));
+        Assert.True(Connection("work").Registered);
+        Assert.Equal(GmailConnections.Working, Connection("work").Health);
+        Assert.Equal([new GmailChoice("work", Address, Project)], new ChoicesFile(temp.Choices).Load().Gmail);
     }
 
     [Fact]
@@ -554,6 +614,7 @@ public sealed class GmailSetupTests : IDisposable
         Execute("gmail-remove", ("name", "work"), ("sure", "true"));
 
         Assert.Equal("work could not be unregistered, so it is kept whole; the log says why", setup.View().Problem);
+        Assert.False(Connection("work").Busy);
         Assert.True(store.Has(Account.Parse("work")));
         Assert.True(Connection("work").Registered);
         Assert.Equal([new GmailChoice("work", Address, Project)], new ChoicesFile(temp.Choices).Load().Gmail);
