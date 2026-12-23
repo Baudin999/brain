@@ -117,6 +117,12 @@ function statusOf(session, stopping) {
   return 'stopping';
 }
 
+// What the empty box says: how to send, make a new line and attach images, or that an ended session takes nothing more.
+function placeholderOf(session) {
+  if (!session.alive) return 'This session ended; start a new one on the side.';
+  return 'Enter sends, Shift+Enter makes a new line. Paste or drop images to attach them.';
+}
+
 // The stop button, while the session's agent works.
 function stopView(session, stopping, onInterrupt) {
   if (!session.alive || !session.working) return nothing;
@@ -151,7 +157,7 @@ export function composerView(session, { onSend, onInterrupt, stopping, confirm, 
     <div class="code-composer">
       ${confirmView(session, confirm(session), onConfirm, onKeep)}
       ${attachedView(id, onChange)}
-      <textarea class="field code-words" placeholder="Write to ${session.agent}" ?disabled=${!session.alive}
+      <textarea class="field code-words" placeholder=${placeholderOf(session)} ?disabled=${!session.alive}
         data-session=${id} @input=${(event) => drafts.set(id, event.target.value)}
         @blur=${(event) => left(event, id)} @keydown=${(event) => keyed(event, id, onSend)}></textarea>
       <div class="code-composer-bar">
