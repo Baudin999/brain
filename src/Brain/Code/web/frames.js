@@ -5,11 +5,17 @@ import { viewKeyed, workspaceEnded } from '/views.js';
 import { frameReady, runEnded, runStopped, terminalKeyed } from '/executes.js';
 import { workspaceFolderOf } from '/components/workspace-pane.js';
 
+// A key the frame holds no binding for: the strip takes it, else it opens a terminal.
+function frameKeyed(said) {
+  if (viewKeyed(said)) return;
+  terminalKeyed(said);
+}
+
 export function heardFrame(event) {
   const folder = workspaceFolderOf(document.getElementById('app'), event);
   if (!folder) return;
   const said = event.data ?? {};
-  if (said.workspace === 'key') (viewKeyed(said) || terminalKeyed(said));
+  if (said.workspace === 'key') frameKeyed(said);
   if (said.workspace === 'ended') workspaceEnded(folder);
   if (said.workspace === 'ready') frameReady(folder);
   if (said.workspace === 'ran') runEnded(said);

@@ -98,7 +98,8 @@ public sealed partial class CodeServerTests
             foreach (var log in Directory.Exists(folder) ? Directory.EnumerateFiles(folder) : [])
             {
                 var logged = await File.ReadAllTextAsync(log).ConfigureAwait(false);
-                if (logged.Split($"\"name\":\"{name}\"").Length - 1 >= times)
+                var count = logged.Split($"\"name\":\"{name}\"").Length - 1;
+                if (count >= times)
                 {
                     return true;
                 }

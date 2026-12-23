@@ -1,8 +1,8 @@
-// The session page: one session's conversation, live, under a head that names it and its folder, and
-// the composer under it, with the agents it sent beside it, drawn as the settings choose, a flow or a list. Closing stops the session's claude and everything it
-// runs; while it is answering, the button says so. The processes its agent started that still run wait behind a chip
-// beside the close button, which folds them out over the conversation, each with its own stop, so the head keeps its
-// height as they come and go. An agent the session sent opens its own view on the agent page,
+// The session page: one session's conversation, live, under a head that names it and its folder, and the composer under
+// it, with the agents it sent beside it, drawn as the settings choose, a flow or a list. Closing stops the session's
+// claude and everything it runs; while it is answering, the button says so. The processes its agent started that still
+// run wait behind a chip beside the close button, which folds them out over the conversation, each with its own stop,
+// so the head keeps its height as they come and go. An agent the session sent opens its own view on the agent page,
 // from the list or from its row in the conversation. Every permission request of the session, its own agent's and its
 // subagents', waits under the conversation, where the session stands now. The questions the session asked the user
 // stand in its conversation where they were asked, and the open ones are listed over the composer, which never scrolls
