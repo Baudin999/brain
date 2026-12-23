@@ -46,6 +46,7 @@
 
 .ws-name { color: var(--ink); font-weight: 600; }
 .ws-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); }
+.ws-keys { margin-left: auto; white-space: nowrap; }
 .ws-problem { color: var(--no); }
 
 /* The bar: the palette of components.css, its rows a file's name and where it lies, or a command's title and name. */

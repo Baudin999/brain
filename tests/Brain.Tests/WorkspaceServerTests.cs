@@ -331,7 +331,7 @@ public sealed partial class WorkspaceServerTests : IDisposable
             await window.Press("x", "KeyX").ConfigureAwait(false);
             await window.Until("workspace.current.path + ' ' + workspace.buffers.length", "src/Fold.cs 1").ConfigureAwait(false);
             await window.Eval("document.querySelector('.tab-close').click()").ConfigureAwait(false);
-            await window.Until("String(workspace.current) + ' ' + document.querySelector('.ws-empty').textContent", "null No file is open.").ConfigureAwait(false);
+            await window.Until("String(workspace.current) + ' ' + document.querySelector('.ws-empty').textContent", "null No file is open. / find · t terminal · Alt+h keys").ConfigureAwait(false);
         }
         finally
         {

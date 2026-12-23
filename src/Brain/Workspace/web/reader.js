@@ -184,7 +184,7 @@ function readerView(ws) {
   if (ws.current && !isFile(ws.current)) return nothing;
   const file = fileOf(ws);
   if (!file) {
-    return html`<p class="ws-empty">No file is open.</p>`;
+    return html`<p class="ws-empty">No file is open. / find · t terminal · Alt+h keys</p>`;
   }
   let body = html`<p class="ws-empty">${readerProblem(file)}</p>`;
   const renderer = rendererOf(file, ws);
