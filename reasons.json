@@ -197,12 +197,12 @@
       "id": "0000027",
       "check": "cyclomatic",
       "symbol": "brain::Brain.Serving.ReviewServer.Api(HttpListenerRequest, HttpListenerResponse, string, string)",
-      "fingerprint": "5d3c4ea06ccaebdc67e5abeffe8d1367b5987b2bec1d1f45d81658747762305e",
-      "value": 150,
+      "fingerprint": "c4e6642149c2342c25d49ccf40508791d84563b7ab886bf60cd01259f6fc2212",
+      "value": 154,
       "resolution": {
-        "reason": "ReviewServer.Api is one switch over every route of the window; this change adds four routes, /api/ask and the installer\u0027s GET and armed POST, whose work is in Ask() and StartInstaller(). The fix is a route table of small handlers per area, which is a redesign of the server\u0027s dispatch.",
-        "fingerprint": "5d3c4ea06ccaebdc67e5abeffe8d1367b5987b2bec1d1f45d81658747762305e",
-        "value": 150
+        "reason": "ReviewServer.Api is one switch over every route of the window, so each new route adds a path (cyclomatic 138, cognitive 97). The fix is a route table keyed by method and path, or one dispatch per prefix (conversation, chat, settings), each handler small. The user adds: No, deliver the button. brain maintenance adds four routes to the switch, /api/ask and the installer\u0027s GET and armed POST, whose work is in Ask() and StartInstaller(); with them it is cyclomatic 154, cognitive 109.",
+        "fingerprint": "c4e6642149c2342c25d49ccf40508791d84563b7ab886bf60cd01259f6fc2212",
+        "value": 154
       }
     },
     {
@@ -353,12 +353,12 @@
       "id": "0000050",
       "check": "cognitive",
       "symbol": "brain::Brain.Serving.ReviewServer.Api(HttpListenerRequest, HttpListenerResponse, string, string)",
-      "fingerprint": "5d3c4ea06ccaebdc67e5abeffe8d1367b5987b2bec1d1f45d81658747762305e",
-      "value": 106,
+      "fingerprint": "c4e6642149c2342c25d49ccf40508791d84563b7ab886bf60cd01259f6fc2212",
+      "value": 109,
       "resolution": {
-        "reason": "Same switch as the cyclomatic signal: Api routes every request in one method, and this change adds four flat cases. The fix is the same route table.",
-        "fingerprint": "5d3c4ea06ccaebdc67e5abeffe8d1367b5987b2bec1d1f45d81658747762305e",
-        "value": 106
+        "reason": "Same switch in ReviewServer.Api: its nesting and case guards read as one long method. The fix is the same route table or per-prefix dispatch. The user adds: No, deliver the button. brain maintenance adds four routes to the switch, /api/ask and the installer\u0027s GET and armed POST, whose work is in Ask() and StartInstaller(); with them it is cyclomatic 154, cognitive 109.",
+        "fingerprint": "c4e6642149c2342c25d49ccf40508791d84563b7ab886bf60cd01259f6fc2212",
+        "value": 109
       }
     },
     {
