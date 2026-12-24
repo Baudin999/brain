@@ -200,7 +200,7 @@
       "fingerprint": "a5c641763eb68041ff3cfd509755844cd6b33ef623f2fb9fc525c8da4b811cac",
       "value": 138,
       "resolution": {
-        "reason": "ReviewServer.Api is one switch over every route of the window, so each new route adds a path (cyclomatic 138, cognitive 97). The fix is a route table keyed by method and path, or one dispatch per prefix (conversation, chat, settings), each handler small.",
+        "reason": "ReviewServer.Api is one switch over every route of the window, so each new route adds a path (cyclomatic 138, cognitive 97). The fix is a route table keyed by method and path, or one dispatch per prefix (conversation, chat, settings), each handler small. The user adds: No, deliver the button",
         "fingerprint": "a5c641763eb68041ff3cfd509755844cd6b33ef623f2fb9fc525c8da4b811cac",
         "value": 138
       }
@@ -364,7 +364,7 @@
       "fingerprint": "a5c641763eb68041ff3cfd509755844cd6b33ef623f2fb9fc525c8da4b811cac",
       "value": 97,
       "resolution": {
-        "reason": "Same switch in ReviewServer.Api: its nesting and case guards read as one long method. The fix is the same route table or per-prefix dispatch.",
+        "reason": "Same switch in ReviewServer.Api: its nesting and case guards read as one long method. The fix is the same route table or per-prefix dispatch. The user adds: No, deliver the button",
         "fingerprint": "a5c641763eb68041ff3cfd509755844cd6b33ef623f2fb9fc525c8da4b811cac",
         "value": 97
       }
