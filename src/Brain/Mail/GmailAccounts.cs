@@ -15,9 +15,6 @@ internal static class GmailAccounts
     /// <summary>The scheme of an account's refs, such as <c>gmail-work</c>.</summary>
     public static string Scheme(string account) => SchemePrefix + account;
 
-    /// <summary>The MCP server that reads an account, such as <c>brain-gmail-work</c>.</summary>
-    public static string Server(string account) => ServerPrefix + account;
-
     /// <summary>
     /// The brain-gmail account the connector <paramref name="scheme"/> reads; refused with the registered schemes when
     /// <paramref name="connectors"/> has none, and when its server is not a brain-gmail account's.

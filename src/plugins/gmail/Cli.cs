@@ -43,10 +43,9 @@ internal static class Cli
                 return 0;
             }
 
-            var read = await Reads(args, store, output, google, cancel).ConfigureAwait(false);
-            if (read is { } exit)
+            if (await Reads(args, store, output, google, cancel).ConfigureAwait(false))
             {
-                return exit;
+                return 0;
             }
 
             await err.WriteLineAsync(Usage).ConfigureAwait(false);
@@ -64,15 +63,18 @@ internal static class Cli
         }
     }
 
-    /// <summary>Runs the read that <paramref name="args"/> asks for, threads, search or fetch, and prints its JSON; null when they ask for none.</summary>
-    private static async Task<int?> Reads(IReadOnlyList<string> args, AccountStore store, Stream output, HttpMessageHandler? google, CancellationToken cancel)
+    /// <summary>
+    /// Runs the read that <paramref name="args"/> asks for, threads, search or fetch, and prints its JSON; false when they
+    /// ask for none.
+    /// </summary>
+    private static async Task<bool> Reads(IReadOnlyList<string> args, AccountStore store, Stream output, HttpMessageHandler? google, CancellationToken cancel)
     {
         if (args is ["threads", var read, var limit])
         {
             var newest = Limit(limit);
             var threads = await Read(Account.Parse(read), store, google, gmail => gmail.Newest(newest, cancel)).ConfigureAwait(false);
             await ThreadsJson.Write(output, threads, cancel).ConfigureAwait(false);
-            return 0;
+            return true;
         }
 
         if (args is ["search", var searched, var query, var most])
@@ -80,17 +82,17 @@ internal static class Cli
             var matching = Limit(most);
             var found = await Read(Account.Parse(searched), store, google, gmail => gmail.Search(query, matching, cancel)).ConfigureAwait(false);
             await ThreadsJson.WriteSummaries(output, found, cancel).ConfigureAwait(false);
-            return 0;
+            return true;
         }
 
         if (args is ["fetch", var fetched, var id])
         {
             var thread = await Read(Account.Parse(fetched), store, google, gmail => gmail.Fetch(id, cancel)).ConfigureAwait(false);
             await ThreadsJson.WriteOne(output, thread, cancel).ConfigureAwait(false);
-            return 0;
+            return true;
         }
 
-        return null;
+        return false;
     }
 
     private static async Task Login(Account account, string clientFile, AccountStore store, TextWriter err, CancellationToken cancel)
