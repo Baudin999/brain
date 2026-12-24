@@ -964,7 +964,7 @@ cursor or make one line read as another.
 
 A scheme that is not registered is refused with the registered ones, and one whose server is not brain-gmail's is
 refused as not Gmail. An account with no login that works, no token or one Google revoked, names the installer's
-Gmail section: `./install.sh`, then `3`. Exit 0; 1 when brain-gmail is missing or fails, or the scheme is refused.
+Gmail section: `./install.sh` opens the installer, and its Gmail section connects the account. Exit 0; 1 when brain-gmail is missing or fails, or the scheme is refused.
 
 ```
 $ brain mail search gmail-work invoice 114

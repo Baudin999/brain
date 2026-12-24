@@ -19,7 +19,7 @@ internal sealed record StoredThread(
     DateTimeOffset Synced)
 {
     /// <summary>The ref an edge or a connector reads the thread by, such as <c>gmail-work:18c3fa2b9e0d1a2f</c>.</summary>
-    public string Ref => MailStore.Scheme(Account) + ":" + Id;
+    public string Ref => GmailAccounts.Scheme(Account) + Brain.Ref.Separator + Id;
 
     /// <summary>The thread in one line: its ref, <c>[alert]</c> when it is one, its category and its subject.</summary>
     public string Line
@@ -45,8 +45,6 @@ internal sealed record StoredThread(
 internal sealed class MailStore : IDisposable
 {
     public const string FileName = "email.sql3";
-
-    private const string SchemePrefix = "gmail-";
 
     private const string Schema = """
         CREATE TABLE IF NOT EXISTS thread (
@@ -74,9 +72,6 @@ internal sealed class MailStore : IDisposable
     private MailStore(SqliteConnection connection) => this.connection = connection;
 
     public static string PathIn(string home) => Path.Combine(home, Layout.CacheDir, FileName);
-
-    /// <summary>The scheme of an account's refs, such as <c>gmail-work</c>.</summary>
-    public static string Scheme(string account) => SchemePrefix + account;
 
     /// <summary>Opens the store of <paramref name="home"/>, creating it when there is none.</summary>
     public static MailStore Open(string home)

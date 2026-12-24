@@ -24,8 +24,8 @@ internal static class Cli
     /// <summary>The exit of a read whose account has no login that works, so brain can say how to log it in.</summary>
     public const int LoggedOut = 3;
 
-    // navarone: 0000292
-    public static async Task<int> Run(IReadOnlyList<string> args, AccountStore store, Stream output, TextWriter err, CancellationToken cancel)
+    // navarone: 0000301
+    public static async Task<int> Run(IReadOnlyList<string> args, AccountStore store, Stream output, TextWriter err, CancellationToken cancel, HttpMessageHandler? google = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(err);
@@ -43,27 +43,10 @@ internal static class Cli
                 return 0;
             }
 
-            if (args is ["threads", var read, var limit])
+            var read = await Reads(args, store, output, google, cancel).ConfigureAwait(false);
+            if (read is { } exit)
             {
-                var newest = Limit(limit);
-                var threads = await Read(Account.Parse(read), store, gmail => gmail.Newest(newest, cancel)).ConfigureAwait(false);
-                await ThreadsJson.Write(output, threads, cancel).ConfigureAwait(false);
-                return 0;
-            }
-
-            if (args is ["search", var searched, var query, var most])
-            {
-                var matching = Limit(most);
-                var found = await Read(Account.Parse(searched), store, gmail => gmail.Search(query, matching, cancel)).ConfigureAwait(false);
-                await ThreadsJson.WriteSummaries(output, found, cancel).ConfigureAwait(false);
-                return 0;
-            }
-
-            if (args is ["fetch", var fetched, var id])
-            {
-                var thread = await Read(Account.Parse(fetched), store, gmail => gmail.Fetch(id, cancel)).ConfigureAwait(false);
-                await ThreadsJson.WriteOne(output, thread, cancel).ConfigureAwait(false);
-                return 0;
+                return exit;
             }
 
             await err.WriteLineAsync(Usage).ConfigureAwait(false);
@@ -79,6 +62,35 @@ internal static class Cli
 
             return 1;
         }
+    }
+
+    /// <summary>Runs the read that <paramref name="args"/> asks for, threads, search or fetch, and prints its JSON; null when they ask for none.</summary>
+    private static async Task<int?> Reads(IReadOnlyList<string> args, AccountStore store, Stream output, HttpMessageHandler? google, CancellationToken cancel)
+    {
+        if (args is ["threads", var read, var limit])
+        {
+            var newest = Limit(limit);
+            var threads = await Read(Account.Parse(read), store, google, gmail => gmail.Newest(newest, cancel)).ConfigureAwait(false);
+            await ThreadsJson.Write(output, threads, cancel).ConfigureAwait(false);
+            return 0;
+        }
+
+        if (args is ["search", var searched, var query, var most])
+        {
+            var matching = Limit(most);
+            var found = await Read(Account.Parse(searched), store, google, gmail => gmail.Search(query, matching, cancel)).ConfigureAwait(false);
+            await ThreadsJson.WriteSummaries(output, found, cancel).ConfigureAwait(false);
+            return 0;
+        }
+
+        if (args is ["fetch", var fetched, var id])
+        {
+            var thread = await Read(Account.Parse(fetched), store, google, gmail => gmail.Fetch(id, cancel)).ConfigureAwait(false);
+            await ThreadsJson.WriteOne(output, thread, cancel).ConfigureAwait(false);
+            return 0;
+        }
+
+        return null;
     }
 
     private static async Task Login(Account account, string clientFile, AccountStore store, TextWriter err, CancellationToken cancel)
@@ -108,12 +120,23 @@ internal static class Cli
     }
 
     /// <summary>Runs one read of the account's mail, with its own token, the reads the MCP tools make.</summary>
-    private static async Task<T> Read<T>(Account account, AccountStore store, Func<GmailApi, Task<T>> read)
+    private static async Task<T> Read<T>(Account account, AccountStore store, HttpMessageHandler? google, Func<GmailApi, Task<T>> read)
     {
-        using var http = new HttpClient();
+        using var http = Client(google);
         var clock = TimeProvider.System;
         using var tokens = new AccessTokens(account, store, new GoogleOAuth(http, clock), clock);
         return await read(new GmailApi(http, tokens)).ConfigureAwait(false);
+    }
+
+    /// <summary>A client over <paramref name="google"/>, which the caller keeps, or over the network when there is none.</summary>
+    private static HttpClient Client(HttpMessageHandler? google)
+    {
+        if (google is null)
+        {
+            return new HttpClient();
+        }
+
+        return new HttpClient(google, disposeHandler: false);
     }
 
     /// <summary>The limit <paramref name="text"/> names, refused when it is not a whole number of 1 to 50.</summary>

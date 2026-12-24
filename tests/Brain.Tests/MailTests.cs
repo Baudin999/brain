@@ -247,7 +247,7 @@ public sealed class MailTests : IDisposable
         var (code, _, errors) = brain.Run("mail", "search", "gmail-work", "MSTR");
 
         Assert.Equal(1, code);
-        Assert.Contains("none is registered in connectors.tsv; ./install.sh, then 3, connects a Gmail account", errors, StringComparison.Ordinal);
+        Assert.Contains("none is registered in connectors.tsv; " + Brain.Mail.GmailAccounts.Connect, errors, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -259,7 +259,7 @@ public sealed class MailTests : IDisposable
         var (code, _, errors) = brain.Run("mail", "search", "gmail-work", "MSTR");
 
         Assert.Equal(1, code);
-        Assert.Contains("the Gmail account work has no login that works; connect it again in the installer's Gmail section: ./install.sh, then 3", errors, StringComparison.Ordinal);
+        Assert.Contains("the Gmail account work has no login that works; " + Brain.Mail.GmailAccounts.Connect, errors, StringComparison.Ordinal);
     }
 
     [Theory]

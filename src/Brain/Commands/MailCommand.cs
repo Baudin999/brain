@@ -27,33 +27,35 @@ internal static class MailCommand
     private const string Search = "search";
     private const string Fetch = "fetch";
     private const string LimitOption = "limit";
-    private const string GmailServer = "brain-gmail-";
     private const string Gap = "  ";
-    private const char RefSeparator = ':';
     private static readonly string Usage = Help.UsageOf(Name);
 
+    // navarone: 0000294
     public static int Run(BrainEnv env, IReadOnlyList<string> arguments)
     {
         var options = Options.Parse(arguments, LimitOption);
-        var limit = options.Get(LimitOption);
-        if (options.Positional is [Sync, var account])
+        var positional = options.Positional;
+        if (positional is [Sync, var account])
         {
-            return SyncAll(env, account, limit ?? DefaultLimit);
+            return SyncAll(env, account, Limit(options, DefaultLimit));
         }
 
-        if (options.Positional is [Search, var scheme, _, ..])
+        if (positional is [Search, var scheme, _, ..])
         {
-            var words = options.Positional.Skip(2);
-            return SearchMail(env, scheme, string.Join(' ', words), limit ?? DefaultSearchLimit);
+            var query = string.Join(' ', positional.Skip(2));
+            return SearchMail(env, scheme, query, Limit(options, DefaultSearchLimit));
         }
 
-        if (options.Positional is [Fetch, var reference] && limit is null)
+        if (positional is [Fetch, var reference])
         {
-            return FetchThread(env, reference);
+            return FetchThread(env, reference, options);
         }
 
         throw BrainException.Usage(Usage);
     }
+
+    /// <summary>The --limit given, as typed, or <paramref name="otherwise"/>.</summary>
+    private static string Limit(Options options, string otherwise) => options.Get(LimitOption) ?? otherwise;
 
     /// <summary>The brain-gmail plugin beside brain, refused when it is not built.</summary>
     private static string Plugin(BrainEnv env)
@@ -66,7 +68,6 @@ internal static class MailCommand
         return env.Gmail;
     }
 
-    // navarone: 0000294
     private static int SyncAll(BrainEnv env, string account, string limit)
     {
         var threads = GmailThreads.Newest(Plugin(env), account, limit);
@@ -90,7 +91,7 @@ internal static class MailCommand
 
     private static int SearchMail(BrainEnv env, string scheme, string query, string limit)
     {
-        var account = AccountOf(env, scheme);
+        var account = GmailAccounts.AccountOf(Connectors.Load(env.Home), scheme);
         var threads = GmailThreads.Search(Plugin(env), account, query, limit);
         if (threads.Count == 0)
         {
@@ -101,27 +102,36 @@ internal static class MailCommand
         env.Out.WriteLine(MailLookup.Banner);
         foreach (var thread in threads)
         {
-            var line = string.Join(Gap, scheme + RefSeparator + thread.Id, MailText.Line(thread.Date), MailText.Line(thread.From), MailText.Line(thread.Subject));
+            var line = string.Join(Gap, scheme + Ref.Separator + thread.Id, MailText.Line(thread.Date), MailText.Line(thread.From), MailText.Line(thread.Subject));
             env.Out.WriteLine(line + ": " + MailText.Line(thread.Snippet));
         }
 
         return ExitCodes.Ok;
     }
 
-    private static int FetchThread(BrainEnv env, string reference)
+    private static int FetchThread(BrainEnv env, string reference, Options options)
     {
-        var separator = reference.IndexOf(RefSeparator, StringComparison.Ordinal);
-        if (separator <= 0 || separator == reference.Length - 1)
+        if (options.Get(LimitOption) is not null)
         {
-            throw new BrainException($"{reference} is not <scheme>:<thread-id>, such as gmail-work:18c3fa2b9e0d1a2f");
+            throw BrainException.Usage(Usage);
         }
 
-        var scheme = reference[..separator];
-        var id = reference[(separator + 1)..];
-        var account = AccountOf(env, scheme);
-        var thread = GmailThreads.Fetch(Plugin(env), account, id);
+        var connectors = Connectors.Load(env.Home);
+        if (Ref.Parse(reference, connectors) is not ConnectorRef connectorRef)
+        {
+            var scheme = reference.Split(Ref.Separator)[0];
+            throw new BrainException(GmailAccounts.Unknown(scheme, connectors));
+        }
+
+        if (connectorRef.Problem() is { } problem)
+        {
+            throw new BrainException(problem);
+        }
+
+        var account = GmailAccounts.AccountOf(connectorRef.Connector);
+        var thread = GmailThreads.Fetch(Plugin(env), account, connectorRef.Id);
         env.Out.WriteLine(MailLookup.Banner);
-        env.Out.WriteLine(scheme + RefSeparator + MailText.Line(thread.Id));
+        env.Out.WriteLine(connectorRef.Connector.Scheme + Ref.Separator + MailText.Line(thread.Id));
         foreach (var message in thread.Messages)
         {
             env.Out.WriteLine();
@@ -139,42 +149,10 @@ internal static class MailCommand
         return ExitCodes.Ok;
     }
 
-    /// <summary>
-    /// The brain-gmail account the connector <paramref name="scheme"/> reads, from the server connectors.tsv names for
-    /// it; refused with the registered schemes when it has none, and when its server is not a brain-gmail account's.
-    /// </summary>
-    private static string AccountOf(BrainEnv env, string scheme)
-    {
-        var connectors = Connectors.Load(env.Home);
-        var connector = connectors.Of(scheme);
-        if (connector is null)
-        {
-            throw new BrainException(Unknown(scheme, connectors));
-        }
-
-        if (!connector.Server.StartsWith(GmailServer, StringComparison.Ordinal))
-        {
-            throw new BrainException($"{scheme} is read through {connector.Server}, not a brain-gmail account; brain mail reads only Gmail");
-        }
-
-        return connector.Server[GmailServer.Length..];
-    }
-
-    private static string Unknown(string scheme, Connectors connectors)
-    {
-        var schemes = connectors.All.Select(connector => connector.Scheme).ToList();
-        if (schemes.Count == 0)
-        {
-            return $"no connector {scheme}: none is registered in {Connectors.FileName}; ./install.sh, then 3, connects a Gmail account";
-        }
-
-        return $"no connector {scheme} in {Connectors.FileName}; the registered ones are {string.Join(", ", schemes)}";
-    }
-
     /// <summary>Prints the thread's line, classifying and storing it first when it is new or changed; false when it failed.</summary>
     private static bool SyncOne(BrainEnv env, MailStore store, string account, MailThread thread)
     {
-        var reference = MailStore.Scheme(account) + ":" + thread.Id;
+        var reference = GmailAccounts.Scheme(account) + Ref.Separator + thread.Id;
         if (thread.Messages.Count == 0)
         {
             env.Out.WriteLine($"{reference}  failed: the thread has no message");

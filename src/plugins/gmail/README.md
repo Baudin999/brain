@@ -33,7 +33,7 @@ Each read exits 1 when it fails, and 3 when the account has no login that works:
 
 ## Set it up through the installer
 
-brain's installer sets up every connection in its Gmail section, the guided way: `./install.sh`, then `3`. It asks for
+brain's installer sets up every connection in its Gmail section, the guided way: `./install.sh` opens the installer, and its Gmail section does it. It asks for
 the Google account's address and the Cloud project ID, opens each Cloud console page below as that account on that
 project, says what to click, takes the client as its JSON or its ID and secret, runs the login with the account
 preselected, refuses a login as another account, checks that the account works, and registers the server and its scheme,

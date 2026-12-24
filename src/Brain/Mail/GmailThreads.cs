@@ -22,7 +22,6 @@ internal sealed record ThreadSummary(string Id, string Subject, string From, str
 internal static class GmailThreads
 {
     private const int LoggedOut = 3;
-    private const string Relogin = "connect it again in the installer's Gmail section: ./install.sh, then 3";
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(2);
 
     /// <summary>The newest threads of <paramref name="account"/>, as many as <paramref name="limit"/> says, as typed: the plugin refuses one outside 1 to 50.</summary>
@@ -108,7 +107,6 @@ internal static class GmailThreads
         element.GetProperty(name).GetString() ?? throw new InvalidOperationException($"{name} is null");
 
     /// <summary>What the plugin prints for <paramref name="command"/> of <paramref name="account"/>, or the refusal it gave.</summary>
-    // navarone: 0000296
     private static string Run(string plugin, string command, string account, IReadOnlyList<string> rest)
     {
         using var process = Start(plugin, [command, account, .. rest]);
@@ -122,7 +120,7 @@ internal static class GmailThreads
 
         if (process.ExitCode == LoggedOut)
         {
-            throw new BrainException($"the Gmail account {account} has no login that works; {Relogin}");
+            throw new BrainException($"the Gmail account {account} has no login that works; {GmailAccounts.Connect}");
         }
 
         if (process.ExitCode != 0)

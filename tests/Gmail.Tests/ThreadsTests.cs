@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 
 namespace Brain.Gmail.Tests;
@@ -88,6 +89,19 @@ public sealed class ThreadsTests : IDisposable
 
         Assert.Equal(Cli.LoggedOut, exit);
         Assert.StartsWith("brain-gmail: account work has no token", err.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AReadOfARevokedTokenExits3()
+    {
+        using var revoking = new FakeGoogle();
+        revoking.Answer(FakeGoogle.Token, """{"error":"invalid_grant","error_description":"Token has been expired or revoked."}""", HttpStatusCode.BadRequest);
+        using var err = new StringWriter();
+
+        var exit = await Cli.Run(["fetch", "work", "t1"], temp.With(TempAccounts.Work), Stream.Null, err, CancellationToken.None, revoking);
+
+        Assert.Equal(Cli.LoggedOut, exit);
+        Assert.StartsWith("brain-gmail: Google refused the token of account work", err.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

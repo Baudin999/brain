@@ -1,5 +1,5 @@
 {
-  "granted": 298,
+  "granted": 301,
   "problems": [
     {
       "id": "0000001",
@@ -2334,18 +2334,6 @@
       }
     },
     {
-      "id": "0000292",
-      "check": "cyclomatic",
-      "symbol": "brain-gmail::Brain.Gmail.Cli.Run(IReadOnlyList\u003Cstring\u003E, AccountStore, Stream, TextWriter, CancellationToken)",
-      "fingerprint": "70f3e418d1d41450ba7a0de76941a713aed06c84e8bc0086f3c8fc13a32164f7",
-      "value": 11,
-      "resolution": {
-        "reason": "The plugin\u0027s one dispatch: one list pattern per command, login, serve and threads, the usage and the catch that turns a GmailException into its line. The third command adds the one path. Each branch is a guard that runs one command and returns; a table of commands would hide the argument shapes that the patterns show at a glance.",
-        "fingerprint": "70f3e418d1d41450ba7a0de76941a713aed06c84e8bc0086f3c8fc13a32164f7",
-        "value": 11
-      }
-    },
-    {
       "id": "0000293",
       "check": "split-complexity",
       "symbol": "brain::Brain.Commands.LookupCommand.Run(BrainEnv, IReadOnlyList\u003Cstring\u003E)",
@@ -2361,12 +2349,12 @@
       "id": "0000294",
       "check": "split-complexity",
       "symbol": "brain::Brain.Commands.MailCommand.Run(BrainEnv, IReadOnlyList\u003Cstring\u003E)",
-      "fingerprint": "3c4468b2c53d8e1eee07dc02e47413f3de046bfe9856271b8ef2024bfd91469b",
-      "value": 13,
+      "fingerprint": "fbbdab691ef36172bb3e7f290636b3d4b50acc6effdafaebf5377cc84dd3cf97",
+      "value": 26,
       "resolution": {
-        "reason": "Run is the command: the usage guard, the missing plugin guard, the read, and the loop that counts failures for the exit code. SyncOne(BrainEnv, MailStore, string, MailThread) adds 4 and is one thread\u0027s flow, guard an empty thread, print an unchanged one from the store, classify or print the failure, store and print: one unit the loop calls per thread, whose bool is the failure the exit code counts. Inlined, the loop body would mix one thread\u0027s decisions with the run\u0027s.",
-        "fingerprint": "3c4468b2c53d8e1eee07dc02e47413f3de046bfe9856271b8ef2024bfd91469b",
-        "value": 13
+        "reason": "Run is the dispatch of three subcommands, each one list pattern that hands its arguments to the method that is that subcommand whole: SyncAll(BrainEnv, string, string) adds 3 and SyncOne(BrainEnv, MailStore, string, MailThread) adds 4, the sync loop and one thread\u0027s flow; SearchMail(BrainEnv, string, string, string) adds 2, the empty result and the line loop; FetchThread(BrainEnv, string, Options) adds 5, the --limit refusal, the ref\u0027s shape and the message and line loops; Plugin(BrainEnv) adds 1, the missing plugin guard all three share; Limit(Options, string) adds 1, the default. Inlined, one method would hold three commands\u0027 decisions; each helper is one subcommand or one rule they share, read alone.",
+        "fingerprint": "fbbdab691ef36172bb3e7f290636b3d4b50acc6effdafaebf5377cc84dd3cf97",
+        "value": 26
       }
     },
     {
@@ -2403,6 +2391,26 @@
         "reason": "registered is a fact, not a mode: whether Claude Code and brain hold the connection, which Setup reads from .claude.json and connectors.tsv because Registrations owns those files and GmailConnections does not. AsksFirst is the one rule both the view and the server\u0027s refusal use: a registration, or a kept client or login in brain-gmail\u0027s directory, asks first. The branch is that rule\u0027s or, not a behaviour the caller picks.",
         "fingerprint": "aa9e6bf1990a765e4793609e2914c4c488c9aa4cac76cb02907f71ede121e391",
         "value": 1
+      }
+    },
+    {
+      "id": "0000299",
+      "check": "cyclomatic",
+      "symbol": "brain::Brain.Commands.MailCommand.Run(BrainEnv, IReadOnlyList\u003Cstring\u003E)",
+      "fingerprint": "82ff5bafe5b797163cfade1c5b9e07d05915a7757d20ac07d625876fcfffffc3",
+      "value": 13,
+      "resolution": null
+    },
+    {
+      "id": "0000301",
+      "check": "split-complexity",
+      "symbol": "brain-gmail::Brain.Gmail.Cli.Run(IReadOnlyList\u003Cstring\u003E, AccountStore, Stream, TextWriter, CancellationToken, HttpMessageHandler)",
+      "fingerprint": "13e3ec8d81808cb1e1c0491970483214e9f5a65b65362870b9dc32686065b5a2",
+      "value": 23,
+      "resolution": {
+        "reason": "Run is brain-gmail\u0027s one dispatch: login, serve and the catch that turns a GmailException into its line and its exit, 3 for a login that no longer works. Reads(IReadOnlyList\u003Cstring\u003E, AccountStore, Stream, HttpMessageHandler, CancellationToken) adds 9 and is one concept, the three reads that print JSON, threads, search and fetch, returning null when the arguments ask for none so Run shows the usage; Limit(string) adds 3, the one rule for a limit of 1 to 50 that threads and search share; Client(HttpMessageHandler) adds 1, the test\u0027s handler or the network. A table of commands would hide the argument shapes the patterns show at a glance.",
+        "fingerprint": "13e3ec8d81808cb1e1c0491970483214e9f5a65b65362870b9dc32686065b5a2",
+        "value": 23
       }
     }
   ]
