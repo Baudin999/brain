@@ -99,9 +99,9 @@ Your yes, and the window
   land <id>                           Put a pending write before you in brain's window; print your
                                       answer.
   serve                               Serve brain's window on 127.0.0.1 and open it.
-  ui                                  Open brain's window in place of any open one, starting it if
+  ui                                  Open brain's window in place of an earlier one, starting it if
                                       needed.
-  maintenance                         Open brain maintenance's window in place of any open one,
+  maintenance                         Open brain maintenance's window in place of an earlier one,
                                       starting it if needed.
 
 Read a project
@@ -845,8 +845,9 @@ Exit 0 once it stops. Exit 1 when the port is taken, or when `BRAIN_PORT` is no 
 
 ### brain ui
 
-Opens brain's window, starting `brain serve` in the background when it does not run. There is one window: a new one
-closes every window open before it. Bind it to a key of your own.
+Opens brain's window, starting `brain serve` in the background when it does not run. There is one brain ui
+window: a new one closes the brain ui window open before it, and no window of brain maintenance or brain code. Bind it
+to a key of your own.
 
 ```
 brain ui [--restart]

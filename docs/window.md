@@ -13,7 +13,7 @@ the pending writes through the CLI's own code and answers a write only through t
 window can never write past the CLI's checks.
 
 [`brain ui`](cli.md#brain-ui) opens the window, and starts `brain serve` in the background first when it is not running; its
-output goes to the data repo's `cache/serve.log`. There is one window: a new window closes every window open before it.
+output goes to the data repo's `cache/serve.log`. There is one brain ui window: a new one closes the brain ui window open before it.
 
 [`brain maintenance`](cli.md#brain-maintenance) opens brain maintenance's window, a second application on the same
 `brain serve`, titled "brain maintenance", for what is not daily work: Dreams, the Installer, Ask again, Evidence,

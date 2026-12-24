@@ -26,8 +26,11 @@ internal static class HandedLaunch
         return code;
     }
 
-    /// <summary>Removes a handed code no window will trade, so the next server that starts opens its own window.</summary>
-    public static void Withdraw(ServeFiles files) => File.Delete(Path.Combine(files.Dir, FileName));
+    /// <summary>
+    /// Removes the handed code in the file <paramref name="name"/>, one no window will trade or one just taken, so the next
+    /// server that starts opens its own window.
+    /// </summary>
+    public static void Withdraw(ServeFiles files, string name = FileName) => File.Delete(Path.Combine(files.Dir, name));
 
     /// <summary>
     /// The code a predecessor handed in the file <paramref name="name"/>, which is gone from then on; null when none
@@ -41,7 +44,7 @@ internal static class HandedLaunch
             return null;
         }
 
-        File.Delete(Path.Combine(files.Dir, name));
+        Withdraw(files, name);
         var parts = text.Split(' ');
         if (parts.Length != 2 || !long.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var at))
         {

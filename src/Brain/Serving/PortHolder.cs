@@ -17,16 +17,14 @@ internal static class PortHolder
     /// The process of this account that listens on <paramref name="port"/> over IPv4, or null when none does or this
     /// account cannot see it. On Linux and WSL it reads <c>/proc</c>; elsewhere, as on macOS, it asks lsof.
     /// </summary>
+    // navarone: 0000305
     public static int? Of(int port) => File.Exists(Sockets) ? FromProc(port) : FromLsof(port);
 
     /// <summary>Reads the socket's inode from <c>/proc/net/tcp</c> and finds the process that holds it among the account's own.</summary>
     // navarone: 0000302
     private static int? FromProc(int port)
     {
-        var suffix = ":" + port.ToString("X4", CultureInfo.InvariantCulture);
-        var inode = File.ReadLines(Sockets).Skip(1)
-            .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            .FirstOrDefault(fields => fields.Length > 9 && fields[1].EndsWith(suffix, StringComparison.Ordinal) && fields[3] == Listening)?[9];
+        var inode = ListeningInode(port);
         if (inode is null)
         {
             return null;
@@ -51,6 +49,34 @@ internal static class PortHolder
             {
                 // Another account's process, or one that ended while we looked.
             }
+        }
+
+        return null;
+    }
+
+    /// <summary>The inode of the IPv4 socket listening on <paramref name="port"/> in <c>/proc/net/tcp</c>; null when none does.</summary>
+    private static string? ListeningInode(int port)
+    {
+        var suffix = ":" + port.ToString("X4", CultureInfo.InvariantCulture);
+        foreach (var line in File.ReadLines(Sockets).Skip(1))
+        {
+            var fields = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (fields.Length <= 9)
+            {
+                continue;
+            }
+
+            if (!fields[1].EndsWith(suffix, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (fields[3] != Listening)
+            {
+                continue;
+            }
+
+            return fields[9];
         }
 
         return null;

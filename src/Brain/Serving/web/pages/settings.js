@@ -117,7 +117,6 @@ function rowValue(row, slot) {
   return row.pair ? setting(row.id)?.[slot] : setting(row.id);
 }
 
-
 // Alt+` does nothing in brain ui's window, which has no settings page.
 function toggleSettings() {
   if (!registered.some((inbox) => inbox.name === SETTINGS)) return;

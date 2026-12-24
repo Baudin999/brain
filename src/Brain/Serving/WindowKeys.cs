@@ -53,8 +53,8 @@ internal sealed class WindowKeys(TimeProvider time)
     }
 
     /// <summary>
-    /// A fresh launch code for a new window of <paramref name="app"/>. Every code of that app not yet used is retired:
-    /// one window of an app opens at a time.
+    /// A fresh launch code for a new window of <paramref name="app"/>. Every code of that app not yet used is retired and
+    /// spent, so a later try at one raises the alarm: one window of an app opens at a time.
     /// </summary>
     public string Issue(WindowApp app)
     {
@@ -71,11 +71,11 @@ internal sealed class WindowKeys(TimeProvider time)
     {
         lock (gate)
         {
-            // A retired code was never tried, so trying it later refuses the window without an alarm.
             var retired = codes.Where(issued => issued.Value.App == app).Select(issued => issued.Key).ToList();
             foreach (var old in retired)
             {
                 codes.Remove(old);
+                spent.Add(old);
             }
 
             codes[Hash(code)] = (time.GetUtcNow(), app);
@@ -109,6 +109,8 @@ internal sealed class WindowKeys(TimeProvider time)
                 {
                     closed.Add(hash);
                 }
+
+                asked.Remove(hash);
             }
 
             sessions.Clear();
@@ -172,6 +174,7 @@ internal sealed class WindowKeys(TimeProvider time)
             {
                 alarmed = true;
                 sessions.Clear();
+                asked.Clear();
             }
 
             return null;
@@ -223,6 +226,7 @@ internal sealed class WindowKeys(TimeProvider time)
     {
         closed.UnionWith(sessions.Keys);
         sessions.Clear();
+        asked.Clear();
     }
 
     private void CloseSessions(WindowApp app)
@@ -232,6 +236,7 @@ internal sealed class WindowKeys(TimeProvider time)
         {
             sessions.Remove(hash);
             closed.Add(hash);
+            asked.Remove(hash);
         }
     }
 

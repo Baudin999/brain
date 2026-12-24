@@ -8,9 +8,9 @@ namespace Brain.Commands;
 
 /// <summary>
 /// <c>brain ui</c>: opens brain's window, and starts <c>brain serve</c> in the background first when it is not running.
-/// There is one window: the new one closes every window open before it. Bind it to a key of your own. <c>--restart</c>
-/// has a running brain serve of this brain start its successor on the build now published beside it, and says which
-/// build that is; the installer runs it. The window already open moves onto the successor in place, and one opens only
+/// There is one brain ui window: the new one closes the brain ui window open before it, and no window of brain maintenance
+/// or brain code. Bind it to a key of your own. <c>--restart</c> has a running brain serve of this brain start its
+/// successor on the build now published beside it, and says which build that is; the installer runs it. The window already open moves onto the successor in place, and one opens only
 /// when none was open. <c>brain maintenance</c> opens brain maintenance's window the same way, through <see cref="Open"/>.
 /// </summary>
 internal static class UiCommand

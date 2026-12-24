@@ -119,7 +119,8 @@ session's folder as its workspace: its tree, its files and git.
 ### The window and your yes
 
 brain's window is a Chromium-family browser in app mode, served on 127.0.0.1 only. `brain ui` opens it, and
-`brain maintenance` opens a second window for what is not daily work: Usage, Settings, the Stylebook and the installer.
+`brain maintenance` opens a second window for what is not daily work: Dreams, the installer, Ask again, Evidence, Usage, Settings
+and the Stylebook.
 Every waiting write shows in full: each node as it will read, with its subjects and edges, an edit as a diff over the whole file.
 Beside it, the graph's nearest nodes, so you can see whether it repeats or contradicts what is there.
 

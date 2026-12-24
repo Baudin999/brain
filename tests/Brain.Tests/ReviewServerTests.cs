@@ -139,6 +139,22 @@ public sealed partial class ReviewServerTests : IDisposable
     }
 
     [Fact]
+    public async Task ATryAtARetiredCodeClosesEverySessionWithTheAlarm()
+    {
+        var token = await Trade(Launch());
+        var retired = Launch(WindowApp.Maintenance);
+        Launch(WindowApp.Maintenance);
+
+        var thief = await Send(HttpMethod.Post, "/api/launch", Json(new { code = retired }), origin: server.Origin);
+        var after = await Send(HttpMethod.Get, "/api/pending", token: token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, thief.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, after.StatusCode);
+        using var error = JsonDocument.Parse(await after.Content.ReadAsStringAsync());
+        Assert.True(error.RootElement.GetProperty("alarm").GetBoolean());
+    }
+
+    [Fact]
     public async Task ACallThatFailsAnswersAnErrorWithItsMessageAndIsRecorded()
     {
         TempBrain.CommitAll(brain.Home);

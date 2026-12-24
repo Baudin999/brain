@@ -195,11 +195,11 @@ internal static class Help
             Flags = [new("--maintenance", "Open brain maintenance's window in place of brain's.")],
             Notes = ["Only the window lands a write."],
         },
-        new("ui", string.Empty, "Open brain's window in place of any open one, starting it if needed.")
+        new("ui", string.Empty, "Open brain's window in place of an earlier one, starting it if needed.")
         {
             Flags = [new("--restart", "Restart a running brain serve on this build; every window moves onto it.")],
         },
-        new("maintenance", string.Empty, "Open brain maintenance's window in place of any open one, starting it if needed.")
+        new("maintenance", string.Empty, "Open brain maintenance's window in place of an earlier one, starting it if needed.")
         {
             Notes =
             [
