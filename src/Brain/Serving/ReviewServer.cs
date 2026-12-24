@@ -406,6 +406,9 @@ internal sealed class ReviewServer(
             case (Post, _) when request.Headers["Origin"] is not null && (path.StartsWith(ConversationCalls, StringComparison.Ordinal) || path.StartsWith(ChatCalls, StringComparison.Ordinal)) && !Keys.Armed(token):
                 Refuse(response, TooEarly, "the window is still opening; send again in a moment");
                 break;
+            case (Post, ConversationCalls + "remove") when request.Headers["Origin"] is not null:
+                RemoveConversation(request, response);
+                break;
             case (Post, _) when request.Headers["Origin"] is not null && path.StartsWith(ConversationCalls, StringComparison.Ordinal):
                 Converse(response, HttpStatusCode.Conflict, () => Change(request, path[ConversationCalls.Length..]));
                 break;
@@ -794,6 +797,27 @@ internal sealed class ReviewServer(
     /// <summary>The version of a sitting a window last drew, which a long poll waits past; null when it names none.</summary>
     private static long? Seen(string? since) =>
         long.TryParse(since, NumberStyles.None, CultureInfo.InvariantCulture, out var seen) ? seen : null;
+
+    /// <summary>Removes a conversation whole and commits the deletion, and answers with the inbox as it now lists.</summary>
+    private void RemoveConversation(HttpListenerRequest request, HttpListenerResponse response)
+    {
+        if (Read(request, ReviewJson.Default.RefRequest) is not { Ref: { } reference })
+        {
+            Refuse(response, HttpStatusCode.BadRequest, "a removal names a conversation");
+            return;
+        }
+
+        try
+        {
+            var inbox = conversations.Remove(new RefRequest(reference));
+            env.Err.WriteLine($"brain serve: removed conversation {reference}");
+            Send(response, inbox, ReviewJson.Default.ConversationsView);
+        }
+        catch (BrainException refusal)
+        {
+            Refuse(response, HttpStatusCode.Conflict, refusal.Message);
+        }
+    }
 
     private static void Converse(HttpListenerResponse response, HttpStatusCode refused, Func<ConversationView> view)
     {

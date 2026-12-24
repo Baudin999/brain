@@ -386,10 +386,12 @@ function talkPage(view, fit) {
             talks.current.dreaming === 'deep' ? 'dreaming into brain' : 'dream into brain',
           ),
           h('button', { class: 'button', title: "Commit this conversation's folder, TEMP excluded, in its scope's repo", onclick: commitConversation }, 'commit conversation'),
+          h('button', { class: 'button', title: 'Delete this conversation whole and commit the removal: brain conversation remove', onclick: askRemove }, 'remove conversation'),
         ),
       ),
       titleView(row),
     ),
+    talks.current.removing ? removeConfirm(row) : null,
     talks.current.showChanges ? dreamChanges(talks.current.changes) : h(
       'div',
       { class: 'talk-panes' },
@@ -870,6 +872,41 @@ async function sendTalk() {
 async function commitConversation() {
   if (!talks.current?.view) return;
   if (await change('commit', { ref: talks.current.ref })) toast('Conversation committed.');
+}
+
+// The shared stop confirm, asking before the removal and naming the conversation.
+function removeConfirm(row) {
+  const shown = { question: 'Removing this conversation deletes its whole folder and commits the removal:', work: [{ kind: 'conversation', what: row.title }], stop: 'Remove it', keep: 'Keep it' };
+  const node = templateNode(stopConfirmView(shown, { onStop: removeConversation, onKeep: askRemove }));
+  node.addEventListener('keydown', (event) => event.key === 'Escape' && askRemove());
+  setTimeout(() => node.querySelector('.button.no')?.focus());
+  return node;
+}
+
+// The remove button asks first, naming the conversation; "keep" asks no more.
+function askRemove() {
+  if (!talks.current?.view) return;
+  talks.current.removing = !talks.current.removing;
+  renderMain();
+}
+
+// Confirmed: brain serve runs the code `brain conversation remove` runs, commits the deletion, and the window leaves
+// the conversation for the inbox without it.
+async function removeConversation() {
+  const talk = talks.current;
+  if (!talk?.view || !talk.removing) return;
+  const { ok, body } = await call('/api/conversation/remove', { method: 'POST', body: JSON.stringify({ ref: talk.ref }) });
+  if (!ok) {
+    talk.removing = false;
+    toast(body.error);
+    renderMain();
+    return;
+  }
+  talks.current = null;
+  talks.conversations = { places: body.places, list: body.conversations, problems: body.problems };
+  toast('Conversation removed and committed.');
+  showInbox(CONVERSATIONS);
+  renderPalette();
 }
 
 // A change brain serve makes through `brain conversation`: start, sitting, rename or commit. True when it went through.

@@ -50,7 +50,9 @@ All of these are subcommands of [`brain conversation`](cli.md#brain-conversation
   `TEMP/`, and rebuilds the index; nothing of it is kept as a closed conversation. It refuses, deleting nothing, while a
   dream holds the conversation's lock or brain serve has a live sitting agent on it, which holds a second lock in
   `cache/locks` until the agent ends. Removing does not commit: the deletion waits in the working tree, and
-  `brain conversation commit <ref>` commits it as "removed <ref>".
+  `brain conversation commit <ref>` commits it as "removed <ref>". The remove button in the window's conversation
+  header asks first, naming the title, then ends the window's own sitting agent on it, runs the same code and commits
+  the deletion at once, and the window shows the inbox without it. A running dream still refuses.
 - `brain conversation commit <ref>` commits the conversation's folder.
 - `brain conversation list` rebuilds the index and prints it.
 
@@ -58,7 +60,7 @@ A sitting runs on Haiku, Sonnet, Opus or Fable at low, medium, high, xhigh or ma
 settings name for a new sitting unless picked: Sonnet at low effort until they are changed.
 
 The open agent never commits a conversation's folder on its own. It asks, and you press the commit button in the
-window.
+window. The remove button is the one way a removal commits itself: your press is the yes.
 
 ## The conversations inbox
 

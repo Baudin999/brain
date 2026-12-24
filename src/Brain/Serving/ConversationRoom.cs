@@ -99,6 +99,24 @@ internal sealed partial class ConversationRoom(BrainEnv env, TimeProvider time)
     }
 
     /// <summary>
+    /// Removes the conversation whole, through the code <c>brain conversation remove</c> runs, and commits the deletion:
+    /// pressing the button is the user's yes. The window's own sitting agent on it ends first; a running dream refuses.
+    /// A conversation no commit ever held leaves nothing to commit.
+    /// </summary>
+    public ConversationsView Remove(RefRequest request)
+    {
+        var conversation = Indexed(request.Ref);
+        Retire(conversation.Ref);
+        ConversationStore.Remove(env, conversation.Ref);
+        if (Git.Tracks(ConversationPlaces.Named(env, conversation.Place).Repo, conversation.Dir))
+        {
+            ConversationStore.Commit(env, conversation.Ref);
+        }
+
+        return List();
+    }
+
+    /// <summary>
     /// Dreams the conversation's unsettled sittings, through the code <c>brain dream</c> runs. Each model the dream asks
     /// runs for the dreams tab while it answers.
     /// </summary>
@@ -342,7 +360,7 @@ internal sealed record StartRequest(string Scope, string Model, string Effort);
 
 internal sealed record SittingRequest(string Ref, string Model, string Effort);
 
-/// <summary>A call that names one conversation: a commit, a dream or a deep dream.</summary>
+/// <summary>A call that names one conversation: a commit, a removal, a dream or a deep dream.</summary>
 internal sealed record RefRequest(string Ref);
 
 internal sealed record RenameRequest(string Ref, string Title);

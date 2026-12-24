@@ -447,6 +447,31 @@ public sealed partial class ReviewServerTests : IDisposable
     }
 
     /// <summary>
+    /// The window's remove ends its own sitting agent, deletes the conversation whole through the code brain conversation
+    /// remove runs, commits the deletion as "removed &lt;ref&gt;" and answers with the inbox without it.
+    /// </summary>
+    [Fact]
+    public async Task RemovingAConversationFromTheWindowEndsItsAgentDeletesItAndCommitsTheRemoval()
+    {
+        var token = await Trade(Launch());
+        time.Advance(WindowKeys.Arming);
+        using var started = JsonDocument.Parse(await (await Send(HttpMethod.Post, "/api/conversation/start", Json(new { scope = "personal", model = "opus", effort = "high" }), token: token, origin: server.Origin)).Content.ReadAsStringAsync());
+        var reference = started.RootElement.GetProperty("row").GetProperty("ref").GetString()!;
+        var dir = Path.Combine(brain.Home, "conversations", "personal", reference["personal:".Length..]);
+        await Say(token, reference, "Monomorphise?");
+        using var answered = await Answered(token, reference);
+        TempBrain.CommitAll(brain.Home);
+
+        var removed = await Send(HttpMethod.Post, "/api/conversation/remove", Json(new { @ref = reference }), token: token, origin: server.Origin);
+
+        using var inbox = JsonDocument.Parse(await removed.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.OK, removed.StatusCode);
+        Assert.False(Directory.Exists(dir));
+        Assert.Equal(0, inbox.RootElement.GetProperty("conversations").GetArrayLength());
+        Assert.Equal($"removed {reference}", TempBrain.Git(brain.Home, "log", "-1", "--format=%s").Trim());
+    }
+
+    /// <summary>
     /// A conversation is started, talked in, given a new sitting and renamed only from a window's armed session, each
     /// change through the code brain conversation runs. The open agent answers on the sitting's model and effort, its
     /// answer streams into the view, and brain serve, not the agent, writes the trail.
