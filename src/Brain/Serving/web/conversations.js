@@ -877,16 +877,27 @@ async function commitConversation() {
 // The shared stop confirm, asking before the removal and naming the conversation.
 function removeConfirm(row) {
   const shown = { question: 'Removing this conversation deletes its whole folder and commits the removal:', work: [{ kind: 'conversation', what: row.title }], stop: 'Remove it', keep: 'Keep it' };
-  const node = templateNode(stopConfirmView(shown, { onStop: removeConversation, onKeep: askRemove }));
-  node.addEventListener('keydown', (event) => event.key === 'Escape' && askRemove());
+  const node = templateNode(stopConfirmView(shown, { onStop: removeConversation, onKeep: keepConversation }));
+  node.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      keepConversation();
+    }
+  });
   setTimeout(() => node.querySelector('.button.no')?.focus());
   return node;
 }
 
-// The remove button asks first, naming the conversation; "keep" asks no more.
+// The remove button asks first, naming the conversation.
 function askRemove() {
   if (!talks.current?.view) return;
-  talks.current.removing = !talks.current.removing;
+  talks.current.removing = true;
+  renderMain();
+}
+
+// Keep: the confirm closes and nothing is removed.
+function keepConversation() {
+  if (!talks.current?.view) return;
+  talks.current.removing = false;
   renderMain();
 }
 
