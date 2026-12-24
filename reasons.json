@@ -2382,6 +2382,30 @@
       }
     },
     {
+      "id": "0000302",
+      "check": "cyclomatic",
+      "symbol": "brain::Brain.Serving.PortHolder.FromProc(int)",
+      "fingerprint": "4bd9aab6574c918f3af63d12a72e1b633b38bf7bd2b098884f2923f43ae6b79a",
+      "value": 12,
+      "resolution": {
+        "reason": "FromProc moved unchanged from ServeProcess into PortHolder, which now holds the one job of finding a port\u0027s holder, so ServeProcess only starts processes. Its paths are the /proc walk: find the listening socket\u0027s inode, then the process whose fd links to it, skipping names that are no pid and processes of other accounts. Rewriting the walk is not this task.",
+        "fingerprint": "57f2686417064bdd8e8cb2afcc25ef046b1caf1e03b65bffc25b9b371995ce30",
+        "value": 11
+      }
+    },
+    {
+      "id": "0000303",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Serving.ReviewServer.Serve(WindowApp, CancellationToken)",
+      "fingerprint": "04a0043a09ed6a104161f68ffbd216c738bf28266e6d8022bdcd4d4f2ec00670",
+      "value": 16,
+      "resolution": {
+        "reason": "Serve reads the server\u0027s life top to bottom; each helper is a step with a name of its own. AdmitHanded() adds 2: a restart now hands one code per app, brain ui\u0027s and brain maintenance\u0027s, and the loop admits each, which is the handover, not Serve\u0027s own flow. Answers() adds 1 and RecordSessions() adds 3, and both predate this change: Answers is the port probe the restart waits on, RecordSessions the background refresh with its own error guard.",
+        "fingerprint": "04a0043a09ed6a104161f68ffbd216c738bf28266e6d8022bdcd4d4f2ec00670",
+        "value": 16
+      }
+    },
+    {
       "id": "0000304",
       "check": "cognitive",
       "symbol": "brain::Brain.Serving.PortHolder.FromProc(int)",
