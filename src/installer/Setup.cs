@@ -160,8 +160,7 @@ internal sealed class Setup
                 Remember(Arg(args, "name"));
                 break;
             case "gmail-account":
-                SayDeleted(Arg(args, "name"), gmail.ChangeAccount(Arg(args, "name"), Arg(args, "email"), Arg(args, "project")));
-                Remember(Arg(args, "name"));
+                ChangeAccount(Arg(args, "name"), Arg(args, "email"), Arg(args, "project"));
                 break;
             case "gmail-console":
                 gmail.OpenConsole(Arg(args, "name"), Arg(args, "page"));
@@ -542,6 +541,17 @@ internal sealed class Setup
     }
 
     /// <summary>
+    /// Moves the connection <paramref name="name"/> to the Google account and Cloud project given, names each file that
+    /// deleted, and stores the connection in install.json.
+    /// </summary>
+    private void ChangeAccount(string name, string email, string project)
+    {
+        var deleted = gmail.ChangeAccount(name, email, project);
+        SayDeleted(name, deleted);
+        Remember(name);
+    }
+
+    /// <summary>
     /// Starts removing the connection <paramref name="name"/>. One that holds anything the user gave beyond its name,
     /// address and project, a kept client, a login or a registration, is removed only when he is
     /// <paramref name="sure"/>; the view tells the window which ask first. The connection is claimed before anything is
@@ -597,7 +607,8 @@ internal sealed class Setup
             throw new InstallerException($"{name} could not be unregistered, so it is kept whole; the log says why");
         }
 
-        SayDeleted(name, gmail.Remove(name));
+        var deleted = gmail.Remove(name);
+        SayDeleted(name, deleted);
         lock (gate)
         {
             var names = Remembered().Where(remembered => remembered != name);

@@ -1873,11 +1873,11 @@
       "id": "0000247",
       "check": "cyclomatic",
       "symbol": "brain-installer::BrainInstaller.Setup.Execute(InstallerCommand, CancellationToken)",
-      "fingerprint": "f46715b76d03fe2253d7df5e840940be4067276996e3c1edd4f47681bcdc3665",
+      "fingerprint": "db4e922e1d8a1bf6d35e27c9c91241c8ae710220ab7a9238c7adf46ed37b4bb6",
       "value": 16,
       "resolution": {
-        "reason": "Execute is the window\u0027s one door: a flat switch with one case per command, each case one call or two into the step that runs it, and a refusal for an unknown name. It holds no rule of its own. This change only passes the files a project change deleted to the log. A table of handlers would hide which arguments each command takes.",
-        "fingerprint": "f46715b76d03fe2253d7df5e840940be4067276996e3c1edd4f47681bcdc3665",
+        "reason": "Execute is the window\u0027s one door: one case per command, its arguments read before anything starts, each case one call into the step that runs it, but gmail-add, which adds the connection and stores it. This change gives gmail-account a step of its own, ChangeAccount, which moves the connection, names the files that deleted and stores it. A table of handlers would hide which arguments each command takes.",
+        "fingerprint": "db4e922e1d8a1bf6d35e27c9c91241c8ae710220ab7a9238c7adf46ed37b4bb6",
         "value": 16
       }
     },
