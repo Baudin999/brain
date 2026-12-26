@@ -18,10 +18,11 @@ two agents are refused. The session list and each session's head show its full f
 
 Each row of the list is headed by the session's name, the title `/rename` gives it, or else the first words of its first
 prompt, or else the folder it runs in, never its agent's name, and hovering the row shows that prompt. A single click
-only selects the row, also a row already selected. A real double-click or F2 on a row renames it: Enter applies, Escape or
-leaving the field cancels, and the name is sent into the session as `/rename`, so the transcript keeps it. A name is
-ASCII letters, digits and dashes only, at most 60, and no other session of the window carries it, whatever the case. The field
-checks the rule and so does the server, and a name that breaks it keeps the field open with why.
+only selects the row, also a row already selected. A double-click on a row that was already selected at its first click,
+or F2 on any row, renames it: Enter applies, Escape or leaving the field cancels, and the name is sent into the session
+as `/rename`, so the transcript keeps it. A name is ASCII letters, digits and dashes only, at most 60, and no other
+session of the window carries it, whatever the case. The field checks the rule and so does the server, and a name that
+breaks it keeps the field open with why.
 
 A session whose claude exits without a transcript, or with an error, is marked ended and says the exit status and
 claude's stderr in its conversation; `brain code` prints the same when the server reports it within a second.

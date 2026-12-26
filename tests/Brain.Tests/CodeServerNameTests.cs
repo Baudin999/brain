@@ -46,7 +46,8 @@ public sealed partial class CodeServerTests
     }
 
     /// <summary>
-    /// In a real browser a single click only picks a row, also the picked one and also a second single click, and a
+    /// In a real browser, with real mouse input, a single click only picks a row, also the picked one, and a hurried
+    /// double-click on a row not yet picked selects it and opens nothing; a
     /// click whose detail is 2 or F2 opens the name; a session without a name is headed by its folder, not its agent.
     /// </summary>
     [WindowFact]
@@ -61,11 +62,18 @@ public sealed partial class CodeServerTests
             await window.Until("document.querySelector('.code-session')?.getAttribute('aria-current')", "true").ConfigureAwait(false);
             await window.Until("document.querySelector('.code-session-title')?.textContent", "lens").ConfigureAwait(false);
 
-            await window.Eval("const row = document.querySelector('.code-session'); row.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); row.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }))").ConfigureAwait(false);
-            await window.Eval("document.querySelector('.code-session').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))").ConfigureAwait(false);
+            await StartSession().ConfigureAwait(false);
+            await window.Until("document.querySelectorAll('.code-session').length", "2").ConfigureAwait(false);
+            await window.Until("document.querySelectorAll('.code-session')[1].getAttribute('aria-current')", "true").ConfigureAwait(false);
+
+            await window.Click(".code-session", 1).ConfigureAwait(false);
+            await window.Click(".code-session", 2).ConfigureAwait(false);
+            await window.Until("document.querySelector('.code-session').getAttribute('aria-current')", "true").ConfigureAwait(false);
             Assert.Equal("False", await window.Eval(Field).ConfigureAwait(false));
 
-            await window.Eval("document.querySelector('.code-session').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }))").ConfigureAwait(false);
+            await window.Click(".code-session", 1).ConfigureAwait(false);
+            Assert.Equal("False", await window.Eval(Field).ConfigureAwait(false));
+            await window.Click(".code-session", 2).ConfigureAwait(false);
             await window.Until(Field, "true").ConfigureAwait(false);
             await window.Eval("document.querySelector('.code-session-rename').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))").ConfigureAwait(false);
             await window.Until(Field, "false").ConfigureAwait(false);

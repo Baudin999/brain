@@ -137,6 +137,20 @@ internal sealed class Headless : IAsyncDisposable
         await Call("Input.dispatchKeyEvent", new { type = "keyUp", key, code, modifiers }).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Clicks at the centre of the element <paramref name="selector"/> with a real mouse, as the browser's own input: a
+    /// press and a release carrying <paramref name="count"/>, the click count the browser counts a double-click by.
+    /// </summary>
+    public async Task Click(string selector, int count)
+    {
+        var centre = await Eval($"(() => {{ const box = document.querySelector('{selector}').getBoundingClientRect(); return (box.x + box.width / 2) + ',' + (box.y + box.height / 2); }})()").ConfigureAwait(false);
+        var parts = centre.Split(',');
+        var x = double.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture);
+        var y = double.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture);
+        await Call("Input.dispatchMouseEvent", new { type = "mousePressed", x, y, button = "left", clickCount = count }).ConfigureAwait(false);
+        await Call("Input.dispatchMouseEvent", new { type = "mouseReleased", x, y, button = "left", clickCount = count }).ConfigureAwait(false);
+    }
+
     /// <summary>Types <paramref name="text"/> into the element that has the keys, as an input method does.</summary>
     public Task Type(string text) => Call("Input.insertText", new { text });
 

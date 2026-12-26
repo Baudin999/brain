@@ -2,8 +2,8 @@ namespace Brain.Code;
 
 /// <summary>
 /// The name a session may be given, the title Claude Code's <c>/rename</c> stores in its transcript: once trimmed, one
-/// to <see cref="MaxLength"/> ASCII letters, digits and dashes, and no other session of the window carries it, whatever the
-/// case. The window's field checks the same rule as <c>web/components/session-list.js</c>.
+/// to <see cref="MaxLength"/> ASCII letters, digits and dashes, and no other session of the window carries it, whatever
+/// the case. The window's field checks the same rule as <c>web/components/session-list.js</c>.
 /// </summary>
 internal static class SessionName
 {

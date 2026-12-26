@@ -1,8 +1,9 @@
 // The session list: every session of the window on the side, the one in view current. Each row names its agent, the
 // folder it runs in, what it is doing: it asks the user's permission or a question, is answering, has ended, or waits
 // for the user's words, and how many of the agents it sent still run, so a new agent marks its session without taking
-// the user's view. A single click only picks it, however it lands. Each row is headed by the session's name, the title /rename gives it, or else the
-// first words of the user's first prompt, which a hover shows whole. A real double-click, the browser's second click of two, or F2 on a row opens a field to
+// the user's view. A single click only picks a row, however it lands. Each row is headed by the session's name, the
+// title /rename gives it, or else the first words of the user's first prompt, or else its folder, and a hover shows the
+// prompt whole. A double-click on a row that was already current at its first click, or F2 on any row, opens a field to
 // rename it: Enter applies, Escape cancels, and a name that breaks the rule stays in the field with its reason.
 import { html, nothing } from '/lit-html.js';
 import { headOf, sessionState } from '/session-state.js';
@@ -18,8 +19,8 @@ function agentsView(session) {
   return html`<span class="code-session-agents">${words}</span>`;
 }
 
-// Why a name is refused, or null when it is fine: it holds only letters, digits and dashes, at most 60 of them, and no other
-// session of the window carries it, whatever the case. The server checks the same rule.
+// Why a name is refused, or null when it is fine: it holds only letters, digits and dashes, at most 60 of them, and no
+// other session of the window carries it, whatever the case. The server checks the same rule.
 export function nameProblem(name, session, sessions) {
   const trimmed = name.trim();
   if (trimmed.length === 0) return 'a name is empty';
@@ -60,12 +61,20 @@ function renameStarted(event, session, handlers) {
   }
 }
 
-// A click picks the row. Only the browser's second click of a double-click, whose detail is 2, opens the name.
-function clicked(event, session, handlers) {
+// The row whose first click of a double-click landed while it was already current, or null. A click on a row not yet
+// current only selects it, and the second click of that same gesture selects nothing more: pick answers late, so a
+// second click on the spot is a hurried click, not a request to rename.
+let armed = null;
+
+// A click picks the row. Only the browser's second click of a double-click on a row that was current at the first
+// opens the name.
+function clicked(event, session, current, handlers) {
   if (event.detail === 2) {
-    handlers.onRenameStart(session.id);
+    if (armed === session.id) handlers.onRenameStart(session.id);
     return;
   }
+  armed = null;
+  if (current) armed = session.id;
   handlers.onPick(session.id);
 }
 
@@ -79,7 +88,7 @@ function sessionRow(session, current, handlers) {
   return html`
     <li>
       <button class="row code-session" aria-current=${current ? 'true' : 'false'} title=${session.prompt ?? nothing}
-        @click=${(event) => clicked(event, session, handlers)}
+        @click=${(event) => clicked(event, session, current, handlers)}
         @keydown=${(event) => renameStarted(event, session, handlers)}>
         ${titleView(session)}
         <span class="code-session-agent">${session.agent}</span>
