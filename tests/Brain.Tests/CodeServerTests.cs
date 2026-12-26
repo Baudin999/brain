@@ -105,11 +105,11 @@ public sealed partial class CodeServerTests : IDisposable
         await Say(token, id, "stream it");
         var writing = await ConversationWhen(token, id, (read) => read.TryGetProperty("live", out _));
         await Say(token, id, "go on");
-        var written = await ConversationWhen(token, id, (read) => !read.TryGetProperty("live", out _) && read.GetProperty("events").GetArrayLength() == 2);
+        var written = await ConversationWhen(token, id, (read) => !read.TryGetProperty("live", out _) && read.GetProperty("events").GetArrayLength() == 3);
 
         Assert.Equal("I hear you", writing.RootElement.GetProperty("live").GetString());
         Assert.Equal(["user:hello"], Kinds(writing));
-        Assert.Equal(["user:hello", "text:I hear you"], Kinds(written));
+        Assert.Equal(["user:hello", "user:go on", "text:I hear you"], Kinds(written));
         Assert.Contains("--include-partial-messages", Args());
     }
 
@@ -749,6 +749,36 @@ public sealed partial class CodeServerTests : IDisposable
     }
 
     /// <summary>
+    /// The window in a real browser: words said while the turn works show as queued, from the transcript's
+    /// <c>enqueue</c> line, and once the running turn absorbs them, as Claude Code writes them, an attachment with no user
+    /// line, they stand as the user's words in the conversation and the queued message is gone.
+    /// </summary>
+    [WindowFact]
+    public async Task WordsTheRunningTurnAbsorbsStandAsTheUsersWordsOnceQueued()
+    {
+        var window = await Headless.Open(windows[0], Path.Combine(brain.Root, "chromium")).ConfigureAwait(false);
+        try
+        {
+            await window.Until("document.querySelector('.code-new') !== null", "true").ConfigureAwait(false);
+            await StartSession().ConfigureAwait(false);
+            await window.Until("document.querySelector('.code-session')?.getAttribute('aria-current')", "true").ConfigureAwait(false);
+            await window.Eval("{ const box = document.querySelector('.code-words'); box.value = 'stream it'; box.dispatchEvent(new Event('input')); box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) }").ConfigureAwait(false);
+            await window.Until("document.querySelector('.code-said .prose')?.textContent.trim()", "I hear you").ConfigureAwait(false);
+
+            await window.Eval("{ const box = document.querySelector('.code-words'); box.value = 'and also this'; box.dispatchEvent(new Event('input')); box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) }").ConfigureAwait(false);
+            await window.Until("document.querySelector('.user-message[data-queued]')?.textContent", "Queuedand also this").ConfigureAwait(false);
+
+            await window.Until("document.querySelector('.user-message[data-queued]') === null", "true").ConfigureAwait(false);
+            await window.Until("[...document.querySelectorAll('.user-message')].map((one) => one.textContent.trim()).join('|')", "hello|and also this").ConfigureAwait(false);
+            Assert.True(window.Exceptions.Count == 0, string.Join('\n', window.Exceptions));
+        }
+        finally
+        {
+            await window.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
     /// The window in a real browser: while an agent the session sent still runs, Ctrl+C names it and asks first, since the
     /// interrupt would stop it too. Esc keeps it running and sends claude nothing; only the confirm's stop
     /// interrupts the turn.
@@ -1310,6 +1340,8 @@ public sealed partial class CodeServerTests : IDisposable
             printf '%s\n' "$BRAIN_CODE_SESSION" > "$here/claude.session"
             printf '%s\n' "$@" > "$here/claude.args"
             printf '%s %s\n' "$PWD" "$*" >> "$here/claude.runs"
+            said() { printf '%s' "$1" | sed -n 's/.*"content":"\([^"]*\)".*/\1/p'; }
+            queue() { printf '{"type":"queue-operation","operation":"%s","timestamp":"2026-12-26T10:00:00.000Z","sessionId":"%s"%s}\n' "$1" "$id" "$2" >> "$dir/$id.jsonl"; }
             id=""; prev=""
             for a in "$@"; do
               if [ "$prev" = "--session-id" ] || [ "$prev" = "--resume" ]; then id="$a"; fi
@@ -1357,6 +1389,7 @@ public sealed partial class CodeServerTests : IDisposable
                           case "$line" in *slow*)
                             IFS= read -r queued
                             printf '%s\n' "$queued" >> "$here/claude.said"
+                            queue enqueue ",\"content\":\"$(said "$queued")\""
                             sleep 1
                             ;;
                           esac
@@ -1364,6 +1397,7 @@ public sealed partial class CodeServerTests : IDisposable
                           echo '{"type":"result","subtype":"error_during_execution","is_error":true,"terminal_reason":"aborted_streaming"}'
                           case "$line" in *slow*)
                             printf '{"type":"system","subtype":"init","session_id":"%s"}\n' "$id"
+                            queue dequeue ""
                             printf '{"type":"user","cwd":"%s","message":{"role":"user","content":"hello"}}\n' "$PWD" >> "$dir/$id.jsonl"
                             printf '{"type":"assistant","message":{"content":[{"type":"text","text":"I heard you"}]}}\n' >> "$dir/$id.jsonl"
                             echo '{"type":"result","subtype":"success"}'
@@ -1372,6 +1406,12 @@ public sealed partial class CodeServerTests : IDisposable
                           continue
                           ;;
                       esac
+                      ;;
+                    *)
+                      queue enqueue ",\"content\":\"$(said "$next")\""
+                      sleep 1
+                      queue remove ",\"reason\":\"absorbed_mid_turn\",\"content\":\"$(said "$next")\""
+                      printf '{"type":"attachment","attachment":{"type":"queued_command","prompt":"%s","commandMode":"prompt"},"timestamp":"2026-12-26T10:00:01.000Z"}\n' "$(said "$next")" >> "$dir/$id.jsonl"
                       ;;
                   esac
                   printf '{"type":"assistant","message":{"id":"msg_1","content":[{"type":"text","text":"I hear you"}]}}\n' >> "$dir/$id.jsonl"

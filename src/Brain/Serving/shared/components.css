@@ -589,7 +589,6 @@ textarea.field { field-sizing: content; resize: none; min-height: calc(var(--lin
 .user-message[data-queued] { border-style: dashed; background: transparent; color: var(--muted); }
 .user-message[data-queued] > p { margin: 0; }
 .queued-label { display: block; margin-bottom: var(--sp-1); font-size: var(--text-1); font-weight: 600; color: var(--stale); }
-.queued-images { font-size: var(--text-1); }
 
 /* The interrupt mark: where the user interrupted a turn, a rule across the conversation with its word in the middle. */
 

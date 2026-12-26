@@ -160,14 +160,19 @@ interrupt abandoned does not stay. Claude Code streams no subagent's text, so an
 ## Stopping a turn
 
 While the agent works, the composer says so and offers Stop. Ctrl+C does the same, unless text is selected, which it
-then copies. Esc in the composer interrupts too, as in a terminal; elsewhere Esc closes what is in front of you, such as
-the information panel, and while the stop confirm asks it keeps everything running. The conversation marks where the turn
-stopped with a ruled Interrupted line.
+then copies. Esc in the composer interrupts too, as in a terminal; elsewhere Esc closes what is in front of you, such
+as the information panel, and while the stop confirm asks it keeps everything running. The conversation marks where
+the turn stopped with a ruled Interrupted line.
 
 Stop and Ctrl+C end the turn with Claude Code's `interrupt` control request over the session's input, and the session
-stays for your next words, which you can type and send while it works: claude reads them once the turn ends. Words sent while the session works
-show at once in the conversation as a dashed Queued message, and become a plain user message once claude takes them. A SIGINT
+stays for your next words, which you can type and send while it works: claude reads them once the turn ends. A SIGINT
 would end claude itself, so it is not used.
+
+Words sent while the session works show in the conversation as a dashed Queued message, and become a plain user
+message once claude takes them. The server reads that from the `queue-operation` lines of the transcript: an `enqueue`
+lists the words, and a `dequeue` or a `remove` takes them off. Words a running turn absorbs stand where it took them,
+as the `queued_command` attachment Claude Code writes in place of a user line. Words removed for any other reason stay
+in the conversation as the user's words.
 
 Claude Code stops the agents the session sent in the background with the turn. So while any of them still runs, Ctrl+C
 or Stop first shows the stop confirm of the Stylebook: it names each agent by its kind and what it was asked, and only

@@ -10,8 +10,9 @@
 // the events, where they were asked and given. The events are brain's own shape of them, from the server, never text
 // the component scrapes. The text the agent is writing now follows the events, drawn through the same markdownView as
 // it grows; once it is an event, that event takes the very element it was drawn in, so the text neither jumps nor shows
-// twice. A turn the user interrupted is a ruled line where it stopped. The words the user said while the session was working,
-// which it has not taken yet, stand after the events as queued messages, and become normal ones once it takes them. The images the user's words carry are thumbnails under them,
+// twice. A turn the user interrupted is a ruled line where it stopped. The words the user said while the session was
+// working, which it has not taken yet, as the server lists them, stand after the events as queued messages; once it
+// takes them they are events, and normal ones. The images the user's words carry are thumbnails under them,
 // which a click opens in the image viewer; those a tool's result carries show in the information panel.
 //
 // Component state: the drawn markdown of each event, kept so a redraw never draws it, or its diagrams, again, and the
@@ -108,9 +109,8 @@ function sentOf(event, agents) {
 }
 
 // The words the user said that the session has not taken yet: his bubble, marked as queued.
-function queuedView(said) {
-  const images = said.images > 0 ? html`<p class="queued-images">${said.images === 1 ? '1 image' : `${said.images} images`}</p>` : nothing;
-  return html`<div class="user-message" data-queued><span class="queued-label">Queued</span>${said.words ? html`<p>${said.words}</p>` : nothing}${images}</div>`;
+function queuedView(words) {
+  return html`<div class="user-message" data-queued><span class="queued-label">Queued</span><p>${words}</p></div>`;
 }
 
 function eventView(event, agents, onAgent) {

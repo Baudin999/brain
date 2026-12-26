@@ -1,5 +1,5 @@
 {
-  "granted": 305,
+  "granted": 307,
   "problems": [
     {
       "id": "0000001",
@@ -1373,11 +1373,11 @@
       "id": "0000178",
       "check": "control-coupling",
       "symbol": "brain::Brain.Code.Transcript.From(int, string, CodeLive)",
-      "fingerprint": "de52b4ee6fea340649b47e78a04d4313f2d82e10e5dc67565b1ca4404550c34a",
+      "fingerprint": "32500bc2c1763dbf91925ce4cfa20188fe0a8e845d0987ff561df593ce5230c9",
       "value": 1,
       "resolution": {
-        "reason": "from is the position the window read to, sent back as data; it picks no behaviour. Its one branch is the guard that reads from the first event when that position does not hold in this reading. live is data too: the text shown until the transcript holds it.",
-        "fingerprint": "de52b4ee6fea340649b47e78a04d4313f2d82e10e5dc67565b1ca4404550c34a",
+        "reason": "from is the cursor of an incremental read, the number of events the window already holds, not a mode: the method returns the events past it, as a tail does.",
+        "fingerprint": "32500bc2c1763dbf91925ce4cfa20188fe0a8e845d0987ff561df593ce5230c9",
         "value": 1
       }
     },
@@ -1481,19 +1481,19 @@
       "id": "0000188",
       "check": "split-complexity",
       "symbol": "brain::Brain.Code.Transcript.Parse(string)",
-      "fingerprint": "408ce48617c535d3cec7e6518b9637eac227d2a658816629a1a4c38523915dbc",
-      "value": 60,
+      "fingerprint": "a24cea4956a9edaa6cffed05714549a566068649ae724284a8968802371c8555",
+      "value": 69,
       "resolution": {
-        "reason": "Parse is one parser of one transcript line, and its helpers are the kinds of block a transcript holds, one helper each: AddWords adds 3, At adds 1, Cut adds 1, DataUrl adds 5, FromAgent adds 7, FromUser adds 7, ImagesOf adds 4, InputOf adds 3, MessageId adds 1, Peer adds 4, ResultText adds 3, ToolCall adds 8, Whole adds 1 and WithImages adds 2. The count is the number of block kinds the transcript format has. This change adds the image block: ImagesOf finds the image blocks of a content array, DataUrl reads one with a guard per field it needs, and WithImages puts the user\u0027s images with his words.",
-        "fingerprint": "408ce48617c535d3cec7e6518b9637eac227d2a658816629a1a4c38523915dbc",
-        "value": 60
+        "reason": "Parse reads one transcript line and dispatches on its kind; every helper reads one part of a line and shares no decision with another. Absorbed reads the attachment of words a running turn took, Standalone and Peer the lines that are no message, FromUser and FromAgent the two message roles, AddWords one user text, ToolCall and InputOf a tool call, ResultText, Whole, DataUrl and ImagesOf a result and its images, WithImages attaches them, MessageId, At and Cut read one field each.",
+        "fingerprint": "a24cea4956a9edaa6cffed05714549a566068649ae724284a8968802371c8555",
+        "value": 69
       }
     },
     {
       "id": "0000189",
       "check": "cyclomatic",
       "symbol": "brain::Brain.Code.Transcript.Parse(string)",
-      "fingerprint": "076faf341ea08d0bc0f503d6be24bd7e51eaa445c4f5b79e9cecc4f9ce893a42",
+      "fingerprint": "e82a03ba42f7bfaf115083b52d4796b2599c132b48242682a8eb131fc886ba3a",
       "value": 11,
       "resolution": null
     },
@@ -1525,16 +1525,16 @@
       "id": "0000193",
       "check": "split-complexity",
       "symbol": "brain::Brain.Code.Transcript.FromUser(JsonElement)",
-      "fingerprint": "e9a64114b1d2a878482fe0bc371060a693c900c2147e543607d04a363c933123",
-      "value": 14,
+      "fingerprint": "1c9dd5bf27e7b0cd16209a52005a00bd03e287e0d64cab9f69adea274b7532ee",
+      "value": 22,
       "resolution": null
     },
     {
       "id": "0000194",
       "check": "split-complexity",
       "symbol": "brain::Brain.Code.Transcript.FromAgent(JsonElement)",
-      "fingerprint": "efc8c9b1e4640cefc2e72ad01b90f11678ee2f6d2ebedb1a9228e19f67799b9e",
-      "value": 15,
+      "fingerprint": "3d2ae35eb624362cae83d2d4e93e12bbe40425510a8668a89973d18d17c3785c",
+      "value": 20,
       "resolution": null
     },
     {
@@ -2424,6 +2424,14 @@
         "fingerprint": "5082e4f43388273c5b5d82f698ff78814ca967daa7c946c3e7c5c4d00ffa5eca",
         "value": 16
       }
+    },
+    {
+      "id": "0000306",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Code.TranscriptQueue.Apply(string)",
+      "fingerprint": "5d9651650ab6976cf01e28f821ab2bbf33510ab0e006f6d38a70fac0634a8ced",
+      "value": 15,
+      "resolution": null
     }
   ]
 }

@@ -48,6 +48,7 @@ internal sealed partial class Transcript(string path)
     private readonly List<CodeEvent> events = [];
     private readonly HashSet<string> spoken = new(StringComparer.Ordinal);
     private readonly BrainCalls brainCalls = new();
+    private readonly TranscriptQueue queue = new();
     private readonly LineTail tail = new(path);
     private string generation = NextGeneration();
     private string? name;
@@ -84,7 +85,13 @@ internal sealed partial class Transcript(string path)
                 writing = live.Text;
             }
 
-            return new CodeConversation(start, events[start..], Found: true, generation) { Live = writing };
+            var waiting = queue.Waiting;
+            if (waiting.Count == 0)
+            {
+                return new CodeConversation(start, events[start..], Found: true, generation) { Live = writing };
+            }
+
+            return new CodeConversation(start, events[start..], Found: true, generation) { Live = writing, Queued = waiting };
         }
     }
 
@@ -120,12 +127,18 @@ internal sealed partial class Transcript(string path)
             name = null;
             spoken.Clear();
             brainCalls.Clear();
+            queue.Clear();
             generation = NextGeneration();
         }
 
         foreach (var line in lines)
         {
             Titled(line);
+            if (queue.Apply(line) is { } back)
+            {
+                events.Add(back);
+            }
+
             var (said, message) = Parse(line);
             events.AddRange(said.Select(brainCalls.Itemised));
             if (message is not null && said.Any(one => one.Kind == CodeEvent.Said))
@@ -322,9 +335,9 @@ internal sealed partial class Transcript(string path)
             }
 
             var at = At(root);
-            if (Peer(root, at) is { } peer)
+            if (Standalone(root, at) is { } alone)
             {
-                return ([peer], null);
+                return (alone, null);
             }
 
             if (root.TryGetProperty("isMeta", out var meta) && meta.ValueKind == JsonValueKind.True)
@@ -346,6 +359,54 @@ internal sealed partial class Transcript(string path)
 
             return ([.. said.Events.Select(one => one with { At = at })], said.Message);
         }
+    }
+
+    /// <summary>The events of a line that is no message: another agent's message, or the words a running turn absorbed. Null for any other line.</summary>
+    private static List<CodeEvent>? Standalone(JsonElement root, DateTimeOffset? at)
+    {
+        if (Peer(root, at) is { } peer)
+        {
+            return [peer];
+        }
+
+        if (Text(root, "type") != "attachment")
+        {
+            return null;
+        }
+
+        return [.. Absorbed(root).Select(one => one with { At = at })];
+    }
+
+    /// <summary>
+    /// The user's words a running turn absorbed: a <c>queued_command</c> attachment whose origin is the user's, or
+    /// none, as the words came in on claude's input. Claude Code writes no user line for them. A notification or another
+    /// agent's message queued the same way is no words of his.
+    /// </summary>
+    private static List<CodeEvent> Absorbed(JsonElement root)
+    {
+        var said = new List<CodeEvent>();
+        if (root.TryGetProperty("isMeta", out var meta) && meta.ValueKind == JsonValueKind.True)
+        {
+            return said;
+        }
+
+        if (!root.TryGetProperty("attachment", out var attachment) || attachment.ValueKind != JsonValueKind.Object)
+        {
+            return said;
+        }
+
+        if (Text(attachment, "type") != "queued_command")
+        {
+            return said;
+        }
+
+        if (attachment.TryGetProperty("origin", out var origin) && Text(origin, "kind") != "human")
+        {
+            return said;
+        }
+
+        AddWords(said, Text(attachment, "prompt"));
+        return said;
     }
 
     /// <summary>The id of the message a line is part of, or null when it names none.</summary>

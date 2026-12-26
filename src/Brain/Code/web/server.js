@@ -73,6 +73,7 @@ function readConversation(key, path) {
     const read = await ask(`${path}&from=${conversation.events.length}&generation=${generation}`);
     conversation.found = read.found;
     conversation.live = read.live || null;
+    conversation.queued = read.queued || [];
     if (read.from === 0) conversation.events = [];
     conversation.generation = read.generation;
     if (read.from === conversation.events.length) conversation.events.push(...read.events);

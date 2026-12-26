@@ -1,8 +1,7 @@
 // What the user does with the sessions of the list: picks one into view, renames it, starts one, says his words to it,
 // closes it, and reloads every session onto a newer build. Close asks first, in a modal that names the session; Keep,
 // Esc or a click outside leaves it running.
-import { state, draw, viewsShown, selectedSession } from '/state.js';
-import { noteSaid } from '/queued.js';
+import { state, draw, viewsShown } from '/state.js';
 import { act, READ_BUDGET_MS } from '/records.js';
 import { ask, readSessions, readShown } from '/server.js';
 import { pin } from '/viewport.js';
@@ -69,12 +68,10 @@ export async function start(agent) {
 }
 
 export async function say(words, images) {
-  const session = selectedSession();
   const sent = await act('session.say', `${state.selected} ${images.length}`, null, async () => {
     await ask('/api/say', { session: state.selected, words, images });
     return true;
   });
-  if (sent === true) noteSaid(session, words, images);
   return sent === true;
 }
 
