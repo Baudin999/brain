@@ -1,4 +1,5 @@
 using Brain.Mail;
+using Brain.Plugins;
 
 namespace Brain.Commands;
 
@@ -57,20 +58,9 @@ internal static class MailCommand
     /// <summary>The --limit given, as typed, or <paramref name="otherwise"/>.</summary>
     private static string Limit(Options options, string otherwise) => options.Get(LimitOption) ?? otherwise;
 
-    /// <summary>The brain-gmail plugin beside brain, refused when it is not built.</summary>
-    private static string Plugin(BrainEnv env)
-    {
-        if (env.Gmail is null)
-        {
-            throw new BrainException("brain-gmail is not built beside brain; ./install.sh builds it when it connects a Gmail account");
-        }
-
-        return env.Gmail;
-    }
-
     private static int SyncAll(BrainEnv env, string account, string limit)
     {
-        var threads = GmailThreads.Newest(Plugin(env), account, limit);
+        var threads = GmailThreads.Newest(env.Gmail, account, limit);
         using var store = MailStore.Open(env.Home);
         var failed = 0;
         foreach (var thread in threads)
@@ -91,19 +81,19 @@ internal static class MailCommand
 
     private static int SearchMail(BrainEnv env, string scheme, string query, string limit)
     {
-        var account = GmailAccounts.AccountOf(Connectors.Load(env.Home), scheme);
-        var threads = GmailThreads.Search(Plugin(env), account, query, limit);
+        var account = GmailAccounts.Source.AccountOf(Connectors.Load(env.Home), scheme);
+        var threads = GmailThreads.Search(env.Gmail, account, query, limit);
         if (threads.Count == 0)
         {
-            env.Out.WriteLine($"no thread in {scheme} matches {MailText.Line(query)}");
+            env.Out.WriteLine($"no thread in {scheme} matches {OutsideText.Line(query)}");
             return ExitCodes.Ok;
         }
 
         env.Out.WriteLine(MailLookup.Banner);
         foreach (var thread in threads)
         {
-            var line = string.Join(Gap, scheme + Ref.Separator + thread.Id, MailText.Line(thread.Date), MailText.Line(thread.From), MailText.Line(thread.Subject));
-            env.Out.WriteLine(line + ": " + MailText.Line(thread.Snippet));
+            var line = string.Join(Gap, scheme + Ref.Separator + thread.Id, OutsideText.Line(thread.Date), OutsideText.Line(thread.From), OutsideText.Line(thread.Subject));
+            env.Out.WriteLine(line + ": " + OutsideText.Line(thread.Snippet));
         }
 
         return ExitCodes.Ok;
@@ -116,33 +106,22 @@ internal static class MailCommand
             throw BrainException.Usage(Usage);
         }
 
-        var connectors = Connectors.Load(env.Home);
-        if (Ref.Parse(reference, connectors) is not ConnectorRef connectorRef)
-        {
-            var scheme = reference.Split(Ref.Separator)[0];
-            throw new BrainException(GmailAccounts.Unknown(scheme, connectors));
-        }
-
-        if (connectorRef.Problem() is { } problem)
-        {
-            throw new BrainException(problem);
-        }
-
-        var account = GmailAccounts.AccountOf(connectorRef.Connector);
-        var thread = GmailThreads.Fetch(Plugin(env), account, connectorRef.Id);
+        var document = GmailAccounts.Source.Document(Connectors.Load(env.Home), reference);
+        var account = GmailAccounts.Source.AccountOf(document.Connector);
+        var thread = GmailThreads.Fetch(env.Gmail, account, document.Id);
         env.Out.WriteLine(MailLookup.Banner);
-        env.Out.WriteLine(connectorRef.Connector.Scheme + Ref.Separator + MailText.Line(thread.Id));
+        env.Out.WriteLine(document.Connector.Scheme + Ref.Separator + OutsideText.Line(thread.Id));
         foreach (var message in thread.Messages)
         {
             env.Out.WriteLine();
-            env.Out.WriteLine("from: " + MailText.Line(message.From));
-            env.Out.WriteLine("to: " + MailText.Line(message.To));
-            env.Out.WriteLine("date: " + MailText.Line(message.Date));
-            env.Out.WriteLine("subject: " + MailText.Line(message.Subject));
+            env.Out.WriteLine("from: " + OutsideText.Line(message.From));
+            env.Out.WriteLine("to: " + OutsideText.Line(message.To));
+            env.Out.WriteLine("date: " + OutsideText.Line(message.Date));
+            env.Out.WriteLine("subject: " + OutsideText.Line(message.Subject));
             env.Out.WriteLine();
-            foreach (var line in message.Body.ReplaceLineEndings("\n").Split('\n'))
+            foreach (var line in OutsideText.Lines(message.Body))
             {
-                env.Out.WriteLine(MailText.Line(line));
+                env.Out.WriteLine(line);
             }
         }
 
@@ -178,9 +157,9 @@ internal static class MailCommand
             return false;
         }
 
-        var subject = MailText.Line(latest.Subject);
-        var sender = MailText.Line(latest.From);
-        var date = MailText.Line(latest.Date);
+        var subject = OutsideText.Line(latest.Subject);
+        var sender = OutsideText.Line(latest.From);
+        var date = OutsideText.Line(latest.Date);
         var synced = new StoredThread(account, thread.Id, latest.Id, subject, sender, date, classification, DateTimeOffset.UtcNow);
         store.Save(synced);
         env.Out.WriteLine(synced.Line);

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>brain-plugin-kit</AssemblyName>
+    <RootNamespace>Brain.PluginKit</RootNamespace>
+    <!-- The plugins publish with Native AOT, and this library goes into each of them. -->
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="brain-gmail" />
+    <InternalsVisibleTo Include="brain-slack" />
+  </ItemGroup>
+</Project>

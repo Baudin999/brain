@@ -1,6 +1,5 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using System.Text.Json;
+using Brain.Plugins;
 
 namespace Brain.Mail;
 
@@ -14,49 +13,23 @@ internal sealed record MailThread(string Id, IReadOnlyList<MailMessage> Messages
 internal sealed record ThreadSummary(string Id, string Subject, string From, string Date, string Snippet);
 
 /// <summary>
-/// Reads a Gmail account through the brain-gmail plugin: it runs <c>brain-gmail threads</c>, <c>search</c> or
-/// <c>fetch</c> and parses the JSON it prints. The plugin holds the token and the read-only login; brain never sees
-/// either. It fails closed: a plugin that cannot start, exits non-zero, gives no answer within the timeout or prints
-/// anything but mail is a refusal that says which, and an account with no login that works says how to give it one.
+/// Reads a Gmail account through the brain-gmail plugin, whose commands <c>threads</c>, <c>search</c> and <c>fetch</c>
+/// print the mail as JSON. <c>plugin</c> is the program beside brain, or null when it is not built.
 /// </summary>
+// navarone: 0000311
 internal static class GmailThreads
 {
-    private const int LoggedOut = 3;
-    private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(2);
-
     /// <summary>The newest threads of <paramref name="account"/>, as many as <paramref name="limit"/> says, as typed: the plugin refuses one outside 1 to 50.</summary>
-    public static IReadOnlyList<MailThread> Newest(string plugin, string account, string limit)
-    {
-        var json = Run(plugin, "threads", account, [limit]);
-        return Parse(json, "threads", Threads);
-    }
+    public static IReadOnlyList<MailThread> Newest(string? plugin, string account, string limit) =>
+        GmailAccounts.Source.Read(plugin, "threads", account, [limit], "threads", Threads);
 
     /// <summary>The threads a Gmail query matches, newest first, as many as <paramref name="limit"/> says, as typed.</summary>
-    public static IReadOnlyList<ThreadSummary> Search(string plugin, string account, string query, string limit)
-    {
-        var json = Run(plugin, "search", account, [query, limit]);
-        return Parse(json, "threads", Summaries);
-    }
+    public static IReadOnlyList<ThreadSummary> Search(string? plugin, string account, string query, string limit) =>
+        GmailAccounts.Source.Read(plugin, "search", account, [query, limit], "threads", Summaries);
 
     /// <summary>The thread <paramref name="id"/> of <paramref name="account"/>, whole.</summary>
-    public static MailThread Fetch(string plugin, string account, string id)
-    {
-        var json = Run(plugin, "fetch", account, [id]);
-        return Parse(json, "a thread", Thread);
-    }
-
-    private static T Parse<T>(string json, string what, Func<JsonElement, T> read)
-    {
-        try
-        {
-            using var document = JsonDocument.Parse(json);
-            return read(document.RootElement);
-        }
-        catch (Exception unreadable) when (unreadable is JsonException or KeyNotFoundException or InvalidOperationException)
-        {
-            throw new BrainException($"brain-gmail printed something that is not {what}: {unreadable.Message}");
-        }
-    }
+    public static MailThread Fetch(string? plugin, string account, string id) =>
+        GmailAccounts.Source.Read(plugin, "fetch", account, [id], "a thread", Thread);
 
     private static List<MailThread> Threads(JsonElement root)
     {
@@ -75,15 +48,15 @@ internal static class GmailThreads
         foreach (var message in thread.GetProperty("messages").EnumerateArray())
         {
             messages.Add(new MailMessage(
-                Text(message, "id"),
-                Text(message, "from"),
-                Text(message, "to"),
-                Text(message, "date"),
-                Text(message, "subject"),
-                Text(message, "body")));
+                PluginSource.Text(message, "id"),
+                PluginSource.Text(message, "from"),
+                PluginSource.Text(message, "to"),
+                PluginSource.Text(message, "date"),
+                PluginSource.Text(message, "subject"),
+                PluginSource.Text(message, "body")));
         }
 
-        return new MailThread(Text(thread, "id"), messages);
+        return new MailThread(PluginSource.Text(thread, "id"), messages);
     }
 
     private static List<ThreadSummary> Summaries(JsonElement root)
@@ -92,65 +65,13 @@ internal static class GmailThreads
         foreach (var summary in root.EnumerateArray())
         {
             summaries.Add(new ThreadSummary(
-                Text(summary, "id"),
-                Text(summary, "subject"),
-                Text(summary, "from"),
-                Text(summary, "date"),
-                Text(summary, "snippet")));
+                PluginSource.Text(summary, "id"),
+                PluginSource.Text(summary, "subject"),
+                PluginSource.Text(summary, "from"),
+                PluginSource.Text(summary, "date"),
+                PluginSource.Text(summary, "snippet")));
         }
 
         return summaries;
-    }
-
-    /// <summary>The string <paramref name="name"/> of <paramref name="element"/>; throws when it is missing or not a string.</summary>
-    private static string Text(JsonElement element, string name) =>
-        element.GetProperty(name).GetString() ?? throw new InvalidOperationException($"{name} is null");
-
-    /// <summary>What the plugin prints for <paramref name="command"/> of <paramref name="account"/>, or the refusal it gave.</summary>
-    private static string Run(string plugin, string command, string account, IReadOnlyList<string> rest)
-    {
-        using var process = Start(plugin, [command, account, .. rest]);
-        var output = process.StandardOutput.ReadToEndAsync();
-        var errors = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(Timeout))
-        {
-            process.Kill(entireProcessTree: true);
-            throw new BrainException($"brain-gmail gave no answer within {Timeout.TotalSeconds} seconds");
-        }
-
-        if (process.ExitCode == LoggedOut)
-        {
-            throw new BrainException($"the Gmail account {account} has no login that works; {GmailAccounts.Connect}");
-        }
-
-        if (process.ExitCode != 0)
-        {
-            throw new BrainException($"brain-gmail exited {process.ExitCode}: {errors.GetAwaiter().GetResult().Trim()}");
-        }
-
-        return output.GetAwaiter().GetResult();
-    }
-
-    private static Process Start(string plugin, IReadOnlyList<string> arguments)
-    {
-        var start = new ProcessStartInfo(plugin)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        foreach (var argument in arguments)
-        {
-            start.ArgumentList.Add(argument);
-        }
-
-        try
-        {
-            return Process.Start(start) ?? throw new BrainException($"{plugin} did not start");
-        }
-        catch (Win32Exception error)
-        {
-            throw new BrainException($"{plugin} did not start: {error.Message}");
-        }
     }
 }

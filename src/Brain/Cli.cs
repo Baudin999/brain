@@ -37,6 +37,7 @@ internal static class Cli
             [MaintenanceCommand.Name] = MaintenanceCommand.Run,
             [WorkspaceCommand.Name] = WorkspaceCommand.Run,
             [MailCommand.Name] = MailCommand.Run,
+            [SlackCommand.Name] = SlackCommand.Run,
             [CodeCommand.Name] = CodeCommand.Run,
             [AskCommand.Name] = AskCommand.Run,
             [ExecuteCommand.Name] = ExecuteCommand.Run,

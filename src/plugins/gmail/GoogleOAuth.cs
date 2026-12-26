@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Web;
+using Brain.PluginKit;
 
 namespace Brain.Gmail;
 
@@ -194,7 +195,7 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
     {
         using var content = new FormUrlEncodedContent(form);
         var reaching = $"Google's token endpoint for account {account.Name}";
-        using var response = await Unreachable.Told(reaching, () => http.PostAsync(TokenEndpoint, content, cancel), cancel).ConfigureAwait(false);
+        using var response = await Unreachable.Told(reaching, () => http.PostAsync(TokenEndpoint, content, cancel), GmailException.Because, cancel).ConfigureAwait(false);
         var text = await response.Content.ReadAsStringAsync(cancel).ConfigureAwait(false);
         if (response.IsSuccessStatusCode)
         {

@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+using Brain.PluginKit;
 
 namespace Brain.Gmail;
 
@@ -6,7 +6,7 @@ namespace Brain.Gmail;
 /// One Gmail account this server reads, by the name the user gave it at login, such as <c>work</c>. The name is
 /// lowercase-hyphenated, so it is always one plain file name; an Account never holds any other.
 /// </summary>
-internal sealed partial class Account
+internal sealed class Account
 {
     private Account(string name) => Name = name;
 
@@ -19,14 +19,11 @@ internal sealed partial class Account
     public static Account Parse(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        if (!LowercaseHyphenated().IsMatch(name))
+        if (!LocalName.IsValid(name))
         {
             throw new GmailException($"account \"{name}\" is not lowercase-hyphenated, such as work or private-mail");
         }
 
         return new Account(name);
     }
-
-    [GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*$")]
-    private static partial Regex LowercaseHyphenated();
 }

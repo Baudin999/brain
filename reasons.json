@@ -1,5 +1,5 @@
 {
-  "granted": 307,
+  "granted": 318,
   "problems": [
     {
       "id": "0000001",
@@ -1977,11 +1977,11 @@
       "id": "0000256",
       "check": "split-complexity",
       "symbol": "brain-gmail::Brain.Gmail.GmailApi.Get(string, CancellationToken)",
-      "fingerprint": "cd0f7004b0a5f467d81f5120d49112e7d7e2539d31b086083ef73a1bf9c64e5d",
+      "fingerprint": "a3e85ed1bc595ac17fd37b2e0ae4855d4417c002c82484a4b09ae550275bcbb3",
       "value": 24,
       "resolution": {
-        "reason": "Get is a request and a read. Read sends the response on or refuses it; Refused, Reason, FixPage, Page and Array read Google\u0027s error body one field each: the message, the reason, the fix page, the host it may point to, and the lists they sit in. Google\u0027s error format has these paths.",
-        "fingerprint": "cd0f7004b0a5f467d81f5120d49112e7d7e2539d31b086083ef73a1bf9c64e5d",
+        "reason": "Get is a request and a read. Read sends the response on or refuses it; Refused, Reason, FixPage, Page and Array read Google\u0027s error body one field each: the message, the reason, the fix page, the host it may point to, and the lists they sit in. Google\u0027s error format has these paths. This change only hands Unreachable the failure to throw.",
+        "fingerprint": "a3e85ed1bc595ac17fd37b2e0ae4855d4417c002c82484a4b09ae550275bcbb3",
         "value": 24
       }
     },
@@ -2293,11 +2293,11 @@
       "id": "0000291",
       "check": "cyclomatic",
       "symbol": "brain::Brain.Mail.Classification.Read(JsonElement)",
-      "fingerprint": "a2b9bfd841c351a01e33142a9f398b6667edb488c0db8f4afbd98970d452ff2b",
+      "fingerprint": "28b34ae5e8e4e34bf2f3a6fce223a7f23569491427777fb792c3e60b2e4edd05",
       "value": 13,
       "resolution": {
-        "reason": "A strict parse of a model answer about untrusted mail: each path is one refusal, a guard as a plain if in the order the doc comment names them, object, three fields, alert a boolean, category a string, category one of four, summary a string, summary one line of 1 to 240 characters, then one return. The cut of the JSON object out of the answer now lives in AnswerJson, shared with Verdict. Split into helpers the same refusals would hide behind names and the reader would lose the whole contract at a glance (rule 4: guard, resolve, return).",
-        "fingerprint": "a2b9bfd841c351a01e33142a9f398b6667edb488c0db8f4afbd98970d452ff2b",
+        "reason": "A strict parse of a model answer about untrusted mail: each path is one refusal, a guard as a plain if in the order the doc comment names them, then one return. Split into helpers the same refusals would hide behind names and the reader would lose the whole contract at a glance (rule 4: guard, resolve, return). This change only renames MailText to OutsideText.",
+        "fingerprint": "28b34ae5e8e4e34bf2f3a6fce223a7f23569491427777fb792c3e60b2e4edd05",
         "value": 13
       }
     },
@@ -2317,12 +2317,12 @@
       "id": "0000294",
       "check": "split-complexity",
       "symbol": "brain::Brain.Commands.MailCommand.Run(BrainEnv, IReadOnlyList\u003Cstring\u003E)",
-      "fingerprint": "fbbdab691ef36172bb3e7f290636b3d4b50acc6effdafaebf5377cc84dd3cf97",
-      "value": 26,
+      "fingerprint": "c0e94b62d213cc114beff004e17ed26207552f455ceb0b7a206b593e88bca62f",
+      "value": 23,
       "resolution": {
-        "reason": "Run is the dispatch of three subcommands, each one list pattern that hands its arguments to the method that is that subcommand whole: SyncAll(BrainEnv, string, string) adds 3 and SyncOne(BrainEnv, MailStore, string, MailThread) adds 4, the sync loop and one thread\u0027s flow; SearchMail(BrainEnv, string, string, string) adds 2, the empty result and the line loop; FetchThread(BrainEnv, string, Options) adds 5, the --limit refusal, the ref\u0027s shape and the message and line loops; Plugin(BrainEnv) adds 1, the missing plugin guard all three share; Limit(Options, string) adds 1, the default. Inlined, one method would hold three commands\u0027 decisions; each helper is one subcommand or one rule they share, read alone.",
-        "fingerprint": "fbbdab691ef36172bb3e7f290636b3d4b50acc6effdafaebf5377cc84dd3cf97",
-        "value": 26
+        "reason": "Run is the dispatch of three subcommands, each one list pattern that hands its arguments to the method that is that subcommand whole: SyncAll(BrainEnv, string, string) adds 3 and SyncOne(BrainEnv, MailStore, string, MailThread) adds 4, the sync loop and one thread\u0027s flow; SearchMail(BrainEnv, string, string, string) adds 2, the empty result and the line loop; FetchThread(BrainEnv, string, Options) adds 3, the --limit refusal and the message and line loops; Limit(Options, string) adds 1, the default. This change took the ref\u0027s shape and the missing plugin out of it into PluginSource, which brain slack shares.",
+        "fingerprint": "c0e94b62d213cc114beff004e17ed26207552f455ceb0b7a206b593e88bca62f",
+        "value": 23
       }
     },
     {
@@ -2432,6 +2432,122 @@
       "fingerprint": "5d9651650ab6976cf01e28f821ab2bbf33510ab0e006f6d38a70fac0634a8ced",
       "value": 15,
       "resolution": null
+    },
+    {
+      "id": "0000308",
+      "check": "cyclomatic",
+      "symbol": "brain::Brain.Commands.SlackCommand.Run(BrainEnv, IReadOnlyList\u003Cstring\u003E)",
+      "fingerprint": "da8b7280e72bab5f80da6bdd8b8363c81f26fac14f42d3fb737d85cfbd81af9b",
+      "value": 12,
+      "resolution": null
+    },
+    {
+      "id": "0000309",
+      "check": "cyclomatic",
+      "symbol": "brain-slack::Brain.Slack.Cli.Run(IReadOnlyList\u003Cstring\u003E, WorkspaceStore, Func\u003Cstring\u003E, Stream, TextWriter, CancellationToken, HttpMessageHandler)",
+      "fingerprint": "74fc6fc6506b0de22d802cde33f0dceb3e3533a18c3f25d042be88b46f27e6fb",
+      "value": 15,
+      "resolution": {
+        "reason": "Run is brain-slack\u0027s one dispatch: one case per command, each its list pattern and at most two calls, then the usage with exit 2 and the catch that turns a SlackException into its line and its exit, 3 for a login that no longer works. Most of the paths are the four patterns\u0027 own tests. Every command and every exit code reads in one place.",
+        "fingerprint": "74fc6fc6506b0de22d802cde33f0dceb3e3533a18c3f25d042be88b46f27e6fb",
+        "value": 15
+      }
+    },
+    {
+      "id": "0000310",
+      "check": "cyclomatic",
+      "symbol": "brain-slack::Brain.Slack.SlackClient.Refused(string, string)",
+      "fingerprint": "f483b826e290b9cdea5844803c690d0959050f2a1012f290aa5897f4e6686b53",
+      "value": 11,
+      "resolution": null
+    },
+    {
+      "id": "0000311",
+      "check": "lcom4",
+      "symbol": "brain::Brain.Mail.GmailThreads",
+      "fingerprint": "d042d604d32abd9dc9b84242354bc4c5f357e1dfb29083bea83bec989187181b",
+      "value": 2,
+      "resolution": {
+        "reason": "GmailThreads is one job, the shapes brain-gmail prints as brain\u0027s records: each read names its command and the parser of its answer. It holds no field because it holds no state; search answers summaries and the other two whole threads, so their parsers share nothing. Running the plugin and refusing its failures now live in PluginSource.",
+        "fingerprint": "d042d604d32abd9dc9b84242354bc4c5f357e1dfb29083bea83bec989187181b",
+        "value": 2
+      }
+    },
+    {
+      "id": "0000312",
+      "check": "lcom4",
+      "symbol": "brain::Brain.Messages.SlackThreads",
+      "fingerprint": "8b4bab01001c40d27454622e5040c20004d5d730371ca0dc7f59f663f6a1acbd",
+      "value": 2,
+      "resolution": {
+        "reason": "SlackThreads is one job, the shapes brain-slack prints as brain\u0027s records: search and fetch each name their command and the parser of their answer, and both go through the one Source. It holds no state, and a found message and a thread are different shapes, so their parsers share nothing.",
+        "fingerprint": "8b4bab01001c40d27454622e5040c20004d5d730371ca0dc7f59f663f6a1acbd",
+        "value": 2
+      }
+    },
+    {
+      "id": "0000313",
+      "check": "lcom4",
+      "symbol": "brain-slack::Brain.Slack.Json",
+      "fingerprint": "7ff33080994d5cd4d95110a0d52607ece9cfa71d29aebb610b607b155305cbe4",
+      "value": 2,
+      "resolution": null
+    },
+    {
+      "id": "0000314",
+      "check": "lcom4",
+      "symbol": "brain-slack::Brain.Slack.WorkspaceStore",
+      "fingerprint": "bdf5cb4d498b15b5341ba94435f84433b761de4809cc27bc92741b38401b8a95",
+      "value": 2,
+      "resolution": null
+    },
+    {
+      "id": "0000315",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Plugins.PluginSource.Read\u003CT\u003E(string, string, string, IReadOnlyList\u003Cstring\u003E, string, Func\u003CJsonElement, T\u003E)",
+      "fingerprint": "b2e455e97925ef93d366a34672586f80b32d12b5216583ac6f2470cbd501d2c5",
+      "value": 12,
+      "resolution": {
+        "reason": "Read is the one door to a plugin, in three steps a reader checks alone: refuse a plugin that is not built, run it, parse what it printed. Run(string, string, string, IReadOnlyList\u003Cstring\u003E) adds 3, the timeout, the exit of a dead login and any other exit; Start(string, IReadOnlyList\u003Cstring\u003E) adds 3, the arguments, a process that did not start and its Win32 refusal. Each path is one failure told in its own words; it was GmailThreads\u0027 code and now serves Gmail and Slack.",
+        "fingerprint": "b2e455e97925ef93d366a34672586f80b32d12b5216583ac6f2470cbd501d2c5",
+        "value": 12
+      }
+    },
+    {
+      "id": "0000316",
+      "check": "split-complexity",
+      "symbol": "brain-slack::Brain.Slack.MessageText.Plain(string, CancellationToken)",
+      "fingerprint": "0401f0b6f434fcae83c3f1a5ed83e429d7ba9abcd1ed802683c5c51d2a07bef0",
+      "value": 13,
+      "resolution": {
+        "reason": "Plain is two steps: ask the names of the people mentioned, then write each reference as a reader sees it. Shown(string, string, Dictionary\u003Cstring, string\u003E) adds 9, one switch arm per kind of reference Slack\u0027s markup defines, a person, a channel, a special mention and a link, with or without a label; Link(string, string) adds 2, a URL that is its own label. The names need a call to Slack, so they are asked before the replace, which cannot wait.",
+        "fingerprint": "0401f0b6f434fcae83c3f1a5ed83e429d7ba9abcd1ed802683c5c51d2a07bef0",
+        "value": 13
+      }
+    },
+    {
+      "id": "0000317",
+      "check": "control-coupling",
+      "symbol": "brain-slack::Brain.Slack.SlackClient.Refused(string, string)",
+      "fingerprint": "f483b826e290b9cdea5844803c690d0959050f2a1012f290aa5897f4e6686b53",
+      "value": 1,
+      "resolution": {
+        "reason": "error is Slack\u0027s answer, not a mode a caller picks: Send reads it from the response, and Refused translates each code Slack defines into what it means and what to do. The code comes as data over the wire, so something must branch on it, and this is the one place that does.",
+        "fingerprint": "f483b826e290b9cdea5844803c690d0959050f2a1012f290aa5897f4e6686b53",
+        "value": 1
+      }
+    },
+    {
+      "id": "0000318",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Commands.SlackCommand.Run(BrainEnv, IReadOnlyList\u003Cstring\u003E)",
+      "fingerprint": "dce0d563b11222affc00453448cde106285c21f79977098de85c8ef740e46a56",
+      "value": 17,
+      "resolution": {
+        "reason": "Run is the dispatch of two reads. SearchMessages(BrainEnv, string, string, string) adds 2, the empty result and the line loop; FetchNamed(BrainEnv, IReadOnlyList\u003Cstring\u003E) adds 4, a thread named by its ref or by a scheme and a link, or neither; FetchThread(BrainEnv, string, string) adds 2, the message and line loops. Each helper is one read whole or the one choice of how a thread is named, and FetchThread serves both names.",
+        "fingerprint": "dce0d563b11222affc00453448cde106285c21f79977098de85c8ef740e46a56",
+        "value": 17
+      }
     }
   ]
 }

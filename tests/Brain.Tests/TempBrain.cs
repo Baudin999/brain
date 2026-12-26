@@ -64,6 +64,9 @@ internal sealed partial class TempBrain : IDisposable
     /// <summary>The brain-gmail plugin mail sync runs: none until a test writes a stand-in.</summary>
     public string? Gmail { get; set; }
 
+    /// <summary>The brain-slack plugin brain slack runs: none until a test writes a stand-in.</summary>
+    public string? Slack { get; set; }
+
     public string IndexPath => Path.Combine(Home, "cache", "search.sqlite");
 
     public string LogPath => Path.Combine(Home, "cache", "traversals", "global.tsv");
@@ -162,7 +165,7 @@ internal sealed partial class TempBrain : IDisposable
 
     /// <summary>The world a command of this brain runs in, with the given streams.</summary>
     public BrainEnv Env(TextReader input, TextWriter output, TextWriter errors) =>
-        new(Home, Transcripts, Root, Cwd, Date, input, output, errors, Session, Judge, Running ?? Embedder, Models, Claude: Claude, Gmail: Gmail);
+        new(Home, Transcripts, Root, Cwd, Date, input, output, errors, Session, Judge, Running ?? Embedder, Models, Claude: Claude, Gmail: Gmail, Slack: Slack);
 
     [GeneratedRegex("pending ([0-9a-f]{12}): nothing is written yet")]
     private static partial Regex PendingId();

@@ -20,6 +20,7 @@ internal static class ProcessEnv
     private const string PackagedHarnessFromBinary = "../share/brain/harness";
     private const string CheckoutFromBinary = "../..";
     private const string GmailFromBinary = "../plugins/gmail/brain-gmail";
+    private const string SlackFromBinary = "../plugins/slack/brain-slack";
     private const string DataVariable = "XDG_DATA_HOME";
     private const string DefaultData = ".local/share";
     private const string BrainDir = "brain";
@@ -49,16 +50,17 @@ internal static class ProcessEnv
             SkillFile: Path.Combine(ClaudeHome(), Rules),
             CodeSession: CodeSession(),
             CodeProject: CodeProject(),
-            Gmail: Gmail());
+            Gmail: Plugin(GmailFromBinary),
+            Slack: Plugin(SlackFromBinary));
     }
 
     /// <summary>
-    /// The brain-gmail plugin the installer builds into cache/plugins, beside the binary's cache/publish; null when it
-    /// is not built there.
+    /// The plugin the installer builds into cache/plugins, beside the binary's cache/publish, at
+    /// <paramref name="relative"/> from the binary; null when it is not built there.
     /// </summary>
-    private static string? Gmail()
+    private static string? Plugin(string relative)
     {
-        var plugin = FromBinary(GmailFromBinary);
+        var plugin = FromBinary(relative);
         if (!File.Exists(plugin))
         {
             return null;

@@ -240,6 +240,14 @@ The installer opens on every connection with a token file, also one install.json
 of one, its address or its project ID, it takes from the token file; opening writes nothing. A login writes the project
 ID into the token file. A connection whose client is kept never asks for a client again.
 
+## Slack
+
+The install builds [brain-slack](../src/plugins/slack/README.md), the read-only Slack server, into
+`cache/plugins/slack/brain-slack`, as it builds every plugin. The installer has no Slack section: log a workspace in and
+register it with the three commands of its [README](../src/plugins/slack/README.md#log-in-a-workspace). The token stays
+in `${XDG_CONFIG_HOME:-~/.config}/brain/slack/<workspace>.json`, mode 0600 in a directory of mode 0700, outside every git
+repo. `brain uninstall` leaves it there.
+
 ## Uninstall
 
 `brain uninstall` reads the install record, says what it will undo and asks `Do you want to continue? [y/N]`; `--yes` answers yes. It removes every link brain
@@ -276,3 +284,4 @@ your config directory.
 - [search.md](search.md#the-embedding-model): the embedding model the install downloads.
 - [cli.md](cli.md#brain-uninstall): `brain uninstall`, with its flag.
 - [src/plugins/gmail/README.md](../src/plugins/gmail/README.md): the Gmail server.
+- [src/plugins/slack/README.md](../src/plugins/slack/README.md): the Slack server, with its login.

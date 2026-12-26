@@ -17,6 +17,9 @@ internal sealed class GmailException : Exception
     {
     }
 
+    /// <summary>The failure of <paramref name="message"/> that <paramref name="inner"/> caused.</summary>
+    public static GmailException Because(string message, Exception inner) => new(message, inner);
+
     /// <summary>The error code Google's token endpoint answered with, such as <c>invalid_grant</c>, or null.</summary>
     public string? GoogleError { get; init; }
 

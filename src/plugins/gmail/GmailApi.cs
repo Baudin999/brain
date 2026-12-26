@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using Brain.PluginKit;
 
 namespace Brain.Gmail;
 
@@ -130,7 +131,7 @@ internal sealed class GmailApi(HttpClient http, AccessTokens tokens)
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(Base + path));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await tokens.Current(cancel).ConfigureAwait(false));
         var reaching = $"Gmail for account {tokens.Account.Name}";
-        return await Unreachable.Told(reaching, () => http.SendAsync(request, cancel), cancel).ConfigureAwait(false);
+        return await Unreachable.Told(reaching, () => http.SendAsync(request, cancel), GmailException.Because, cancel).ConfigureAwait(false);
     }
 
     private async Task<JsonDocument> Read(HttpResponseMessage response, string path, CancellationToken cancel)

@@ -25,7 +25,8 @@ bin/brain            launcher for the CLI; runs cache/publish/brain
 harness/             the Claude Code harness: CLAUDE.md, settings.json, hooks/, skills/, agents/; the CLI carries it
 src/Brain/           the CLI, C# on .NET 10
 src/installer/       brain's installer: the window that builds brain and its plugins and installs them
-src/plugins/         plugins, each built beside the CLI, such as gmail, the read-only Gmail MCP server
+src/plugins/         plugins, each built beside the CLI: gmail and slack, the read-only Gmail and Slack MCP servers
+src/PluginKit/       what the plugins share: the private files their logins are kept in
 tests/Brain.Tests/   xUnit tests; temp dirs only, never the real graph
 tests/run.sh         the gate
 tests/drill.sh       the wipe drill: clones this repo, installs it into temp dirs, checks the result
@@ -183,7 +184,8 @@ An edge is a line `- rel -> target` under a node's `## Edges`. Its targets:
 - `<name>:slug` names a node of a project registered in `projects.tsv`. Personal and global nodes use it, never
   `project:`.
 - `session:`, `file:` and `url:` are typed refs to things that are not nodes.
-- `<scheme>:<id>` names a document of a connector registered in `connectors.tsv`, such as `gmail-work:<thread-id>`.
+- `<scheme>:<id>` names a document of a connector registered in `connectors.tsv`, such as `gmail-work:<thread-id>` or
+  `slack-mstr:<channel-id>/<thread-ts>`.
 - A `commit:` target is refused.
 
 [`brain link`](cli.md#brain-link) adds an edge between two nodes that already exist and lands at once, with no yes.

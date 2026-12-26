@@ -317,7 +317,8 @@ run_installer "$tmp/install.log" install.sh --permission-mode acceptEdits --repl
 grep -q "$(basename "${model_files[0]}") does not match its pinned SHA-256" "$tmp/install.log" || fail "install did not refuse a model with the wrong hash"
 [[ ! -e "$clone/$model_dir" && ! -e "$clone/$model_dir.part" ]] || fail "install kept a model with the wrong hash"
 grep -q '^building   brain and its plugins, JIT$' "$tmp/install.log" || fail "install did not build brain JIT"
-[[ -x "$clone/cache/publish/brain" && -x "$clone/cache/plugins/gmail/brain-gmail" ]] || fail "install did not build brain and the Gmail plugin"
+[[ -x "$clone/cache/publish/brain" && -x "$clone/cache/plugins/gmail/brain-gmail" && -x "$clone/cache/plugins/slack/brain-slack" ]] ||
+    fail "install did not build brain and the Gmail and Slack plugins"
 choices="$XDG_CONFIG_HOME/brain/install.json"
 [[ "$(jq -r '.mode, .aot, .keepClaudeMd' "$choices" | tr '\n' ' ')" == 'acceptEdits false false ' ]] || fail "install did not store its choices: $(cat "$choices")"
 

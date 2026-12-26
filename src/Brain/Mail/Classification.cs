@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Brain.Models;
+using Brain.Plugins;
 
 namespace Brain.Mail;
 
@@ -71,7 +72,7 @@ internal sealed record Classification(bool Alert, string Category, string Summar
             return null;
         }
 
-        var line = MailText.Line(summary.GetString()!);
+        var line = OutsideText.Line(summary.GetString()!);
         if (line.Length == 0 || line.Length > MaxSummary)
         {
             return null;

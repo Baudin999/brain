@@ -1,6 +1,6 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Brain.PluginKit;
 
 namespace Brain.Gmail;
 
@@ -23,49 +23,23 @@ internal sealed partial class AccountJson : JsonSerializerContext;
 /// </summary>
 internal sealed class AccountStore
 {
-    private const string Extension = ".json";
-    private const UnixFileMode PrivateFile = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-    private const UnixFileMode PrivateDir = PrivateFile | UnixFileMode.UserExecute;
+    private readonly PrivateFiles files;
 
-    public AccountStore(string directory) => Directory = directory;
+    public AccountStore(string directory) => files = new PrivateFiles(directory);
 
-    public string Directory { get; }
+    public string Directory => files.Directory;
 
     /// <summary>The store under <c>${XDG_CONFIG_HOME:-~/.config}/brain-gmail</c>.</summary>
-    public static AccountStore ForUser()
-    {
-        var config = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
-        if (string.IsNullOrEmpty(config))
-        {
-            config = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config");
-        }
-
-        return new AccountStore(Path.Combine(config, "brain-gmail"));
-    }
+    public static AccountStore ForUser() => new(PrivateFiles.UnderConfig("brain-gmail"));
 
     public string PathOf(Account account)
     {
         ArgumentNullException.ThrowIfNull(account);
-        return Path.Combine(Directory, account.Name + Extension);
+        return files.PathOf(account.Name);
     }
 
     /// <summary>The name of every account with a file, a client kept before its login included, sorted.</summary>
-    public IReadOnlyList<string> Names()
-    {
-        if (!System.IO.Directory.Exists(Directory))
-        {
-            return [];
-        }
-
-        var names = new List<string>();
-        foreach (var file in System.IO.Directory.EnumerateFiles(Directory, "*" + Extension))
-        {
-            names.Add(Path.GetFileNameWithoutExtension(file));
-        }
-
-        names.Sort(StringComparer.Ordinal);
-        return names;
-    }
+    public IReadOnlyList<string> Names() => files.Names();
 
     /// <summary>True when <paramref name="account"/> is logged in: its file holds a refresh token.</summary>
     public bool Has(Account account) => !string.IsNullOrEmpty(Peek(account)?.RefreshToken);
@@ -128,18 +102,8 @@ internal sealed class AccountStore
     /// <summary>Writes the account's login whole, mode 0600 in a directory of mode 0700, in place of what it held.</summary>
     public void Save(Account account, StoredAccount stored)
     {
-        var path = PathOf(account);
-        CreatePrivateDirectory();
-        var temp = path + "." + Environment.ProcessId.ToString(CultureInfo.InvariantCulture) + ".tmp";
-        try
-        {
-            WritePrivate(temp, JsonSerializer.Serialize(stored, AccountJson.Default.StoredAccount));
-            File.Move(temp, path, overwrite: true);
-        }
-        finally
-        {
-            File.Delete(temp);
-        }
+        ArgumentNullException.ThrowIfNull(account);
+        files.Write(account.Name, JsonSerializer.Serialize(stored, AccountJson.Default.StoredAccount));
     }
 
     private static StoredAccount? Read(string path)
@@ -152,29 +116,5 @@ internal sealed class AccountStore
         {
             return null;
         }
-    }
-
-    private void CreatePrivateDirectory()
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            System.IO.Directory.CreateDirectory(Directory);
-            return;
-        }
-
-        System.IO.Directory.CreateDirectory(Directory, PrivateDir);
-        File.SetUnixFileMode(Directory, PrivateDir);
-    }
-
-    private static void WritePrivate(string path, string text)
-    {
-        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows())
-        {
-            options.UnixCreateMode = PrivateFile;
-        }
-
-        using var writer = new StreamWriter(path, options);
-        writer.Write(text);
     }
 }

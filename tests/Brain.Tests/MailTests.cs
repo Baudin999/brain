@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Brain.Mail;
+using Brain.Plugins;
 
 namespace Brain.Tests;
 
@@ -140,7 +141,7 @@ public sealed class MailTests : IDisposable
     [Fact]
     public void ControlAndFormatCharactersOfMailNeverReachTheTerminal()
     {
-        Assert.Equal("[2JPay now evil", MailText.Line("\u001b[2JPay\r\n now\u202e evil\u0007"));
+        Assert.Equal("[2JPay now evil", OutsideText.Line("\u001b[2JPay\r\n now\u202e evil\u0007"));
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Brain.Models;
+using Brain.Plugins;
 
 namespace Brain.Mail;
 
@@ -51,7 +52,7 @@ internal static class MailClassifier
         var classification = Classification.Parse(answer);
         if (classification is null)
         {
-            var quoted = MailText.Line(answer);
+            var quoted = OutsideText.Line(answer);
             if (quoted.Length > MaxQuotedAnswer)
             {
                 quoted = quoted[..MaxQuotedAnswer] + "…";
@@ -75,10 +76,10 @@ internal static class MailClassifier
         foreach (var message in read)
         {
             prompt.AppendLine("--- message");
-            prompt.Append("from: ").AppendLine(MailText.Line(message.From));
-            prompt.Append("to: ").AppendLine(MailText.Line(message.To));
-            prompt.Append("date: ").AppendLine(MailText.Line(message.Date));
-            prompt.Append("subject: ").AppendLine(MailText.Line(message.Subject));
+            prompt.Append("from: ").AppendLine(OutsideText.Line(message.From));
+            prompt.Append("to: ").AppendLine(OutsideText.Line(message.To));
+            prompt.Append("date: ").AppendLine(OutsideText.Line(message.Date));
+            prompt.Append("subject: ").AppendLine(OutsideText.Line(message.Subject));
             prompt.AppendLine();
             prompt.AppendLine(Cut(message.Body));
         }
