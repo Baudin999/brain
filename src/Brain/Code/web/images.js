@@ -162,7 +162,7 @@ export function readThumbs() {
   const explorer = state.explorer;
   if (!explorer) return;
   const host = document.getElementById('app');
-  for (const path of fileExplorerUnseen(explorer, host).slice(0, THUMB_READS - thumbReads)) {
+  for (const path of fileExplorerUnseen(explorer, host, THUMB_READS - thumbReads)) {
     thumbReads++;
     readImage(path)
       .then((image) => thumbnailOf(dataUrlOf(image)))

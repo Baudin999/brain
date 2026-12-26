@@ -107,13 +107,15 @@ export function fileExplorerColumns(root) {
   return level.length;
 }
 
-// The paths of the images drawn in view under root that have no thumbnail and were not asked for, now marked asked.
-export function fileExplorerUnseen(explorer, root) {
+// The first few paths, at most limit, of the images drawn in view under root that have no thumbnail and were not asked
+// for, now marked asked. One left out stays unasked, so the next call names it.
+export function fileExplorerUnseen(explorer, root, limit) {
   const grid = root.querySelector('.file-explorer-grid');
   if (!grid) return [];
   const view = grid.getBoundingClientRect();
   const unseen = [];
   for (const tile of grid.querySelectorAll('.file-explorer-tile[data-kind="image"]')) {
+    if (unseen.length >= limit) break;
     const path = tile.dataset.path;
     if (explorer.thumbs.has(path) || explorer.asked.has(path)) continue;
     const box = tile.getBoundingClientRect();

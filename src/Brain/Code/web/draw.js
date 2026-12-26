@@ -107,6 +107,7 @@ function sessionActions() {
     ending: isEnding,
     stats: { shown: state.settings.stats, read: state.stats.get(state.selected) ?? null, totals: state.settings.totals },
     onTotals: setTotals,
+    onStats: toggleStats,
   };
 }
 

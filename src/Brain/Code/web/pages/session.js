@@ -36,11 +36,11 @@ function foldView(session, { folded, onFold, onEndProcess, ending }) {
   return processFoldView(shown, { onToggle: () => onFold(session), onStop: (job) => onEndProcess(session, job) });
 }
 
-// The session in view, its conversation, and the agents it sent, with its statistics panel over them while it shows; onAgent(tool) opens an agent by the id of its call.
+// The session in view, its conversation, and the agents it sent, with its statistics panel over the top of its conversation while it shows; onAgent(tool) opens an agent by the id of its call.
 export function sessionPage(session, conversation, agents, actions) {
   const {
     onAgent, onCall, selected, kinds, onSend, onInterrupt, stopping, confirm, onConfirm, onKeep, onClose, onAnswer, answering,
-    onShowQuestion, away, onToEnd, onExplore, onChange, shows, stats, onTotals,
+    onShowQuestion, away, onToEnd, onExplore, onChange, shows, stats, onTotals, onStats,
   } = actions;
   const questionView = (asked) => sessionQuestionView(session, asked, actions);
   const executeView = (executed) => sessionCommandsView(session, executed, actions);
@@ -57,10 +57,10 @@ export function sessionPage(session, conversation, agents, actions) {
       </div>
       <p class="code-head-meta" title=${session.id}>${session.cwd}</p>
     </header>
-    ${stats.shown ? statsPanelView(stats.read, stats.totals, { onTotals }) : nothing}
     <div class="code-body">
       <div class="code-talk">
         <div class="code-frame">
+          ${stats.shown ? statsPanelView(stats.read, stats.totals, { onTotals, onClose: onStats }) : nothing}
           <section id="conversation" class="code-scroll" aria-label="Conversation">
             ${conversationView(conversation, agents, { onAgent, onCall, selected, kinds, questions, questionView, executes, executeView })}
             ${conversation.found || session.problem ? nothing : html`<p class="code-none">Nothing said yet.</p>`}

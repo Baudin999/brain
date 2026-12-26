@@ -163,7 +163,7 @@ function demoTab(cls, attrs = {}) {
   return h('button', { class: cls, type: 'button', tabindex: '-1', ...attrs }, 'Fold.cs');
 }
 
-// A closable tab: the tab and its close control.
+// A closable tab: the tab with its close control inside, a curved tab of a row.
 function demoTabGroup(attrs = {}, closeAttrs = {}) {
   return h(
     'span',
@@ -1033,7 +1033,8 @@ function componentsView() {
       stateRow('with its close', [
         ['rest', demoTabGroup()],
         ['current', demoTabGroup({ 'aria-current': 'true' })],
-        ['close hover', demoTabGroup({}, { 'data-hover': true })],
+        ['hovered', demoTabGroup({ 'data-hover': true })],
+        ['close hover', demoTabGroup({ 'aria-current': 'true' }, { 'data-hover': true })],
         ['close focus', demoTabGroup({}, { 'data-focus': true })],
       ]),
       stateRow('vertical, a tab of the strip', [...tabStates('tab vertical'), ['pressed, a toggle on', demoTab('tab vertical', { 'aria-pressed': 'true' })]])),

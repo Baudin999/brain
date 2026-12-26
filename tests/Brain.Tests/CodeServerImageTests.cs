@@ -264,6 +264,39 @@ public sealed partial class CodeServerTests
     }
 
     /// <summary>
+    /// The window in a real browser: a folder of more images than the explorer reads at once, as a run of screenshots
+    /// is, shows every thumbnail, none left blank.
+    /// </summary>
+    [WindowFact]
+    public async Task TheExplorerShowsEveryThumbnailOfALongFolder()
+    {
+        const int shots = 14;
+        for (var at = 1; at <= shots; at++)
+        {
+            await File.WriteAllBytesAsync(Path.Combine(Pictures(), $"shot-{at:00}.png"), Convert.FromBase64String(Pixel)).ConfigureAwait(false);
+        }
+
+        var window = await Headless.Open(windows[0], Path.Combine(brain.Root, "chromium")).ConfigureAwait(false);
+        try
+        {
+            await window.Until("document.querySelector('.code-new') !== null", "true").ConfigureAwait(false);
+            await StartSession().ConfigureAwait(false);
+            await window.Until("document.querySelector('.code-session')?.getAttribute('aria-current')", "true").ConfigureAwait(false);
+
+            // Zoomed out, so many tiles are in view at once, more than the explorer reads at a time.
+            await window.Eval("document.documentElement.style.zoom = '0.3'").ConfigureAwait(false);
+            await window.Eval("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'π', code: 'KeyP', altKey: true, bubbles: true }))").ConfigureAwait(false);
+            await window.Until("document.querySelector('.file-explorer-path')?.textContent", Pictures()).ConfigureAwait(false);
+            await window.Until("String(document.querySelectorAll('.file-explorer-tile[data-kind=\"image\"] .file-explorer-image').length)", shots.ToString(System.Globalization.CultureInfo.InvariantCulture)).ConfigureAwait(false);
+            Assert.True(window.Exceptions.Count == 0, string.Join('\n', window.Exceptions));
+        }
+        finally
+        {
+            await window.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
     /// The window in a real browser: an image a tool's result carries, as a Read of an image file gives back, is no part
     /// of the conversation's flow; a click on the call shows it as a thumbnail in the information panel, and a click on
     /// that opens it in the image viewer.

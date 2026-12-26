@@ -129,12 +129,17 @@ button.chip:is(:hover, [data-hover]):not(:disabled) { background: var(--select);
 .row.menu:is(:focus, [data-focus]) { background: var(--select); outline: none; }
 
 /* The tab: one of a row of choices where one is current, as an editor's tabs, the one component of every tab in the
-   app. Horizontal it sits in a row across the top of a pane; hovered it takes the select color, a data-focus attribute draws the focus ring the keys give so the Stylebook can show it,
-   and the current one is bold on the select color with a bar of the accent along its foot. A
-   closable tab sits in a tab group with its close control, the tab's close, after it. Vertical it is a tab of a window's
-   strip, its label turned a quarter left to read upward, its bar along its inner edge; on a narrow window the strip
-   lies flat and so does its tab. A tab that toggles, rather than picks, is pressed while it is on, and is bold with the
-   bar but has no select color. A tab's label keeps to one line. */
+   app. Horizontal it sits in a row across the top of a pane; hovered it takes the select color, a data-focus attribute
+   draws the focus ring the keys give so the Stylebook can show it, and the current one is bold on the select color with
+   a bar of the accent along its foot. Vertical it is a tab of a window's strip, its label turned a quarter left to read
+   upward, its bar along its inner edge; on a narrow window the strip lies flat and so does its tab. A tab that toggles,
+   rather than picks, is pressed while it is on, and is bold with the bar but has no select color. A tab's label keeps
+   to one line.
+
+   A closable tab sits in a tab group, a real tab of a row of tabs, .tabs: its top corners are curved, and the current
+   one is the paper of the pane under the row, joined to it, with a curved flare where it meets the row's line, as in a
+   browser. Its close control, the tab's close, sits inside it as a small cross that shows while the tab is hovered,
+   focused or current. */
 
 .tab {
   display: flex;
@@ -159,11 +164,58 @@ button.chip:is(:hover, [data-hover]):not(:disabled) { background: var(--select);
 .tab:is([aria-current="true"], [aria-pressed="true"]) { color: var(--ink); font-weight: 600; }
 .tab:is([aria-current="true"], [aria-pressed="true"])::before { content: ""; position: absolute; inset: auto var(--sp-2) 0; height: 2px; border-radius: var(--radius-1); background: var(--accent, var(--focus)); }
 .tab:disabled { opacity: .45; cursor: default; }
-.tabs { display: flex; flex: none; overflow-x: auto; border-bottom: 1px solid var(--rule); background: var(--canvas); }
-.tab-group { display: flex; align-items: center; flex: none; max-width: 16rem; }
-.tab-group > .tab { overflow: hidden; text-overflow: ellipsis; }
-.tab-close { border: 0; border-radius: var(--radius-2); background: none; padding: 0 var(--sp-2); color: var(--muted); font-size: var(--text-2); cursor: pointer; }
+
+.tabs {
+  display: flex;
+  align-items: flex-end;
+  flex: none;
+  overflow-x: auto;
+  padding: var(--sp-1) var(--sp-2) 0;
+  background: linear-gradient(var(--rule), var(--rule)) bottom / 100% 1px no-repeat var(--canvas);
+}
+
+.tab-group {
+  --flare: var(--radius-3);
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  max-width: 16rem;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: var(--radius-3) var(--radius-3) 0 0;
+}
+
+.tab-group > .tab { flex: 1; overflow: hidden; text-overflow: ellipsis; border-radius: var(--radius-3) 0 0 0; padding: var(--sp-2) var(--sp-1) var(--sp-2) var(--sp-3); }
+.tab-group > .tab:is(:hover, [data-hover]):not(:disabled), .tab-group > .tab[aria-current="true"] { background: none; }
+.tab-group > .tab[aria-current="true"]::before { content: none; }
+.tab-group:is(:hover, :has(> .tab[data-hover])) { background: var(--select); }
+.tab-group:has(> .tab[aria-current="true"]) { z-index: 1; border-color: var(--rule); background: var(--paper); }
+.tab-group:has(> .tab[aria-current="true"])::before,
+.tab-group:has(> .tab[aria-current="true"])::after { content: ""; position: absolute; bottom: 0; width: var(--flare); height: var(--flare); }
+.tab-group:has(> .tab[aria-current="true"])::before { left: calc(1px - var(--flare)); background: radial-gradient(circle at 0 0, transparent calc(var(--flare) - 1px), var(--rule) calc(var(--flare) - 1px) var(--flare), var(--paper) var(--flare)); }
+.tab-group:has(> .tab[aria-current="true"])::after { right: calc(1px - var(--flare)); background: radial-gradient(circle at 100% 0, transparent calc(var(--flare) - 1px), var(--rule) calc(var(--flare) - 1px) var(--flare), var(--paper) var(--flare)); }
+
+.tab-close {
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-right: var(--sp-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  padding: 0;
+  color: var(--muted);
+  font-size: var(--text-2);
+  line-height: 1;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.tab-group:is(:hover, :focus-within, :has(> .tab:is([aria-current="true"], [data-hover]))) > .tab-close, .tab-close[data-focus] { opacity: 1; }
 .tab-close:is(:hover, [data-hover]) { background: var(--select); color: var(--ink); }
+.tab-group:has(> .tab[aria-current="true"]) > .tab-close:is(:hover, [data-hover]) { background: var(--canvas); }
 .tab-close[data-focus] { outline: 2px solid var(--focus); outline-offset: 2px; }
 .tab.vertical { width: 100%; writing-mode: vertical-rl; transform: rotate(180deg); padding: var(--sp-3) 0; }
 .tab.vertical:is([aria-current="true"], [aria-pressed="true"])::before { inset: var(--sp-1) 0 var(--sp-1) auto; width: 3px; height: auto; }

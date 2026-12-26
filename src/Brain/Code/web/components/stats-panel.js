@@ -1,7 +1,9 @@
 // The statistics panel of a session: what using brain cost it, read from the transcripts of the open agent and every
 // agent it sent. A session is all of them. Under its head the session's totals, then either how the tokens split into
 // what the cache served, what it stored, what was new and what the agents wrote (together), or each agent's share of
-// them (apart), and last the quota. Each part is a usage component of the shared stylebook, which brain's window draws
+// them (apart), and last the quota. The panel is an overlay the Statistics control of the view strip opens and closes:
+// it floats over the top of the session's conversation, within its column, so neither the composer nor the workspace
+// is ever under it. Each part is a usage component of the shared stylebook, which brain's window draws
 // its overviews with too. No money is shown. Drawn from what the server says.
 import { html } from '/lit-html.js';
 import { usageBarView } from '/components/usage-bar.js';
@@ -27,8 +29,8 @@ function agentsView(stats) {
 }
 
 // stats is the server's { total, agents, quota }, or null before it was read; totals is 'together' or 'apart', and
-// onTotals(totals) saves the choice.
-export function statsPanelView(stats, totals, { onTotals }) {
+// onTotals(totals) saves the choice and onClose() closes the panel.
+export function statsPanelView(stats, totals, { onTotals, onClose }) {
   const switcher = TOGETHER_APART.map((one) => html`<button aria-pressed=${String(totals === one.id)} @click=${() => onTotals(one.id)}>${one.label}</button>`);
   let body = html`<p class="stats-reading">Reading the transcripts.</p>`;
   if (stats) {
@@ -46,6 +48,7 @@ export function statsPanelView(stats, totals, { onTotals }) {
         <h2 class="stats-title">Statistics</h2>
         <span class="stats-sub">the open agent and every agent it sent</span>
         <div class="segmented" role="group" aria-label="Statistics shown">${switcher}</div>
+        <button class="icon stats-close" type="button" title="Close the statistics" aria-label="Close the statistics" @click=${onClose}>×</button>
       </header>
       ${body}
     </section>
