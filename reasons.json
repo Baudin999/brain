@@ -1373,11 +1373,11 @@
       "id": "0000178",
       "check": "control-coupling",
       "symbol": "brain::Brain.Code.Transcript.From(int, string, CodeLive)",
-      "fingerprint": "32500bc2c1763dbf91925ce4cfa20188fe0a8e845d0987ff561df593ce5230c9",
+      "fingerprint": "b3c531dc47c5408eb6aa9d50a6ca895dd38ede7ae43d4ac4c90007a862a861f7",
       "value": 1,
       "resolution": {
-        "reason": "from is the cursor of an incremental read, the number of events the window already holds, not a mode: the method returns the events past it, as a tail does.",
-        "fingerprint": "32500bc2c1763dbf91925ce4cfa20188fe0a8e845d0987ff561df593ce5230c9",
+        "reason": "The from parameter is a position in the event list, the point the window has read up to; From is a read of a tail, so the caller names where the tail starts and there is no second behaviour to choose.",
+        "fingerprint": "b3c531dc47c5408eb6aa9d50a6ca895dd38ede7ae43d4ac4c90007a862a861f7",
         "value": 1
       }
     },

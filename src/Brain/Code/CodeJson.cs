@@ -76,7 +76,8 @@ internal sealed record CodeEvent(
 /// <c>Generation</c>: the window sends it back, and a <c>From</c> of 0 under a new generation means the window's events
 /// are to be read again from the start. Whether an agent it sent runs is the session's agents' to say, as
 /// <see cref="CodeSent"/>. <c>Live</c> is the text the session's own agent is writing now, until it is an event of the
-/// conversation; an agent's conversation has none. <c>Queued</c> is the user's words the session's claude has not taken yet.
+/// conversation; an agent's conversation has none. <c>Queued</c> is the user's words the session's claude has not
+/// taken yet.
 /// </summary>
 internal sealed record CodeConversation(int From, IReadOnlyList<CodeEvent> Events, bool Found, string? Generation = null)
 {

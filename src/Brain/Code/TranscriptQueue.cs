@@ -1,11 +1,11 @@
 namespace Brain.Code;
 
 /// <summary>
-/// The words the user said that the session's claude has not taken yet, from the <c>queue-operation</c> lines Claude Code
-/// writes into its transcript: <c>enqueue</c> with the words, the moment they come in on its input while a turn runs, then
-/// <c>dequeue</c> when the next turn takes the oldest, or <c>remove</c> with the words, when the running turn absorbs
-/// them, which then stand as a <c>queued_command</c> attachment, or when they were given to an agent. Words that are no
-/// user's, as a notification the harness queued, open with a tag and are never listed.
+/// The words the user said that the session's claude has not taken yet, from the <c>queue-operation</c> lines Claude
+/// Code writes into its transcript: <c>enqueue</c> with the words, the moment they come in on its input while a turn
+/// runs, then <c>dequeue</c> when the next turn takes the oldest, or <c>remove</c> with the words, when the running
+/// turn absorbs them, which then stand as a <c>queued_command</c> attachment, or when they were given to an agent.
+/// Words that are no user's, as a notification the harness queued, open with a tag and are never listed.
 /// </summary>
 internal sealed class TranscriptQueue
 {
@@ -49,7 +49,18 @@ internal sealed class TranscriptQueue
 
     private CodeEvent? Removed(QueueLine operation)
     {
-        if (!entries.Remove(operation.Words) || operation.Words.StartsWith('<') || operation.WasTaken)
+        var removed = entries.Remove(operation.Words);
+        if (!removed)
+        {
+            return null;
+        }
+
+        if (operation.Words.StartsWith('<'))
+        {
+            return null;
+        }
+
+        if (operation.WasTaken)
         {
             return null;
         }

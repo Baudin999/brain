@@ -86,12 +86,8 @@ internal sealed partial class Transcript(string path)
             }
 
             var waiting = queue.Waiting;
-            if (waiting.Count == 0)
-            {
-                return new CodeConversation(start, events[start..], Found: true, generation) { Live = writing };
-            }
-
-            return new CodeConversation(start, events[start..], Found: true, generation) { Live = writing, Queued = waiting };
+            IReadOnlyList<string>? queued = waiting.Count > 0 ? waiting : null;
+            return new CodeConversation(start, events[start..], Found: true, generation) { Live = writing, Queued = queued };
         }
     }
 
@@ -361,7 +357,10 @@ internal sealed partial class Transcript(string path)
         }
     }
 
-    /// <summary>The events of a line that is no message: another agent's message, or the words a running turn absorbed. Null for any other line.</summary>
+    /// <summary>
+    /// The events of a line that is no message: another agent's message, or the words a running turn absorbed. Null for
+    /// any other line.
+    /// </summary>
     private static List<CodeEvent>? Standalone(JsonElement root, DateTimeOffset? at)
     {
         if (Peer(root, at) is { } peer)
@@ -379,8 +378,8 @@ internal sealed partial class Transcript(string path)
 
     /// <summary>
     /// The user's words a running turn absorbed: a <c>queued_command</c> attachment whose origin is the user's, or
-    /// none, as the words came in on claude's input. Claude Code writes no user line for them. A notification or another
-    /// agent's message queued the same way is no words of his.
+    /// none, as the words came in on claude's input. Claude Code writes no user line for them. A notification or
+    /// another agent's message queued the same way is no words of his.
     /// </summary>
     private static List<CodeEvent> Absorbed(JsonElement root)
     {
