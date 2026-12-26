@@ -3,9 +3,9 @@ using System.Globalization;
 namespace Brain.Serving;
 
 /// <summary>
-/// What the Explorer tab reads: a node with the edges in and out of it, each with its
-/// weight and the day it was last travelled, and the day the node was last opened. It only reads: a search or a look
-/// here never opens a node and never travels an edge, so no date or weight changes.
+/// Reads a node with the edges in and out of it, each with its weight and the day it was last travelled, and the day
+/// the node was last opened. It only reads: it never opens a node and never travels an edge, so no date or weight
+/// changes.
 /// </summary>
 internal static class Explorer
 {

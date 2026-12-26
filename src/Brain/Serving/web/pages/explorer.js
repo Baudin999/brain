@@ -1,7 +1,7 @@
 // The Explorer: the knowledge base's main tool. The user searches the graph on a wide canvas, clicks a hit to read the
-// node in full, and sees a map of it: its edges in above the node and its edges out below it, each with its relation, its weight
-// and the day it was last travelled, and the day the node was last opened. Clicking a neighbour on the map selects it in
-// turn.
+// node in full, and sees a map of it: its edges in above the node and its edges out below it, each with its relation,
+// its weight and the day it was last travelled, and the day the node was last opened. Clicking a neighbour on the map
+// selects it in turn.
 //
 // The search is the one ranking engine, over the scope the project focus names. Searching and looking are reading: the
 // page never opens a node and never travels an edge, so no date or weight moves because the user looked. This slice only
