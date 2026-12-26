@@ -26,7 +26,7 @@ internal static class ScopePlaces
     /// project of projects.tsv, or project for the one in effect. Refuses a name that is none of them and a place that
     /// cannot hold the folder.
     /// </summary>
-    // navarone: 0000311
+    // navarone: 0000343
     public static ScopePlace Named(BrainEnv env, string name, string folder)
     {
         var place = name switch

@@ -96,7 +96,7 @@ internal sealed class PruneQueue
     /// Keeps the candidate <paramref name="slug"/> in <paramref name="mode"/>, for now or don't nag for the scope's
     /// months, in place of any keep it had, and commits the keeps.
     /// </summary>
-    // navarone: 0000310
+    // navarone: 0000342
     public PruneState Keep(string slug, string mode)
     {
         if (!PruneKeep.IsMode(mode))

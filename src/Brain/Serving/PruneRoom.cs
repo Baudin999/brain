@@ -68,7 +68,7 @@ internal sealed class PruneRoom(BrainEnv env, TimeProvider time)
     /// candidate, its reason and what was said about it before. Talking about one candidate stops every prune agent of
     /// another that is idle.
     /// </summary>
-    // navarone: 0000308
+    // navarone: 0000341
     public PruneChatView Say(PruneSayRequest request)
     {
         var text = request.Text?.Trim() ?? string.Empty;

@@ -63,7 +63,6 @@ export const app = {
   openContextMenu,
   contextMenuKey,
   doc,
-  focus,
   setFocus,
   toggleSide,
   phaseView,

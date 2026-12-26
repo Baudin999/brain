@@ -1,5 +1,5 @@
 {
-  "granted": 339,
+  "granted": 343,
   "problems": [
     {
       "id": "0000001",
@@ -197,12 +197,12 @@
       "id": "0000027",
       "check": "cyclomatic",
       "symbol": "brain::Brain.Serving.ReviewServer.Api(HttpListenerRequest, HttpListenerResponse, string, string)",
-      "fingerprint": "982b04d744fe0cd017f2b60c9681a3687a237763c7d4bc3436d9e76e3d366845",
-      "value": 157,
+      "fingerprint": "58cd8bd30dcd08ee42127d68d5a7d34186345658e2b0a033e4846c72e1749bd0",
+      "value": 159,
       "resolution": {
-        "reason": "ReviewServer.Api is one switch over every route of the window, so each new route adds a path. The fix is a route table keyed by method and path, or one dispatch per prefix (conversation, chat, settings), each handler small. The user adds: No, deliver the button. brain maintenance added four routes, /api/ask and the installer\u0027s GET and armed POST, whose work is in Ask() and StartInstaller(), taking it to cyclomatic 154, cognitive 109. The Explorer adds one route, /api/explore, whose work is in Explorer.Open, and a focus query on /api/search: cyclomatic 157, cognitive 111.",
-        "fingerprint": "982b04d744fe0cd017f2b60c9681a3687a237763c7d4bc3436d9e76e3d366845",
-        "value": 157
+        "reason": "ReviewServer.Api is one switch over every route of the window, so each new route adds a path. The fix is a route table keyed by method and path, or one dispatch per prefix, each handler small. The user adds: No, deliver the button. The Explorer took it to cyclomatic 157. Prune takes the per-prefix direction for its own calls: one case sends every /api/prune call to Prune(), which routes its five, so Api grows by that one case: cyclomatic 159, cognitive 112.",
+        "fingerprint": "58cd8bd30dcd08ee42127d68d5a7d34186345658e2b0a033e4846c72e1749bd0",
+        "value": 159
       }
     },
     {
@@ -345,12 +345,12 @@
       "id": "0000050",
       "check": "cognitive",
       "symbol": "brain::Brain.Serving.ReviewServer.Api(HttpListenerRequest, HttpListenerResponse, string, string)",
-      "fingerprint": "982b04d744fe0cd017f2b60c9681a3687a237763c7d4bc3436d9e76e3d366845",
-      "value": 111,
+      "fingerprint": "58cd8bd30dcd08ee42127d68d5a7d34186345658e2b0a033e4846c72e1749bd0",
+      "value": 112,
       "resolution": {
-        "reason": "Same switch as 0000027: ReviewServer.Api reads every route of the window, and each route adds a case. brain maintenance added four routes (cognitive 109). The Explorer adds /api/explore, whose work is in Explorer.Open, and a focus query on /api/search: cognitive 111. The fix is the route table named in 0000027.",
-        "fingerprint": "982b04d744fe0cd017f2b60c9681a3687a237763c7d4bc3436d9e76e3d366845",
-        "value": 111
+        "reason": "Same switch as 0000027: ReviewServer.Api reads every route of the window, and each route adds a case. The Explorer took it to cognitive 111; Prune adds one case that hands its five calls to Prune(), its own dispatch: cognitive 112. The fix is the route table named in 0000027.",
+        "fingerprint": "58cd8bd30dcd08ee42127d68d5a7d34186345658e2b0a033e4846c72e1749bd0",
+        "value": 112
       }
     },
     {
@@ -914,14 +914,6 @@
       }
     },
     {
-      "id": "0000123",
-      "check": "control-coupling",
-      "symbol": "brain::Brain.Conversations.ConversationPlaces.Named(BrainEnv, string)",
-      "fingerprint": "f863c4efbbf4ee2d5109c85f4c9a3d4493d2ed39e4fd18422ef6ad68aae17584",
-      "value": 1,
-      "resolution": null
-    },
-    {
       "id": "0000124",
       "check": "control-coupling",
       "symbol": "brain::Brain.EdgeLinker.Target(Graph, PlacedNode, string, bool)",
@@ -1393,11 +1385,11 @@
       "id": "0000182",
       "check": "lcom4",
       "symbol": "brain::Brain.Serving.WebCalls",
-      "fingerprint": "e0d0fc0d4945708434b40395dddd9c82ca3c81492028be2061679e1d6ccb979d",
+      "fingerprint": "ce3a315aed66aa0fc270909dca2c515b1aaf45fdc6772b979ebe1df358c577d6",
       "value": 2,
       "resolution": {
-        "reason": "WebCalls is the HTTP every server of brain speaks, as one boundary: answering a request with its headers and refusals, and reading its body. Read and Body share no field with the senders because the class has none; splitting the reading from the answering would give each server two imports for one wire. This change only lets a server name its page\u0027s policy.",
-        "fingerprint": "e0d0fc0d4945708434b40395dddd9c82ca3c81492028be2061679e1d6ccb979d",
+        "reason": "WebCalls is the HTTP every server of brain speaks, as one boundary: answering a request with its headers and refusals, and reading its body. Read and Body share no field with the senders because the class has none; splitting the reading from the answering would give each server two imports for one wire. This change adds Sending, the one sender that answers a view or refuses it with a status, which Reading now calls.",
+        "fingerprint": "ce3a315aed66aa0fc270909dca2c515b1aaf45fdc6772b979ebe1df358c577d6",
         "value": 2
       }
     },
@@ -2373,11 +2365,11 @@
       "id": "0000303",
       "check": "split-complexity",
       "symbol": "brain::Brain.Serving.ReviewServer.Serve(WindowApp, CancellationToken)",
-      "fingerprint": "04a0043a09ed6a104161f68ffbd216c738bf28266e6d8022bdcd4d4f2ec00670",
+      "fingerprint": "5c21ee8c92c461c00b3562a44ebd636560398d239ba845a1b6508e3f91c13d5c",
       "value": 16,
       "resolution": {
-        "reason": "Serve reads the server\u0027s life top to bottom; each helper is a step with a name of its own. AdmitHanded() adds 2: a restart now hands one code per app, brain ui\u0027s and brain maintenance\u0027s, and the loop admits each, which is the handover, not Serve\u0027s own flow. Answers() adds 1 and RecordSessions() adds 3, and both predate this change: Answers is the port probe the restart waits on, RecordSessions the background refresh with its own error guard.",
-        "fingerprint": "04a0043a09ed6a104161f68ffbd216c738bf28266e6d8022bdcd4d4f2ec00670",
+        "reason": "Serve reads the server\u0027s life top to bottom; each helper is a step with a name of its own. This change adds prune.StopAll() beside chats.StopAll(), no decision. AdmitHanded() adds 2, the handover of one launch code per app; Answers() adds 1, the port probe the restart waits on; RecordSessions() adds 3, the background refresh with its own error guard. All three predate this change.",
+        "fingerprint": "5c21ee8c92c461c00b3562a44ebd636560398d239ba845a1b6508e3f91c13d5c",
         "value": 16
       }
     },
@@ -2702,6 +2694,54 @@
       "resolution": {
         "reason": "The parameter is the route the window asked for, a string from the request, not a flag a caller of ours sets. The switch is the table that says which method of WorkspaceGit does it.",
         "fingerprint": "9a4f2779241bf1211d706f43d163f218ce113de73d2f642bce92f15dda329605",
+        "value": 1
+      }
+    },
+    {
+      "id": "0000340",
+      "check": "cyclomatic",
+      "symbol": "brain::Brain.Serving.ReviewServer.Prune(HttpListenerRequest, HttpListenerResponse, string, string)",
+      "fingerprint": "038e1547e819c711c910e38fd64b05f709e0f551e6f17d2f9d0bbc047c24a66b",
+      "value": 25,
+      "resolution": {
+        "reason": "Prune() is the Prune tab\u0027s router, the per-prefix dispatch 0000027 asks for: one arm per call, the two reads, the three armed posts, and the refusals of a post with no origin or from a window not armed yet, as Api refuses them. The rest of its paths are each post\u0027s ?? throw for a body that does not read, the house form ChatChange uses; the work is in PruneRoom.",
+        "fingerprint": "038e1547e819c711c910e38fd64b05f709e0f551e6f17d2f9d0bbc047c24a66b",
+        "value": 25
+      }
+    },
+    {
+      "id": "0000341",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Serving.PruneRoom.Say(PruneSayRequest)",
+      "fingerprint": "eb3459d6ef06001d23b94283dfc474dab64310746250aba8a5df68dbacbe02c2",
+      "value": 18,
+      "resolution": {
+        "reason": "Say is guard, resolve, return; each helper is one concern of its own. Seed(...) adds 3: it writes the agent\u0027s first message, the scope\u0027s truth picked from three and the earlier talk only when there is one, and is static and pure. Start(PruneQueue, Node) adds 2: it builds the agent from the candidate, the reason when the algorithms still pick it, and the settings. TakeIdle(string) adds 4: it picks the idle agents of other candidates under the gate so Say stops them outside it. Inlined, Say would hold the seed\u0027s text and the agent\u0027s wiring in the HTTP path.",
+        "fingerprint": "eb3459d6ef06001d23b94283dfc474dab64310746250aba8a5df68dbacbe02c2",
+        "value": 18
+      }
+    },
+    {
+      "id": "0000342",
+      "check": "control-coupling",
+      "symbol": "brain::Brain.Pruning.PruneQueue.Keep(string, string)",
+      "fingerprint": "3e7cd5de03bc181f51781776cf1348d36151eb020852cefdfb8171d5c7c1fe14",
+      "value": 1,
+      "resolution": {
+        "reason": "mode is data the user picked in the window, for-now or dont-nag, and it is stored as the keep\u0027s mode in keeps.tsv. The one branch computes the day a dont-nag ends; the keep is written and committed the same way for both. Two methods would each need the other\u0027s whole body.",
+        "fingerprint": "3e7cd5de03bc181f51781776cf1348d36151eb020852cefdfb8171d5c7c1fe14",
+        "value": 1
+      }
+    },
+    {
+      "id": "0000343",
+      "check": "control-coupling",
+      "symbol": "brain::Brain.ScopePlaces.Named(BrainEnv, string, string)",
+      "fingerprint": "ab769b248e129048acf1e0280cf1b66709b6df3cbd8e5faab0736fc890a89808",
+      "value": 1,
+      "resolution": {
+        "reason": "name is data, the scope a ref or the window names, and Named resolves it to its place: personal and global in the data repo, a project by its name in projects.tsv, project for the one in effect. It is ConversationPlaces.Named moved and given the folder, so conversations and prune share it.",
+        "fingerprint": "ab769b248e129048acf1e0280cf1b66709b6df3cbd8e5faab0736fc890a89808",
         "value": 1
       }
     }

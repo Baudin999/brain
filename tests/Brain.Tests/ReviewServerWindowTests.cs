@@ -57,7 +57,7 @@ public sealed partial class ReviewServerTests
             await window.Eval(ChatTab + ".click()").ConfigureAwait(false);
             await window.Until("String(document.getElementById('picker')?.hidden)", "false").ConfigureAwait(false);
 
-            Assert.Equal("Home,Node review,Conversations,Answered,Explorer,Prune,Chat", tabs);
+            Assert.Equal("Home,Node review,Conversations,Answered,Prune,Explorer,Chat", tabs);
             Assert.NotEqual(":settings", after);
             Assert.Equal("disabled", onConversations);
             Assert.Equal("brain", await window.Eval("document.title").ConfigureAwait(false));
