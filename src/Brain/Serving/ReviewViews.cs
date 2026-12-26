@@ -77,14 +77,15 @@ internal static class ReviewViews
         return View(graph, node, node.Ref, node.Node);
     }
 
-    public static SearchResult Search(BrainEnv env, string words)
+    /// <summary>The one search over the graph, limited to the scope named <paramref name="focus"/>, or every scope when it is empty.</summary>
+    public static SearchResult Search(BrainEnv env, string words, string focus = "")
     {
         if (string.IsNullOrWhiteSpace(words))
         {
             return new SearchResult([], KeywordsOnly: null);
         }
 
-        var ranked = Ranking.Rank(env, Graph.Load(env), node => true, words);
+        var ranked = Ranking.Rank(env, Graph.Load(env), node => focus.Length == 0 || node.Scope.Name == focus, words);
         return new SearchResult(
             [.. ranked.Hits.Select(SearchHit.Of)],
             ranked.KeywordsOnly ? env.Embedder.Silence : null);

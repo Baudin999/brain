@@ -1,10 +1,9 @@
 using System.Globalization;
-using Brain.Search;
 
 namespace Brain.Serving;
 
 /// <summary>
-/// What the Explorer tab reads: a search over the graph, and a node with the edges in and out of it, each with its
+/// What the Explorer tab reads: a node with the edges in and out of it, each with its
 /// weight and the day it was last travelled, and the day the node was last opened. It only reads: a search or a look
 /// here never opens a node and never travels an edge, so no date or weight changes.
 /// </summary>
@@ -12,20 +11,6 @@ internal static class Explorer
 {
     private const string Out = "out";
     private const string In = "in";
-
-    /// <summary>The one ranking over the graph, limited to the scope named <paramref name="focus"/>, or every scope when it is empty.</summary>
-    public static SearchResult Search(BrainEnv env, string focus, string words)
-    {
-        if (string.IsNullOrWhiteSpace(words))
-        {
-            return new SearchResult([], KeywordsOnly: null);
-        }
-
-        var ranked = Ranking.Rank(env, Graph.Load(env), node => focus.Length == 0 || node.Scope.Name == focus, words);
-        return new SearchResult(
-            [.. ranked.Hits.Select(SearchHit.Of)],
-            ranked.KeywordsOnly ? env.Embedder.Silence : null);
-    }
 
     public static ExploreView Open(BrainEnv env, string reference)
     {

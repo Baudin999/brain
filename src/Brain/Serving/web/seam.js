@@ -20,6 +20,7 @@ import { modelSelector, modelSelectorView } from '/components/model-selector.js'
 import { optionList } from '/components/option-list.js';
 import { pendingBar } from '/components/pending-bar.js';
 import { projectRow } from '/components/project-row.js';
+import { searchHit } from '/components/search-hit.js';
 import { waitingCounts } from '/components/waiting-counts.js';
 
 export const app = {
@@ -67,4 +68,4 @@ export function offer(functions) {
   Object.assign(window, functions);
 }
 
-offer({ optionList, modelSelector, modelSelectorView, embedderPicker, embedderPickerKey, askedCost, embedderPickerView, embedderSwitchRow, pendingBar, projectRow, waitingCounts });
+offer({ optionList, modelSelector, modelSelectorView, embedderPicker, embedderPickerKey, askedCost, embedderPickerView, embedderSwitchRow, pendingBar, projectRow, searchHit, waitingCounts });

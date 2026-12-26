@@ -197,12 +197,12 @@
       "id": "0000027",
       "check": "cyclomatic",
       "symbol": "brain::Brain.Serving.ReviewServer.Api(HttpListenerRequest, HttpListenerResponse, string, string)",
-      "fingerprint": "63fe37ca60cfd885ee5643eec2cff03a869540c9c1d07591433f611e50d4d7e5",
-      "value": 160,
+      "fingerprint": "982b04d744fe0cd017f2b60c9681a3687a237763c7d4bc3436d9e76e3d366845",
+      "value": 157,
       "resolution": {
-        "reason": "ReviewServer.Api is one switch over every route of the window, so each new route adds a path (cyclomatic 138, cognitive 97). The fix is a route table keyed by method and path, or one dispatch per prefix (conversation, chat, settings), each handler small. The user adds: No, deliver the button. brain maintenance adds four routes to the switch, /api/ask and the installer\u0027s GET and armed POST, whose work is in Ask() and StartInstaller(); with them it is cyclomatic 154, cognitive 109.",
-        "fingerprint": "c4e6642149c2342c25d49ccf40508791d84563b7ab886bf60cd01259f6fc2212",
-        "value": 154
+        "reason": "ReviewServer.Api is one switch over every route of the window, so each new route adds a path. The fix is a route table keyed by method and path, or one dispatch per prefix (conversation, chat, settings), each handler small. The user adds: No, deliver the button. brain maintenance added four routes, /api/ask and the installer\u0027s GET and armed POST, whose work is in Ask() and StartInstaller(), taking it to cyclomatic 154, cognitive 109. The Explorer adds one route, /api/explore, whose work is in Explorer.Open, and a focus query on /api/search: cyclomatic 157, cognitive 111.",
+        "fingerprint": "982b04d744fe0cd017f2b60c9681a3687a237763c7d4bc3436d9e76e3d366845",
+        "value": 157
       }
     },
     {
@@ -353,12 +353,12 @@
       "id": "0000050",
       "check": "cognitive",
       "symbol": "brain::Brain.Serving.ReviewServer.Api(HttpListenerRequest, HttpListenerResponse, string, string)",
-      "fingerprint": "63fe37ca60cfd885ee5643eec2cff03a869540c9c1d07591433f611e50d4d7e5",
-      "value": 113,
+      "fingerprint": "982b04d744fe0cd017f2b60c9681a3687a237763c7d4bc3436d9e76e3d366845",
+      "value": 111,
       "resolution": {
-        "reason": "Same switch in ReviewServer.Api: its nesting and case guards read as one long method. The fix is the same route table or per-prefix dispatch. The user adds: No, deliver the button. brain maintenance adds four routes to the switch, /api/ask and the installer\u0027s GET and armed POST, whose work is in Ask() and StartInstaller(); with them it is cyclomatic 154, cognitive 109.",
-        "fingerprint": "c4e6642149c2342c25d49ccf40508791d84563b7ab886bf60cd01259f6fc2212",
-        "value": 109
+        "reason": "Same switch as 0000027: ReviewServer.Api reads every route of the window, and each route adds a case. brain maintenance added four routes (cognitive 109). The Explorer adds /api/explore, whose work is in Explorer.Open, and a focus query on /api/search: cognitive 111. The fix is the route table named in 0000027.",
+        "fingerprint": "982b04d744fe0cd017f2b60c9681a3687a237763c7d4bc3436d9e76e3d366845",
+        "value": 111
       }
     },
     {

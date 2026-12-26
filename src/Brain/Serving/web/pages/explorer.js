@@ -1,5 +1,5 @@
 // The Explorer: the knowledge base's main tool. The user searches the graph on a wide canvas, clicks a hit to read the
-// node in full, and sees a map of it: its edges in on the left and out on the right, each with its relation, its weight
+// node in full, and sees a map of it: its edges in above the node and its edges out below it, each with its relation, its weight
 // and the day it was last travelled, and the day the node was last opened. Clicking a neighbour on the map selects it in
 // turn.
 //
@@ -13,6 +13,7 @@
 import { html, nothing } from '/lit-html.js';
 import { app } from '/seam.js';
 import { markdownView } from '/components/markdown.js';
+import { searchHit } from '/components/search-hit.js';
 
 const { state, call, toast, registerInbox, renderMain, focus } = app;
 
@@ -36,6 +37,7 @@ const explorerPage = {
 let searchTimer = 0;
 let readingOf = null;
 let reading = null;
+let readingWhy = null;
 
 function redraw() {
   if (state.view === 'review' && state.inbox === EXPLORER) renderMain();
@@ -59,7 +61,7 @@ async function search() {
     return;
   }
   const scope = encodeURIComponent(focus() ?? '');
-  const { ok, body } = await call(`/api/explore/search?q=${encodeURIComponent(query)}&focus=${scope}`);
+  const { ok, body } = await call(`/api/search?q=${encodeURIComponent(query)}&focus=${scope}`);
   if (asked !== explorerPage.asked) return;
   if (!ok) {
     toast(body.error);
@@ -93,26 +95,9 @@ async function select(reference) {
 
 // ---- The hits ----
 
-// A snippet's matched words sit between \u0002 and \u0003; each is marked, the rest stays text.
-function snippetView(snippet) {
-  const parts = snippet.split('\u0002').map((part, index) => {
-    if (index === 0) return part;
-    const [found, ...rest] = part.split('\u0003');
-    return html`<mark>${found}</mark>${rest.join('')}`;
-  });
-  return html`${parts}`;
-}
-
 function hitRow(hit) {
   const current = explorerPage.selected === hit.ref;
-  return html`
-    <li>
-      <button class="row hit" aria-current=${String(current)} @click=${() => select(hit.ref)}>
-        <span class="hit-title">${hit.title || hit.ref}</span>
-        ${hit.snippet ? html`<span class="hit-snippet">${snippetView(hit.snippet)}</span>` : nothing}
-        <span class="hit-ref">${hit.ref}${hit.kind === 'idea' ? ', an idea' : ''}, ${hit.tier}</span>
-      </button>
-    </li>`;
+  return html`<li><button class="row hit" aria-current=${String(current)} @click=${() => select(hit.ref)}>${searchHit(hit)}</button></li>`;
 }
 
 function hitsView() {
@@ -146,6 +131,7 @@ function nodeView(explored) {
   if (readingOf !== explored) {
     readingOf = explored;
     reading = markdownView(node.body);
+    readingWhy = node.why ? markdownView(node.why) : null;
   }
   return html`
     <article class="explorer-node">
@@ -162,7 +148,7 @@ function nodeView(explored) {
         </p>
       </header>
       ${reading}
-      ${node.why ? html`<section class="doc-section"><h2>Why</h2><p>${node.why}</p></section>` : nothing}
+      ${readingWhy ? html`<section class="doc-section"><h2>Why</h2>${readingWhy}</section>` : nothing}
     </article>`;
 }
 

@@ -349,10 +349,7 @@ internal sealed class ReviewServer(
                 Send(response, ReviewViews.Pending(env), ReviewJson.Default.IReadOnlyListReviewItem);
                 break;
             case (Get, "/api/search"):
-                Send(response, ReviewViews.Search(Searching, Query(request, "q")), ReviewJson.Default.SearchResult);
-                break;
-            case (Get, "/api/explore/search"):
-                Send(response, Explorer.Search(Searching, Query(request, "focus"), Query(request, "q")), ReviewJson.Default.SearchResult);
+                Send(response, ReviewViews.Search(Searching, Query(request, "q"), Query(request, "focus")), ReviewJson.Default.SearchResult);
                 break;
             case (Get, "/api/explore"):
                 Reading(response, () => Explorer.Open(env, Query(request, "ref")), ReviewJson.Default.ExploreView);

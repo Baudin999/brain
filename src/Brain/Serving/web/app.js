@@ -1281,9 +1281,7 @@ function renderSearchHits(hits) {
           event.shiftKey ? openSide(hit.ref) : openMain(hit.ref);
         },
       },
-      h('span', { class: 'hit-title' }, hit.title || hit.ref),
-      hit.snippet ? h('span', { class: 'hit-snippet' }, ...marked(hit.snippet)) : null,
-      h('span', { class: 'hit-ref' }, `${hit.ref}${hit.kind === 'idea' ? ', an idea' : ''}, ${hit.tier}`),
+      templateNode(searchHit(hit)),
     ),
   );
   fill(hits,
@@ -1413,15 +1411,6 @@ function beside(body, node) {
       doc(node, { ref: false }),
     ),
   );
-}
-
-// A snippet's matched words sit between \u0002 and \u0003; each becomes a <mark>, and the rest stays text.
-function marked(snippet) {
-  return snippet.split('\u0002').flatMap((part, index) => {
-    if (index === 0) return [part];
-    const [hit, ...rest] = part.split('\u0003');
-    return [h('mark', {}, hit), rest.join('')];
-  });
 }
 
 function focusSearch() {

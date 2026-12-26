@@ -5,7 +5,8 @@ namespace Brain;
 
 /// <summary>
 /// The SQLite file under the brain home's cache/ that remembers, per Claude Code session, which nodes were opened and
-/// which edges were already travelled. It is derived and throwaway: deleting it forgets only today's open sessions.
+/// which edges were already travelled, and across sessions the latest day each node was opened. It is derived and
+/// throwaway: deleting it forgets which nodes today's open sessions opened and every node's last opened day.
 /// </summary>
 internal sealed class SessionTrail : IDisposable
 {
@@ -21,6 +22,7 @@ internal sealed class SessionTrail : IDisposable
     private const string UpsertOpenedOn =
         "INSERT INTO opened_on (node, day) VALUES ($key, $day) ON CONFLICT (node) DO UPDATE SET day = MAX(day, excluded.day)";
 
+    private const string SelectHasOpenedOn = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'opened_on'";
     private const string SelectOpenedOn = "SELECT day FROM opened_on WHERE node = $key";
     private const string InsertTravelled = "INSERT OR IGNORE INTO travelled (session, edge) VALUES ($session, $key)";
 
@@ -74,8 +76,8 @@ internal sealed class SessionTrail : IDisposable
     }
 
     /// <summary>
-    /// The latest day any session opened the node, null when none did. It reads only: a trail that was never written is
-    /// not created.
+    /// The latest day any session opened the node, null when none did. It opens the file read-only and writes nothing:
+    /// a trail never written, or written before the days were kept, has none.
     /// </summary>
     public static DateOnly? LastOpened(string path, string node)
     {
@@ -84,9 +86,18 @@ internal sealed class SessionTrail : IDisposable
             return null;
         }
 
-        using var trail = Open(path, string.Empty);
-        using var command = trail.Keyed(node);
+        var source = new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString();
+        using var connection = new SqliteConnection(source);
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = SelectHasOpenedOn;
+        if (command.ExecuteScalar() is null)
+        {
+            return null;
+        }
+
         command.CommandText = SelectOpenedOn;
+        command.Parameters.AddWithValue("$key", node);
         if (command.ExecuteScalar() is not string day)
         {
             return null;

@@ -55,7 +55,7 @@ public sealed class ExplorerTests : IDisposable
 
         Open("global:meadow");
         Open("global:wg-1");
-        Explorer.Search(env with { Today = brain.Date }, string.Empty, "ground");
+        ReviewViews.Search(env with { Today = brain.Date }, "ground", "global");
 
         Assert.Equal(before, File.ReadAllText(brain.LogPath));
         Assert.Equal("2026-10-03", Open("global:meadow").LastOpened);
