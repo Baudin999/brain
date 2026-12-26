@@ -47,8 +47,8 @@ public sealed partial class CodeServerTests
 
     /// <summary>
     /// In a real browser, with real mouse input, a single click only picks a row, also the picked one, and a hurried
-    /// double-click on a row not yet picked selects it and opens nothing; a
-    /// click whose detail is 2 or F2 opens the name; a session without a name is headed by its folder, not its agent.
+    /// double-click on a row not yet picked selects it and opens nothing. Only a double-click on a row already current at
+    /// its first click, or F2, opens the name, and a dash is allowed in it. An unnamed session is headed by its folder.
     /// </summary>
     [WindowFact]
     public async Task ASingleClickOnlySelectsARowAndOnlyADoubleClickOrF2OpensItsNameWhichTakesDashes()
