@@ -138,7 +138,14 @@ internal static class WebCalls
     /// Sends what <paramref name="view"/> reads, or 404 with the refusal when it names nothing there is. A failure is no
     /// refusal: it goes on to <see cref="Answer"/>, which answers 500 and records it.
     /// </summary>
-    public static void Reading<T>(HttpListenerResponse response, Func<T> view, JsonTypeInfo<T> type)
+    public static void Reading<T>(HttpListenerResponse response, Func<T> view, JsonTypeInfo<T> type) =>
+        Sending(response, HttpStatusCode.NotFound, view, type);
+
+    /// <summary>
+    /// Sends what <paramref name="view"/> makes, or <paramref name="refused"/> with the refusal when it refuses. A failure
+    /// is no refusal: it goes on to <see cref="Answer"/>, which answers 500 and records it.
+    /// </summary>
+    public static void Sending<T>(HttpListenerResponse response, HttpStatusCode refused, Func<T> view, JsonTypeInfo<T> type)
     {
         try
         {
@@ -146,7 +153,7 @@ internal static class WebCalls
         }
         catch (BrainException refusal) when (!refusal.IsFailure)
         {
-            Refuse(response, HttpStatusCode.NotFound, refusal.Message);
+            Refuse(response, refused, refusal.Message);
         }
     }
 

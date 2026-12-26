@@ -15,7 +15,7 @@ internal sealed class NoWhy : IAlgorithm
     public IEnumerable<Pick> Find(IReadOnlyList<Node> nodes)
     {
         var without = nodes
-            .Where(node => node.Why.Trim().Length == 0)
+            .Where(node => string.IsNullOrWhiteSpace(node.Why))
             .OrderBy(node => node.Born ?? DateOnly.MaxValue)
             .ThenBy(node => node.Slug, StringComparer.Ordinal)
             .ToList();

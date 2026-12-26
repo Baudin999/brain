@@ -57,9 +57,17 @@ internal static class ScopePlaces
     {
         var root = project.Root(env.UserHome);
         var docs = ProjectScaffold.Root(root);
-        var problem = !Directory.Exists(root) ? $"project {project.Name} is not cloned here: {root}"
-            : !Directory.Exists(ProjectScaffold.GraphDir(root)) ? $"project {project.Name} has no docs/brain; run brain init there"
-            : null;
-        return new ScopePlace(project.Name, ScopeNames.Project, Path.Combine(docs, folder), root, problem);
+        var dir = Path.Combine(docs, folder);
+        if (!Directory.Exists(root))
+        {
+            return new ScopePlace(project.Name, ScopeNames.Project, dir, root, $"project {project.Name} is not cloned here: {root}");
+        }
+
+        if (!Directory.Exists(ProjectScaffold.GraphDir(root)))
+        {
+            return new ScopePlace(project.Name, ScopeNames.Project, dir, root, $"project {project.Name} has no docs/brain; run brain init there");
+        }
+
+        return new ScopePlace(project.Name, ScopeNames.Project, dir, root, Problem: null);
     }
 }

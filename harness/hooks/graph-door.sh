@@ -484,7 +484,7 @@ if [[ "$tool" == "Bash" ]]; then
     fi
     loopback='(127\.[0-9.]+|localhost|0\.0\.0\.0|0x7f[0-9a-f]*|2130706433|\[?::1\]?|\[?::ffff:127\.[0-9.]+\]?|\[?0:0:0:0:0:0:0:1\]?)'
     if grep -qiE "${loopback}[:[:space:]]+${port}([^0-9]|$)|https?://[^/[:space:]]*:${port}([^0-9]|$)" <<<"$unquoted" \
-        || grep -qE "/api/(answer|launch|conversations?|chats?|agents)([^[:alnum:]_-]|$)" <<<"$unquoted"; then
+        || grep -qE "/api/(answer|launch|conversations?|chats?|agents|prune)([^[:alnum:]_-]|$)" <<<"$unquoted"; then
         refuse "brain's window server answers only the user's window; a session never calls it"
     fi
 fi

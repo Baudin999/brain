@@ -45,10 +45,11 @@ internal sealed class PruneQueue
     public PruneState Now(string? notCommitted = null)
     {
         var keeps = Holding();
-        var counts = (ForNow: keeps.Count(keep => keep.Mode == PruneKeep.ForNow), NotNagged: keeps.Count(keep => keep.Mode == PruneKeep.DontNag));
+        var forNow = keeps.Count(keep => keep.Mode == PruneKeep.ForNow);
+        var notNagged = keeps.Count(keep => keep.Mode == PruneKeep.DontNag);
         if (ReadQueue() is not { } queue)
         {
-            return new PruneState(Place.Name, null, [], counts.ForNow, counts.NotNagged, Keeps.NagMonths(Place), notCommitted);
+            return new PruneState(Place.Name, null, [], forNow, notNagged, Keeps.NagMonths(Place), notCommitted);
         }
 
         var found = Find().ToDictionary(candidate => candidate.Node.Slug, StringComparer.Ordinal);
@@ -67,7 +68,7 @@ internal sealed class PruneQueue
             }
         }
 
-        return new PruneState(Place.Name, queue.Ran, waiting, counts.ForNow, counts.NotNagged, Keeps.NagMonths(Place), notCommitted);
+        return new PruneState(Place.Name, queue.Ran, waiting, forNow, notNagged, Keeps.NagMonths(Place), notCommitted);
     }
 
     /// <summary>
@@ -98,14 +99,25 @@ internal sealed class PruneQueue
     // navarone: 0000310
     public PruneState Keep(string slug, string mode)
     {
-        BrainException.ThrowIf(PruneKeep.IsMode(mode) ? null : $"a keep is {PruneKeep.ForNow} or {PruneKeep.DontNag}");
-        BrainException.ThrowIf(Find().Any(candidate => candidate.Node.Slug == slug) ? null : $"{RefOf(slug)} is no candidate of prune");
+        if (!PruneKeep.IsMode(mode))
+        {
+            throw new BrainException($"a keep is {PruneKeep.ForNow} or {PruneKeep.DontNag}");
+        }
+
+        if (Picked(slug) is null)
+        {
+            throw new BrainException($"{RefOf(slug)} is no candidate of prune");
+        }
+
         var until = mode == PruneKeep.DontNag ? env.Today.AddMonths(Keeps.NagMonths(Place)) : (DateOnly?)null;
-        var keeps = Keeps.Read(Place).Where(keep => keep.Slug != slug).Append(new PruneKeep(slug, mode, env.Today, until)).ToList();
+        var kept = new PruneKeep(slug, mode, env.Today, until);
+        var keeps = Keeps.Read(Place).Where(keep => keep.Slug != slug).ToList();
+        keeps.Add(kept);
         var message = until is { } day
             ? $"prune: keep {RefOf(slug)}, don't nag until {day.ToString(FieldNames.DateFormat, CultureInfo.InvariantCulture)}"
             : $"prune: keep {RefOf(slug)} for now";
-        return Now(Keeps.Save(Place, keeps, message));
+        var notCommitted = Keeps.Save(Place, keeps, message);
+        return Now(notCommitted);
     }
 
     /// <summary>The candidate <paramref name="slug"/> as the algorithms pick it now, or null when none does.</summary>

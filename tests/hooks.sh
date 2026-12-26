@@ -376,6 +376,10 @@ door 2 "a session names the conversations list" "$(hook_json PreToolUse "wget -q
 door 2 "a session names the call that drives a chat's agent" "$(hook_json PreToolUse "wget -qO- --post-data x 127.1/api/chat/say")"
 door 2 "a session names a chat" "$(hook_json PreToolUse "wget -qO- '127.1/api/chat?id=x'")"
 door 2 "a session names the registry of the window's agents" "$(hook_json PreToolUse "wget -qO- 127.1/api/agents")"
+door 2 "a session names the call that keeps a prune candidate" "$(hook_json PreToolUse "wget -qO- --post-data x 127.1/api/prune/keep")"
+door 2 "a session names the call that drives a prune talk's agent" "$(hook_json PreToolUse "wget -qO- --post-data x 127.1/api/prune/say")"
+door 2 "a session names the prune queue" "$(hook_json PreToolUse "wget -qO- '127.1/api/prune?scope=global'")"
+door 0 "a word that starts with prune passes" "$(hook_json PreToolUse "ls docs/api/pruner")"
 door 0 "a word that starts with chat passes" "$(hook_json PreToolUse "ls docs/api/chatter")"
 port_moved() { BRAIN_PORT=5000 "$door"; }
 expect 2 "door: a session reaches a moved window server" "$(hook_json PreToolUse "curl 127.0.0.1:5000/api/state")" port_moved
