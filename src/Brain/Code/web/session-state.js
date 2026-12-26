@@ -22,8 +22,8 @@ function folderName(cwd) {
 }
 
 // The session's heading wherever a page names it: its title, which is its name or the first words it was given, and
-// else its agent and folder.
+// else the folder it runs in, so a session of another project never reads as its agent's name.
 export function headOf(session) {
   if (session.title) return session.title;
-  return `${session.agent} in ${folderName(session.cwd)}`;
+  return folderName(session.cwd);
 }

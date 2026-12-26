@@ -30,11 +30,63 @@ public sealed partial class CodeServerTests
         Assert.Equal("hello", named.GetProperty("prompt").GetString());
     }
 
+    [Fact]
+    public async Task ANameWithDashesIsSentAsRenameAndTheTranscriptCarriesItAsTheSessionsName()
+    {
+        var token = await Trade(Code(windows[0]));
+        var id = await StartSession();
+
+        var renamed = await Send(HttpMethod.Post, "/api/rename", Json(new { session = id, name = "my-dash-2" }), token: token, origin: server.Origin);
+        var named = await ListedSession(token, id, (one) => one.TryGetProperty("name", out _));
+
+        Assert.Equal(HttpStatusCode.NoContent, renamed.StatusCode);
+        Assert.Contains("/rename my-dash-2\"", await File.ReadAllTextAsync(Path.Combine(brain.Root, "claude.said")), StringComparison.Ordinal);
+        Assert.Equal("my-dash-2", named.GetProperty("name").GetString());
+        Assert.Equal("my-dash-2", named.GetProperty("title").GetString());
+    }
+
+    /// <summary>
+    /// In a real browser a single click only picks a row, also the picked one and also a second single click, and a
+    /// click whose detail is 2 or F2 opens the name; a session without a name is headed by its folder, not its agent.
+    /// </summary>
+    [WindowFact]
+    public async Task ASingleClickOnlySelectsARowAndOnlyADoubleClickOrF2OpensItsNameWhichTakesDashes()
+    {
+        const string Field = "document.querySelector('.code-session-rename') !== null";
+        var window = await Headless.Open(windows[0], Path.Combine(brain.Root, "chromium")).ConfigureAwait(false);
+        try
+        {
+            await window.Until("document.querySelector('.code-new') !== null", "true").ConfigureAwait(false);
+            await StartSession().ConfigureAwait(false);
+            await window.Until("document.querySelector('.code-session')?.getAttribute('aria-current')", "true").ConfigureAwait(false);
+            await window.Until("document.querySelector('.code-session-title')?.textContent", "lens").ConfigureAwait(false);
+
+            await window.Eval("const row = document.querySelector('.code-session'); row.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); row.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }))").ConfigureAwait(false);
+            await window.Eval("document.querySelector('.code-session').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))").ConfigureAwait(false);
+            Assert.Equal("False", await window.Eval(Field).ConfigureAwait(false));
+
+            await window.Eval("document.querySelector('.code-session').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }))").ConfigureAwait(false);
+            await window.Until(Field, "true").ConfigureAwait(false);
+            await window.Eval("document.querySelector('.code-session-rename').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))").ConfigureAwait(false);
+            await window.Until(Field, "false").ConfigureAwait(false);
+
+            await window.Eval("document.querySelector('.code-session').dispatchEvent(new KeyboardEvent('keydown', { key: 'F2', bubbles: true }))").ConfigureAwait(false);
+            await window.Until(Field, "true").ConfigureAwait(false);
+            await window.Eval("const field = document.querySelector('.code-session-rename'); field.value = 'a-b'; field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))").ConfigureAwait(false);
+            await window.Until("document.querySelector('.code-session-title')?.textContent", "a-b").ConfigureAwait(false);
+            Assert.Contains("/rename a-b\"", await File.ReadAllTextAsync(Path.Combine(brain.Root, "claude.said")).ConfigureAwait(false), StringComparison.Ordinal);
+            Assert.True(window.Exceptions.Count == 0, string.Join('\n', window.Exceptions));
+        }
+        finally
+        {
+            await window.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("two words")]
-    [InlineData("dash-ed")]
     [InlineData("line\nbreak")]
     [InlineData("naïve")]
     [InlineData("0123456789012345678901234567890123456789012345678901234567890")]

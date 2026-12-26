@@ -2,7 +2,7 @@ namespace Brain.Code;
 
 /// <summary>
 /// The name a session may be given, the title Claude Code's <c>/rename</c> stores in its transcript: once trimmed, one
-/// to <see cref="MaxLength"/> ASCII letters and digits, and no other session of the window carries it, whatever the
+/// to <see cref="MaxLength"/> ASCII letters, digits and dashes, and no other session of the window carries it, whatever the
 /// case. The window's field checks the same rule as <c>web/components/session-list.js</c>.
 /// </summary>
 internal static class SessionName
@@ -18,9 +18,9 @@ internal static class SessionName
             throw new BrainException("a name is empty");
         }
 
-        if (!trimmed.All(char.IsAsciiLetterOrDigit))
+        if (!trimmed.All(Allowed))
         {
-            throw new BrainException("a name holds only letters and digits");
+            throw new BrainException("a name holds only letters, digits and dashes");
         }
 
         if (trimmed.Length > MaxLength)
@@ -35,4 +35,6 @@ internal static class SessionName
 
         return trimmed;
     }
+
+    private static bool Allowed(char one) => char.IsAsciiLetterOrDigit(one) || one == '-';
 }

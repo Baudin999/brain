@@ -1,11 +1,11 @@
 // The session list: every session of the window on the side, the one in view current. Each row names its agent, the
 // folder it runs in, what it is doing: it asks the user's permission or a question, is answering, has ended, or waits
 // for the user's words, and how many of the agents it sent still run, so a new agent marks its session without taking
-// the user's view. A click picks it. Each row is headed by the session's name, the title /rename gives it, or else the
-// first words of the user's first prompt, which a hover shows whole. A double-click or F2 on a row opens a field to
+// the user's view. A single click only picks it, however it lands. Each row is headed by the session's name, the title /rename gives it, or else the
+// first words of the user's first prompt, which a hover shows whole. A real double-click, the browser's second click of two, or F2 on a row opens a field to
 // rename it: Enter applies, Escape cancels, and a name that breaks the rule stays in the field with its reason.
 import { html, nothing } from '/lit-html.js';
-import { sessionState } from '/session-state.js';
+import { headOf, sessionState } from '/session-state.js';
 
 const NAME_LENGTH = 60;
 const STATE_WORDS = { ended: 'ended', asking: 'asks you', working: 'working', waiting: 'waiting' };
@@ -18,12 +18,12 @@ function agentsView(session) {
   return html`<span class="code-session-agents">${words}</span>`;
 }
 
-// Why a name is refused, or null when it is fine: it holds only letters and digits, at most 60 of them, and no other
+// Why a name is refused, or null when it is fine: it holds only letters, digits and dashes, at most 60 of them, and no other
 // session of the window carries it, whatever the case. The server checks the same rule.
 export function nameProblem(name, session, sessions) {
   const trimmed = name.trim();
   if (trimmed.length === 0) return 'a name is empty';
-  if (!/^[A-Za-z0-9]+$/.test(trimmed)) return 'a name holds only letters and digits';
+  if (!/^[A-Za-z0-9-]+$/.test(trimmed)) return 'a name holds only letters, digits and dashes';
   if (trimmed.length > NAME_LENGTH) return `a name is at most ${NAME_LENGTH} characters`;
   const taken = sessions.some((one) => one.id !== session.id && one.name?.toLowerCase() === trimmed.toLowerCase());
   if (taken) return `another session is named ${trimmed}`;
@@ -60,9 +60,18 @@ function renameStarted(event, session, handlers) {
   }
 }
 
+// A click picks the row. Only the browser's second click of a double-click, whose detail is 2, opens the name.
+function clicked(event, session, handlers) {
+  if (event.detail === 2) {
+    handlers.onRenameStart(session.id);
+    return;
+  }
+  handlers.onPick(session.id);
+}
+
+// The row's head: the session's title, or else the folder it runs in, never its agent.
 function titleView(session) {
-  if (!session.title) return nothing;
-  return html`<span class="code-session-title">${session.title}</span>`;
+  return html`<span class="code-session-title">${headOf(session)}</span>`;
 }
 
 function sessionRow(session, current, handlers) {
@@ -70,7 +79,7 @@ function sessionRow(session, current, handlers) {
   return html`
     <li>
       <button class="row code-session" aria-current=${current ? 'true' : 'false'} title=${session.prompt ?? nothing}
-        @click=${() => handlers.onPick(session.id)} @dblclick=${() => handlers.onRenameStart(session.id)}
+        @click=${(event) => clicked(event, session, handlers)}
         @keydown=${(event) => renameStarted(event, session, handlers)}>
         ${titleView(session)}
         <span class="code-session-agent">${session.agent}</span>
