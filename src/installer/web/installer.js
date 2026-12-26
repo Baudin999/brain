@@ -409,7 +409,7 @@ function formerView(gmail) {
   const { directory, moving, clashing, others } = gmail.former;
   return html`
     ${moving.length > 0 ? html`<p>Continue moves ${moving.join(', ')} from ${directory} to ${gmail.store}. You do not log in again.</p>` : nothing}
-    ${clashing.map((name) => html`<p>${directory} holds another ${name}, which is not used: the one in ${gmail.store} is. The install leaves both. Delete the old file when you no longer need it.</p>`)}
+    ${clashing.map((name) => html`<p>${directory} holds another ${name}, which is not used: the one in ${gmail.store} is. The install leaves both. Changing the Cloud project of ${name} or removing it deletes both. Delete the old file when you no longer need it.</p>`)}
     ${others.map((path) => html`<p>${path} is no account's file. The install leaves it. Delete it when you no longer need it.</p>`)}`;
 }
 
@@ -465,9 +465,12 @@ function connectionView(state, connection) {
 function removeView(state, connection) {
   if (state.removing !== connection.name) return nothing;
   const name = connection.name;
+  const former = state.view.gmail.former;
+  const clashes = former.clashing.includes(name);
   return html`
     <div class="installer-own" role="alertdialog" aria-label="Remove ${name}">
       <p>Removing ${name} unregisters ${connection.server} from Claude Code and ${connection.scheme} from brain where they are registered, deletes its client and token and takes it out of install.json. To use ${connection.email ?? 'the account'} again you give its client and log in again.</p>
+      ${clashes ? html`<p>It also deletes ${former.directory}/${name}.json, the other client and login of that name.</p>` : nothing}
       <div class="installer-controls">
         <button class="button no" @click=${() => execute('gmail-remove-confirmed', { name })}>Remove ${name}</button>
         <button class="button" @click=${() => execute('gmail-keep')}>Keep it</button>

@@ -35,7 +35,10 @@ internal sealed record ConnectionView(
     IReadOnlyList<ConsoleStep> Console,
     IReadOnlyList<GoogleTrouble> Troubles);
 
-/// <summary>The Gmail section: every connection, where their tokens are kept, and what the directory that held them before still holds.</summary>
+/// <summary>
+/// The Gmail section: every connection, where their tokens are kept, and what the directory that held them before still
+/// holds.
+/// </summary>
 internal sealed record GmailView(IReadOnlyList<ConnectionView> Connections, string Store, FormerAccounts Former);
 
 /// <summary>What failed for a connection, in words the user can act on, and the page that fixes it.</summary>
@@ -150,12 +153,14 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
     /// Says which Google account and Cloud project the connection <paramref name="name"/> is for. Moving it to another
     /// project drops the client given for the old one and the token logged in with it, so the connection takes the new
     /// project's client and logs in again; a token of another address goes at the next check, and its client stays.
+    /// Returns the path of each file it deleted.
     /// </summary>
-    public void ChangeAccount(string name, string email, string project)
+    public IReadOnlyList<string> ChangeAccount(string name, string email, string project)
     {
         var account = Named(name);
         var address = EmailOf(email) ?? throw new InstallerException("give the address of the Google account the connection reads");
         var id = ProjectOf(project);
+        IReadOnlyList<string> deleted = [];
         lock (gate)
         {
             var state = StateOf(account);
@@ -165,7 +170,7 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
             state.Project = id;
             if (moved)
             {
-                store.Remove(account);
+                deleted = store.Remove(account);
             }
 
             state.Check = null;
@@ -173,6 +178,7 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
         }
 
         changed();
+        return deleted;
     }
 
     /// <summary>
@@ -250,11 +256,12 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
     /// <summary>
     /// Removes the connection <paramref name="name"/>, claimed with <see cref="Removing"/>: its client and token go from
     /// brain-gmail's directory, and the installer no longer knows it. Its registrations and its entry in install.json
-    /// are the caller's to remove. One not claimed is refused.
+    /// are the caller's to remove. One not claimed is refused. Returns the path of each file it deleted.
     /// </summary>
-    public void Remove(string name)
+    public IReadOnlyList<string> Remove(string name)
     {
         var account = Named(name);
+        IReadOnlyList<string> deleted;
         lock (gate)
         {
             if (!states.TryGetValue(account.Name, out var state) || state.Busy != BeingRemoved)
@@ -262,14 +269,17 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
                 throw new InstallerException($"{account.Name} is not being removed");
             }
 
-            store.Remove(account);
+            deleted = store.Remove(account);
             states.Remove(account.Name);
         }
 
         changed();
+        return deleted;
     }
 
-    /// <summary>Moves the tokens out of the directory that held them before, and returns what to tell the user, line by line.</summary>
+    /// <summary>
+    /// Moves the tokens out of the directory that held them before, and returns what to tell the user, line by line.
+    /// </summary>
     public IReadOnlyList<string> MoveFormer()
     {
         var found = store.Move();

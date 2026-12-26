@@ -20,30 +20,42 @@ internal sealed partial class AccountJson : JsonSerializerContext;
 /// <summary>
 /// The accounts' clients and tokens, one file per account in a directory outside every git repo, both readable only by
 /// the user. An account still in the directory that held them before is read and written there until <see cref="Move"/>
-/// brings it over, so nothing moves behind the user's back. When both directories hold an account, the store's own counts.
+/// brings it over, so nothing moves behind the user's back. When both directories hold an account, the store's own
+/// counts.
 /// </summary>
 internal sealed class AccountStore
 {
     private readonly PrivateFiles files;
-    private readonly PrivateFiles former;
+    private readonly FormerFiles former;
     private readonly Lock gate = new();
 
     public AccountStore(string directory, string formerDirectory)
     {
         files = new PrivateFiles(directory);
-        former = new PrivateFiles(formerDirectory);
+        former = new FormerFiles(files, formerDirectory);
     }
 
     public string Directory => files.Directory;
 
-    /// <summary>The store under <c>${XDG_CONFIG_HOME:-~/.config}/brain/gmail</c>, which was <c>brain-gmail</c> before.</summary>
-    public static AccountStore ForUser() => new(PrivateFiles.UnderConfig(Path.Combine("brain", "gmail")), PrivateFiles.UnderConfig("brain-gmail"));
+    /// <summary>
+    /// The store under <c>${XDG_CONFIG_HOME:-~/.config}/brain/gmail</c>, which was <c>brain-gmail</c> before.
+    /// </summary>
+    public static AccountStore ForUser()
+    {
+        var directory = PrivateFiles.UnderConfig(Path.Combine("brain", "gmail"));
+        return new AccountStore(directory, PrivateFiles.UnderConfig("brain-gmail"));
+    }
 
     /// <summary>The file that holds <paramref name="account"/>, or would once it is saved.</summary>
     public string PathOf(Account account)
     {
         ArgumentNullException.ThrowIfNull(account);
-        return Holding(account.Name).PathOf(account.Name);
+        if (IsFormer(account.Name))
+        {
+            return former.PathOf(account.Name);
+        }
+
+        return files.PathOf(account.Name);
     }
 
     /// <summary>The name of every account with a file, a client kept before its login included, sorted.</summary>
@@ -118,21 +130,33 @@ internal sealed class AccountStore
         }
     }
 
-    /// <summary>Removes the account's client and token, from the former directory too, so an old login does not come back.</summary>
-    public void Remove(Account account)
+    /// <summary>
+    /// Removes the account's client and token, from the former directory too, so an old login does not come back.
+    /// Returns the path of each file it deleted, so the user can be told.
+    /// </summary>
+    public IReadOnlyList<string> Remove(Account account)
     {
         ArgumentNullException.ThrowIfNull(account);
         lock (gate)
         {
-            foreach (var place in new[] { files, former })
+            var deleted = new List<string>();
+            if (files.Has(account.Name))
             {
-                if (place.Has(account.Name))
-                {
-                    File.Delete(place.PathOf(account.Name));
-                }
+                var path = files.PathOf(account.Name);
+                File.Delete(path);
+                deleted.Add(path);
+            }
+
+            // Asked only now: a file the store's own path linked to stands apart once that link is gone.
+            if (former.Has(account.Name))
+            {
+                var path = former.PathOf(account.Name);
+                File.Delete(path);
+                deleted.Add(path);
             }
 
             former.RemoveWhenEmpty();
+            return deleted;
         }
     }
 
@@ -176,22 +200,24 @@ internal sealed class AccountStore
         var text = JsonSerializer.Serialize(stored, AccountJson.Default.StoredAccount);
         lock (gate)
         {
-            Holding(account.Name).Write(account.Name, text);
+            if (IsFormer(account.Name))
+            {
+                former.Write(account.Name, text);
+                return;
+            }
+
+            files.Write(account.Name, text);
         }
     }
 
-    /// <summary>The directory that holds the account <paramref name="name"/>: the former one only when the store's own does not have it.</summary>
-    private PrivateFiles Holding(string name)
+    /// <summary>True when only the former directory holds the account <paramref name="name"/>.</summary>
+    private bool IsFormer(string name) => !files.Has(name) && former.Has(name);
+
+    private bool SameInBoth(string name)
     {
-        if (!files.Has(name) && former.Has(name))
-        {
-            return former;
-        }
-
-        return files;
+        var kept = File.ReadAllText(files.PathOf(name));
+        return kept == File.ReadAllText(former.PathOf(name));
     }
-
-    private bool SameInBoth(string name) => File.ReadAllText(files.PathOf(name)) == File.ReadAllText(former.PathOf(name));
 
     private static StoredAccount? Read(string path)
     {

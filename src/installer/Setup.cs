@@ -160,7 +160,7 @@ internal sealed class Setup
                 Remember(Arg(args, "name"));
                 break;
             case "gmail-account":
-                gmail.ChangeAccount(Arg(args, "name"), Arg(args, "email"), Arg(args, "project"));
+                SayDeleted(Arg(args, "name"), gmail.ChangeAccount(Arg(args, "name"), Arg(args, "email"), Arg(args, "project")));
                 Remember(Arg(args, "name"));
                 break;
             case "gmail-console":
@@ -434,8 +434,8 @@ internal sealed class Setup
 
     /// <summary>
     /// The install: the build, unless every target built in this run already, then every change the settings show,
-    /// then the Gmail tokens moved out of their former directory, each working connection registered, a running window of
-    /// this brain restarted on the new build, and the choices stored.
+    /// then the Gmail tokens moved out of their former directory, each working connection registered, a running window
+    /// of this brain restarted on the new build, and the choices stored.
     /// </summary>
     private async Task Install(string admitted, CancellationToken cancel)
     {
@@ -597,7 +597,7 @@ internal sealed class Setup
             throw new InstallerException($"{name} could not be unregistered, so it is kept whole; the log says why");
         }
 
-        gmail.Remove(name);
+        SayDeleted(name, gmail.Remove(name));
         lock (gate)
         {
             var names = Remembered().Where(remembered => remembered != name);
@@ -680,6 +680,15 @@ internal sealed class Setup
         if (status is Installed or Failed)
         {
             status = Choosing;
+        }
+    }
+
+    /// <summary>Names each file of the connection <paramref name="name"/> that was deleted.</summary>
+    private void SayDeleted(string name, IReadOnlyList<string> paths)
+    {
+        foreach (var path in paths)
+        {
+            Say($"deleted    {path}: a client and login of gmail {name}");
         }
     }
 

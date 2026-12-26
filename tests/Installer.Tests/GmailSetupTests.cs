@@ -656,6 +656,39 @@ public sealed class GmailSetupTests : IDisposable
         Assert.Equal("login", Connection("work").Step);
     }
 
+    /// <summary>
+    /// Both directories hold a login named work: a new project and a removal each delete both, name both files in the
+    /// log, and leave no login of the old one.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AProjectChangeAndARemovalOfAClashingConnectionNameBothFilesTheyDelete(bool removal)
+    {
+        var work = Account.Parse("work");
+        var former = new AccountStore(temp.FormerTokens, Path.Combine(temp.Root, "none"));
+        store.Save(work, new StoredAccount(ClientId, "GOCSPX-secret", "refresh-0", Address, Project));
+        former.Save(work, new StoredAccount(ClientId, "GOCSPX-old", "refresh-old", Address, Project));
+        Execute("gmail-account", ("name", "work"), ("email", Address), ("project", Project));
+        var clashing = setup.View().Gmail.Former.Clashing;
+
+        if (removal)
+        {
+            Execute("gmail-remove", ("name", "work"), ("sure", "true"));
+        }
+        else
+        {
+            Execute("gmail-account", ("name", "work"), ("email", Address), ("project", "another-project-654321"));
+        }
+
+        var log = setup.View().Log;
+        Assert.Equal(["work"], clashing);
+        Assert.Contains($"deleted    {Path.Combine(temp.Tokens, "work.json")}: a client and login of gmail work", log);
+        Assert.Contains($"deleted    {former.PathOf(work)}: a client and login of gmail work", log);
+        Assert.Empty(store.Names());
+        Assert.False(store.Has(work));
+    }
+
     /// <summary>Registers the connection with Claude Code, started as <paramref name="command"/>, and with brain, as an earlier install did.</summary>
     private void Register(string name, string command)
     {

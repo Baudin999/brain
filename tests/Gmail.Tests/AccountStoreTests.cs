@@ -167,10 +167,53 @@ public sealed class AccountStoreTests
         temp.With(TempAccounts.Work);
         Former(temp).Save(TempAccounts.Work, new StoredAccount("id", "secret", "refresh-old"));
 
+        var deleted = temp.Store.Remove(TempAccounts.Work);
+
+        Assert.Equal([Path.Combine(temp.Store.Directory, "work.json"), Path.Combine(temp.Former, "work.json")], deleted);
+        Assert.Empty(temp.Store.Names());
+        Assert.False(Directory.Exists(temp.Former));
+    }
+
+    /// <summary>
+    /// The two directories share the account: <paramref name="link"/>, under the config directory, is a symlink to
+    /// <paramref name="target"/>, a directory or the one file.
+    /// </summary>
+    [Theory]
+    [InlineData("brain-gmail", "brain/gmail")]
+    [InlineData("brain/gmail", "../brain-gmail")]
+    [InlineData("brain-gmail/work.json", "../brain/gmail/work.json")]
+    [InlineData("brain/gmail/work.json", "../../brain-gmail/work.json")]
+    public void AnAccountBothDirectoriesShareThroughASymlinkIsNeverMovedAndIsRemovedWhole(string link, string target)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var temp = new TempAccounts();
+        var at = Path.Combine(temp.Root, link);
+        var real = Path.GetFullPath(target, Path.GetDirectoryName(at)!);
+        var holder = real;
+        if (Path.HasExtension(real))
+        {
+            holder = Path.GetDirectoryName(real)!;
+        }
+
+        new AccountStore(holder, Path.Combine(temp.Root, "none")).Save(TempAccounts.Work, new StoredAccount("id", "secret", "refresh"));
+        Directory.CreateDirectory(Path.GetDirectoryName(at)!);
+        File.CreateSymbolicLink(at, target);
+
+        var said = temp.Store.Move().Said(temp.Store.Directory);
+
+        Assert.Empty(said);
+        Assert.Equal(["work"], temp.Store.Names());
+        Assert.Equal("refresh", temp.Store.Load(TempAccounts.Work).RefreshToken);
+        Assert.NotNull(new FileInfo(at).LinkTarget);
+
         temp.Store.Remove(TempAccounts.Work);
 
         Assert.Empty(temp.Store.Names());
-        Assert.False(Directory.Exists(temp.Former));
+        Assert.False(File.Exists(Path.Combine(holder, "work.json")));
     }
 
     [Fact]

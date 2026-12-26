@@ -1873,11 +1873,11 @@
       "id": "0000247",
       "check": "cyclomatic",
       "symbol": "brain-installer::BrainInstaller.Setup.Execute(InstallerCommand, CancellationToken)",
-      "fingerprint": "87c32f52915e47c8d0753b7e2b5e80f34759da620d8cd7a053cac4616c535b66",
+      "fingerprint": "f46715b76d03fe2253d7df5e840940be4067276996e3c1edd4f47681bcdc3665",
       "value": 16,
       "resolution": {
-        "reason": "Execute is the window\u0027s one door: one case per command, each a single call into the step that runs it, its arguments read before anything starts. This change adds one case, gmail-remove, one call into StartRemove with its name and the user\u0027s confirm read from the arguments.",
-        "fingerprint": "87c32f52915e47c8d0753b7e2b5e80f34759da620d8cd7a053cac4616c535b66",
+        "reason": "Execute is the window\u0027s one door: a flat switch with one case per command, each case one call or two into the step that runs it, and a refusal for an unknown name. It holds no rule of its own. This change only passes the files a project change deleted to the log. A table of handlers would hide which arguments each command takes.",
+        "fingerprint": "f46715b76d03fe2253d7df5e840940be4067276996e3c1edd4f47681bcdc3665",
         "value": 16
       }
     },

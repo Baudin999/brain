@@ -240,9 +240,11 @@ secrets.
 An install from before kept them in `${XDG_CONFIG_HOME:-~/.config}/brain-gmail`. The Gmail section says what continue
 moves. After the build and the changes, the install writes each file whole in the new directory, then removes the old
 one, and removes the old directory once it is empty. No account logs in again. When both directories hold an account of
-the same name, the new one is used, the old one stays, and the section and the log say so until you delete it. Removing
-a connection removes both. Restart the Claude Code sessions open during the move, since their Gmail server still looks
-in the old directory.
+the same name, the new one is used, the old one stays, and the section and the log say so until you delete it. Changing
+that connection's Cloud project or removing it deletes both, so the old login does not come back: the section says so
+before, the confirm of a removal names the old file, and the log names each file deleted. A file the two directories
+share through a symlink is one file, in the new directory's place, and the move leaves it. Restart the Claude Code
+sessions open during the move, since their Gmail server still looks in the old directory.
 
 The installer opens on every connection with a token file, also one install.json does not name. What install.json lacks
 of one, its address or its project ID, it takes from the token file; opening writes nothing. A login writes the project

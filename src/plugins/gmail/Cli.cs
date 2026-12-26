@@ -103,7 +103,9 @@ internal static class Cli
         await err.WriteLineAsync($"brain-gmail: account {account.Name} is logged in, read-only; its token is in {store.PathOf(account)}").ConfigureAwait(false);
     }
 
-    /// <summary>Brings the accounts of the former directory over before a login writes one, and says what moved and what stayed.</summary>
+    /// <summary>
+    /// Brings the accounts of the former directory over before a login writes one, and says what moved and what stayed.
+    /// </summary>
     private static async Task MoveFormer(AccountStore store, TextWriter err)
     {
         foreach (var line in store.Move().Said(store.Directory))

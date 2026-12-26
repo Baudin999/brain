@@ -5,7 +5,11 @@ namespace Brain.Gmail;
 /// it leaves because the store holds another file of the same name, and the paths of the files that are no account's.
 /// All three are empty when the directory is gone.
 /// </summary>
-internal sealed record FormerAccounts(string Directory, IReadOnlyList<string> Moving, IReadOnlyList<string> Clashing, IReadOnlyList<string> Others)
+internal sealed record FormerAccounts(
+    string Directory,
+    IReadOnlyList<string> Moving,
+    IReadOnlyList<string> Clashing,
+    IReadOnlyList<string> Others)
 {
     /// <summary>What a move into <paramref name="store"/> did with each of them, one line each.</summary>
     public IReadOnlyList<string> Said(string store)
