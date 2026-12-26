@@ -4,9 +4,9 @@
 // selects it in turn.
 //
 // The search is the one ranking engine, over the scope the project focus names. Searching and looking are reading: the
-// page never opens a node and never travels an edge, so no date or weight moves because the user looked. This slice only
-// reads. Adding an edge, removing one, splitting a node and flagging it for review come next: the node's head and each
-// edge row of the map are where their buttons go.
+// page never opens a node and never travels an edge, so no date or weight moves because the user looked. This slice
+// only reads. Adding an edge, removing one, splitting a node and flagging it for review come next: the node's head and
+// each edge row of the map are where their buttons go.
 //
 // The page renders with lit-html from explorerPage, its state: a handler changes it and renders again. The node is
 // drawn by the one markdownView.
