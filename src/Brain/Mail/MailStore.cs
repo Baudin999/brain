@@ -141,7 +141,8 @@ internal sealed class MailStore : IDisposable
         var array = new JsonArray();
         foreach (var word in words)
         {
-            array.Add(JsonValue.Create(word));
+            JsonNode? node = word;
+            array.Add(node);
         }
 
         using var command = connection.CreateCommand();
