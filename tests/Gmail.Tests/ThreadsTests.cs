@@ -86,7 +86,7 @@ public sealed class ThreadsTests : IDisposable
     {
         using var err = new StringWriter();
 
-        var exit = await Cli.Run(args, new AccountStore(Path.Combine(temp.Root, "none")), Stream.Null, err, CancellationToken.None);
+        var exit = await Cli.Run(args, new AccountStore(Path.Combine(temp.Root, "none"), temp.Former), Stream.Null, err, CancellationToken.None);
 
         Assert.Equal(PluginException.LoggedOutExit, exit);
         Assert.StartsWith("brain-gmail: account work has no token", err.ToString(), StringComparison.Ordinal);

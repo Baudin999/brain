@@ -35,8 +35,8 @@ internal sealed record ConnectionView(
     IReadOnlyList<ConsoleStep> Console,
     IReadOnlyList<GoogleTrouble> Troubles);
 
-/// <summary>The Gmail section: every connection, and where their tokens are kept.</summary>
-internal sealed record GmailView(IReadOnlyList<ConnectionView> Connections, string Store);
+/// <summary>The Gmail section: every connection, where their tokens are kept, and what the directory that held them before still holds.</summary>
+internal sealed record GmailView(IReadOnlyList<ConnectionView> Connections, string Store, FormerAccounts Former);
 
 /// <summary>What failed for a connection, in words the user can act on, and the page that fixes it.</summary>
 internal sealed record ConnectionProblem(string Text, Uri? Fix = null);
@@ -267,6 +267,14 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
         }
 
         changed();
+    }
+
+    /// <summary>Moves the tokens out of the directory that held them before, and returns what to tell the user, line by line.</summary>
+    public IReadOnlyList<string> MoveFormer()
+    {
+        var found = store.Move();
+        changed();
+        return found.Said(store.Directory);
     }
 
     /// <summary>The connection <paramref name="name"/> as install.json keeps it.</summary>
@@ -525,7 +533,7 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
             }
         }
 
-        return new GmailView(views, store.Directory);
+        return new GmailView(views, store.Directory, store.Former());
     }
 
     private ConnectionView ViewOf(Account account, State state, bool registered)

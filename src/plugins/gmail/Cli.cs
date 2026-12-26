@@ -95,11 +95,21 @@ internal static class Cli
     private static async Task Login(Account account, string clientFile, AccountStore store, TextWriter err, CancellationToken cancel)
     {
         var client = OAuthClient.Read(clientFile);
+        await MoveFormer(store, err).ConfigureAwait(false);
         using var http = new HttpClient();
         var oauth = new GoogleOAuth(http, TimeProvider.System);
         var grant = await oauth.Login(account, client, null, uri => Tell(err, account, uri), cancel).ConfigureAwait(false);
         store.Save(account, new StoredAccount(client.Id, client.Secret, grant.Refresh, Project: client.Project));
         await err.WriteLineAsync($"brain-gmail: account {account.Name} is logged in, read-only; its token is in {store.PathOf(account)}").ConfigureAwait(false);
+    }
+
+    /// <summary>Brings the accounts of the former directory over before a login writes one, and says what moved and what stayed.</summary>
+    private static async Task MoveFormer(AccountStore store, TextWriter err)
+    {
+        foreach (var line in store.Move().Said(store.Directory))
+        {
+            await err.WriteLineAsync("brain-gmail: " + line).ConfigureAwait(false);
+        }
     }
 
     private static async Task Tell(TextWriter err, Account account, Uri consent)

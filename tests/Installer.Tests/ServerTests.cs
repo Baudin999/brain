@@ -64,7 +64,7 @@ public sealed class ServerTests : IDisposable
     {
         var state = Path.Combine(temp.Root, "state");
         var server = new InstallerServer(state, temp.Checkout, TextWriter.Null, Opened, TimeProvider.System, new OmarchyTheme(temp.Root, colorCommand: null));
-        var gmail = new GmailConnections(new AccountStore(temp.Tokens), http, TimeProvider.System, machine, server.Changed);
+        var gmail = new GmailConnections(new AccountStore(temp.Tokens, temp.FormerTokens), http, TimeProvider.System, machine, server.Changed);
         var options = new InstallerOptions(temp.Choices, Publish: false, new InstallChoices { Data = temp.Data });
         server.Setup = new Setup(temp.At, temp.Root, temp.Checkout, new ChoicesFile(temp.Choices), options, machine, gmail, TimeProvider.System, server.Changed);
         var serving = server.Serve(stop.Token);

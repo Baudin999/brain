@@ -34,7 +34,7 @@ public sealed class GmailSetupTests : IDisposable
     public GmailSetupTests()
     {
         http = new HttpClient(google, disposeHandler: false);
-        store = new AccountStore(temp.Tokens);
+        store = new AccountStore(temp.Tokens, temp.FormerTokens);
         foreach (var built in new[] { Path.Combine("cache", "publish", "brain"), Path.Combine("cache", "plugins", "gmail", "brain-gmail") })
         {
             var path = Path.Combine(temp.Checkout, built);

@@ -223,12 +223,19 @@ echo '{"theme": "dark"}' >"$CLAUDE_CONFIG_DIR/settings.json"
 cp "$CLAUDE_CONFIG_DIR/CLAUDE.md" "$tmp/own-CLAUDE.md"
 cp "$CLAUDE_CONFIG_DIR/settings.json" "$tmp/own-settings.json"
 
+# A Gmail account from before its directory moved under brain's: a client with no login, so nothing calls Google.
+former_gmail="$XDG_CONFIG_HOME/brain-gmail"
+mkdir -m 700 "$former_gmail"
+echo '{"client_id": "drill", "client_secret": "drill"}' >"$former_gmail/work.json"
+cp "$former_gmail/work.json" "$tmp/own-work.json"
+
 git clone -q "$seed" "$BRAIN_HOME"
 
 # installed_nothing <why>: fails the drill when the install changed a file it installs.
 installed_nothing() {
     [[ ! -e "$LOCAL_BIN" && ! -e "$CLAUDE_CONFIG_DIR/backups" && ! -e "$BRAIN_HOME/cache/harness" ]] || fail "install touched files $1"
     cmp -s "$CLAUDE_CONFIG_DIR/CLAUDE.md" "$tmp/own-CLAUDE.md" || fail "install changed CLAUDE.md $1"
+    { cmp -s "$former_gmail/work.json" "$tmp/own-work.json" && [[ ! -e "$XDG_CONFIG_HOME/brain/gmail" ]]; } || fail "install moved the Gmail account $1"
 }
 
 # untouched <why>: fails the drill when anything outside the checkout changed, install.json included.
@@ -320,6 +327,10 @@ grep -q '^building   brain and its plugins, JIT$' "$tmp/install.log" || fail "in
 [[ -x "$clone/cache/publish/brain" && -x "$clone/cache/plugins/gmail/brain-gmail" && -x "$clone/cache/plugins/slack/brain-slack" ]] ||
     fail "install did not build brain and the Gmail and Slack plugins"
 choices="$XDG_CONFIG_HOME/brain/install.json"
+[[ "$(jq -c .gmail.former.moving "$tmp/first.json")" == '["work"]' ]] || fail "the window did not say it moves the Gmail account"
+cmp -s "$XDG_CONFIG_HOME/brain/gmail/work.json" "$tmp/own-work.json" || fail "install did not move the Gmail account"
+[[ ! -e "$former_gmail" ]] || fail "install left the former Gmail directory"
+grep -q '^moved      gmail work: ' "$tmp/install.log" || fail "install did not say it moved the Gmail account"
 [[ "$(jq -r '.mode, .aot, .keepClaudeMd' "$choices" | tr '\n' ' ')" == 'acceptEdits false false ' ]] || fail "install did not store its choices: $(cat "$choices")"
 
 # expect_link <source> <target>

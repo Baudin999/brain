@@ -213,6 +213,33 @@ public sealed class SetupTests : IDisposable
     }
 
     [Fact]
+    public void AnInstallMovesTheFormerGmailAccountsAndShowsTheOneItLeavesBeforeAndAfter()
+    {
+        var client = new StoredAccount("id", "secret", null, null, "example-project-123456");
+        var former = new AccountStore(temp.FormerTokens, Path.Combine(temp.Root, "none"));
+        former.Save(Account.Parse("private"), client);
+        former.Save(Account.Parse("work"), client);
+        new AccountStore(temp.Tokens, temp.FormerTokens + "-none").Save(Account.Parse("work"), client with { ClientId = "newer" });
+        var setup = NewSetup();
+
+        var before = setup.View().Gmail;
+        Assert.True(File.Exists(former.PathOf(Account.Parse("private"))));
+        Execute(setup, "install");
+        var after = setup.View();
+
+        Assert.Equal(["private", "work"], before.Connections.Select(connection => connection.Name));
+        Assert.Equal(["private"], before.Former.Moving);
+        Assert.Equal(["work"], before.Former.Clashing);
+        Assert.Equal(Setup.Installed, after.Status);
+        Assert.Empty(after.Gmail.Former.Moving);
+        Assert.Equal(["work"], after.Gmail.Former.Clashing);
+        Assert.Equal(["private.json", "work.json"], Directory.GetFiles(temp.Tokens).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Equal("newer", after.Gmail.Connections.Single(connection => connection.Name == "work").ClientId);
+        Assert.Contains(after.Log, line => line.StartsWith("moved      gmail private: ", StringComparison.Ordinal));
+        Assert.Contains(after.Log, line => line.StartsWith("kept       gmail work in ", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void ChangesThatMovedSinceContinueAreNotMadeAndShowAgain()
     {
         var setup = NewSetup();
@@ -242,7 +269,7 @@ public sealed class SetupTests : IDisposable
 
     private Setup NewSetup(InstallChoices? presets = null, bool publish = false)
     {
-        var store = new AccountStore(temp.Tokens);
+        var store = new AccountStore(temp.Tokens, temp.FormerTokens);
         var gmail = new GmailConnections(store, http, TimeProvider.System, machine, () => { });
         var options = new InstallerOptions(temp.Choices, publish, (presets ?? new InstallChoices()) with { Data = temp.Data });
         return new Setup(temp.At, temp.Root, temp.Checkout, new ChoicesFile(temp.Choices), options, machine, gmail, TimeProvider.System, () => { });

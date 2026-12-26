@@ -46,7 +46,43 @@ internal sealed class PrivateFiles(string directory)
         return names;
     }
 
-    /// <summary>Writes the file of <paramref name="name"/> whole, in place of what it held.</summary>
+    public bool Has(string name) => File.Exists(PathOf(name));
+
+    /// <summary>The path of everything in the directory that is not a file of <see cref="Names"/>, sorted.</summary>
+    public IReadOnlyList<string> Others()
+    {
+        if (!System.IO.Directory.Exists(Directory))
+        {
+            return [];
+        }
+
+        var others = new List<string>(System.IO.Directory.EnumerateFileSystemEntries(Directory));
+        foreach (var name in Names())
+        {
+            others.Remove(PathOf(name));
+        }
+
+        others.Sort(StringComparer.Ordinal);
+        return others;
+    }
+
+    /// <summary>Removes the directory when nothing is left in it.</summary>
+    public void RemoveWhenEmpty()
+    {
+        if (!System.IO.Directory.Exists(Directory))
+        {
+            return;
+        }
+
+        if (System.IO.Directory.EnumerateFileSystemEntries(Directory).Any())
+        {
+            return;
+        }
+
+        System.IO.Directory.Delete(Directory);
+    }
+
+    /// <summary>Writes the file of <paramref name="name"/> whole and to the disk, in place of what it held.</summary>
     public void Write(string name, string text)
     {
         var path = PathOf(name);
@@ -83,7 +119,10 @@ internal sealed class PrivateFiles(string directory)
             options.UnixCreateMode = PrivateFile;
         }
 
-        using var writer = new StreamWriter(path, options);
+        using var file = new FileStream(path, options);
+        using var writer = new StreamWriter(file);
         writer.Write(text);
+        writer.Flush();
+        file.Flush(flushToDisk: true);
     }
 }

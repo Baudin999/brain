@@ -434,8 +434,8 @@ internal sealed class Setup
 
     /// <summary>
     /// The install: the build, unless every target built in this run already, then every change the settings show,
-    /// then each working connection registered, a running window of this brain restarted on the new build, and the
-    /// choices stored.
+    /// then the Gmail tokens moved out of their former directory, each working connection registered, a running window of
+    /// this brain restarted on the new build, and the choices stored.
     /// </summary>
     private async Task Install(string admitted, CancellationToken cancel)
     {
@@ -453,6 +453,11 @@ internal sealed class Setup
             }
 
             Apply(admitted);
+            foreach (var line in gmail.MoveFormer())
+            {
+                Say(line);
+            }
+
             await Register(cancel).ConfigureAwait(false);
             await Restart(cancel).ConfigureAwait(false);
             Store();

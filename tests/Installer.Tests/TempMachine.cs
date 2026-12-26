@@ -56,7 +56,10 @@ internal sealed class TempMachine : IDisposable
 
     public string Choices => Path.Combine(Root, "config", "brain", "install.json");
 
-    public string Tokens => Path.Combine(Root, "config", "brain-gmail");
+    public string Tokens => Path.Combine(Root, "config", "brain", "gmail");
+
+    /// <summary>The directory that held the tokens before.</summary>
+    public string FormerTokens => Path.Combine(Root, "config", "brain-gmail");
 
     public void Dispose() => Directory.Delete(Root, recursive: true);
 }

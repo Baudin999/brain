@@ -19,27 +19,83 @@ internal sealed partial class AccountJson : JsonSerializerContext;
 
 /// <summary>
 /// The accounts' clients and tokens, one file per account in a directory outside every git repo, both readable only by
-/// the user.
+/// the user. An account still in the directory that held them before is read and written there until <see cref="Move"/>
+/// brings it over, so nothing moves behind the user's back. When both directories hold an account, the store's own counts.
 /// </summary>
 internal sealed class AccountStore
 {
     private readonly PrivateFiles files;
+    private readonly PrivateFiles former;
+    private readonly Lock gate = new();
 
-    public AccountStore(string directory) => files = new PrivateFiles(directory);
+    public AccountStore(string directory, string formerDirectory)
+    {
+        files = new PrivateFiles(directory);
+        former = new PrivateFiles(formerDirectory);
+    }
 
     public string Directory => files.Directory;
 
-    /// <summary>The store under <c>${XDG_CONFIG_HOME:-~/.config}/brain-gmail</c>.</summary>
-    public static AccountStore ForUser() => new(PrivateFiles.UnderConfig("brain-gmail"));
+    /// <summary>The store under <c>${XDG_CONFIG_HOME:-~/.config}/brain/gmail</c>, which was <c>brain-gmail</c> before.</summary>
+    public static AccountStore ForUser() => new(PrivateFiles.UnderConfig(Path.Combine("brain", "gmail")), PrivateFiles.UnderConfig("brain-gmail"));
 
+    /// <summary>The file that holds <paramref name="account"/>, or would once it is saved.</summary>
     public string PathOf(Account account)
     {
         ArgumentNullException.ThrowIfNull(account);
-        return files.PathOf(account.Name);
+        return Holding(account.Name).PathOf(account.Name);
     }
 
     /// <summary>The name of every account with a file, a client kept before its login included, sorted.</summary>
-    public IReadOnlyList<string> Names() => files.Names();
+    public IReadOnlyList<string> Names() => [.. files.Names().Union(former.Names()).Order(StringComparer.Ordinal)];
+
+    /// <summary>What the former directory holds now, and what <see cref="Move"/> would do with it.</summary>
+    public FormerAccounts Former()
+    {
+        lock (gate)
+        {
+            var moving = new List<string>();
+            var clashing = new List<string>();
+            foreach (var name in former.Names())
+            {
+                if (files.Has(name) && !SameInBoth(name))
+                {
+                    clashing.Add(name);
+                    continue;
+                }
+
+                moving.Add(name);
+            }
+
+            return new FormerAccounts(former.Directory, moving, clashing, former.Others());
+        }
+    }
+
+    /// <summary>
+    /// Moves the accounts out of the former directory and removes it once it is empty. Each file is whole in the store
+    /// before the former one goes, so a move that stops halfway loses nothing and the next one finishes it. Returns
+    /// what it found, the files it left included.
+    /// </summary>
+    public FormerAccounts Move()
+    {
+        lock (gate)
+        {
+            var found = Former();
+            foreach (var name in found.Moving)
+            {
+                var from = former.PathOf(name);
+                if (!files.Has(name))
+                {
+                    files.Write(name, File.ReadAllText(from));
+                }
+
+                File.Delete(from);
+            }
+
+            former.RemoveWhenEmpty();
+            return found;
+        }
+    }
 
     /// <summary>True when <paramref name="account"/> is logged in: its file holds a refresh token.</summary>
     public bool Has(Account account) => !string.IsNullOrEmpty(Peek(account)?.RefreshToken);
@@ -50,22 +106,33 @@ internal sealed class AccountStore
     /// <summary>What the token file of <paramref name="account"/> holds, or null when it has none or it does not read.</summary>
     public StoredAccount? Peek(Account account)
     {
-        var path = PathOf(account);
-        if (!File.Exists(path))
+        lock (gate)
         {
-            return null;
-        }
+            var path = PathOf(account);
+            if (!File.Exists(path))
+            {
+                return null;
+            }
 
-        return Read(path);
+            return Read(path);
+        }
     }
 
-    /// <summary>Removes the account's file, its client and its token, when there is one.</summary>
+    /// <summary>Removes the account's client and token, from the former directory too, so an old login does not come back.</summary>
     public void Remove(Account account)
     {
-        var path = PathOf(account);
-        if (File.Exists(path))
+        ArgumentNullException.ThrowIfNull(account);
+        lock (gate)
         {
-            File.Delete(path);
+            foreach (var place in new[] { files, former })
+            {
+                if (place.Has(account.Name))
+                {
+                    File.Delete(place.PathOf(account.Name));
+                }
+            }
+
+            former.RemoveWhenEmpty();
         }
     }
 
@@ -84,27 +151,47 @@ internal sealed class AccountStore
     /// <summary>The account's login, or a failure that says how to log it in when it has none.</summary>
     public StoredAccount Load(Account account)
     {
-        var path = PathOf(account);
-        if (!File.Exists(path))
+        lock (gate)
         {
-            throw new PluginException($"account {account.Name} has no token: run brain-gmail login {account.Name} <client.json>") { LoggedOut = true };
-        }
+            var path = PathOf(account);
+            if (!File.Exists(path))
+            {
+                throw new PluginException($"account {account.Name} has no token: run brain-gmail login {account.Name} <client.json>") { LoggedOut = true };
+            }
 
-        var stored = Read(path);
-        if (stored is null || string.IsNullOrEmpty(stored.RefreshToken))
-        {
-            throw new PluginException($"the token file {path} holds no refresh token: run brain-gmail login {account.Name} <client.json> again") { LoggedOut = true };
-        }
+            var stored = Read(path);
+            if (stored is null || string.IsNullOrEmpty(stored.RefreshToken))
+            {
+                throw new PluginException($"the token file {path} holds no refresh token: run brain-gmail login {account.Name} <client.json> again") { LoggedOut = true };
+            }
 
-        return stored;
+            return stored;
+        }
     }
 
     /// <summary>Writes the account's login whole, mode 0600 in a directory of mode 0700, in place of what it held.</summary>
     public void Save(Account account, StoredAccount stored)
     {
         ArgumentNullException.ThrowIfNull(account);
-        files.Write(account.Name, JsonSerializer.Serialize(stored, AccountJson.Default.StoredAccount));
+        var text = JsonSerializer.Serialize(stored, AccountJson.Default.StoredAccount);
+        lock (gate)
+        {
+            Holding(account.Name).Write(account.Name, text);
+        }
     }
+
+    /// <summary>The directory that holds the account <paramref name="name"/>: the former one only when the store's own does not have it.</summary>
+    private PrivateFiles Holding(string name)
+    {
+        if (!files.Has(name) && former.Has(name))
+        {
+            return former;
+        }
+
+        return files;
+    }
+
+    private bool SameInBoth(string name) => File.ReadAllText(files.PathOf(name)) == File.ReadAllText(former.PathOf(name));
 
     private static StoredAccount? Read(string path)
     {

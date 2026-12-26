@@ -396,11 +396,21 @@ function gmailView(state) {
       <h2 id="gmail-title" class="installer-section-title">Gmail</h2>
       <p class="installer-muted">Optional: brain works without Gmail. Run ./install.sh again to connect an account later.</p>
       <p class="installer-muted">A connection lets Claude read one Gmail account, read-only, through brain's own MCP server. Its local name, such as work, becomes the scheme gmail-work and the server brain-gmail-work. Its OAuth client and token stay in ${gmail.store}, readable by you only.</p>
+      ${formerView(gmail)}
       <ul class="installer-connections">
         ${gmail.connections.map((connection) => connectionView(state, connection))}
       </ul>
       ${addView(state)}
     </section>`;
+}
+
+// What the directory that held the accounts before still holds: what the install moves, and what it leaves.
+function formerView(gmail) {
+  const { directory, moving, clashing, others } = gmail.former;
+  return html`
+    ${moving.length > 0 ? html`<p>Continue moves ${moving.join(', ')} from ${directory} to ${gmail.store}. You do not log in again.</p>` : nothing}
+    ${clashing.map((name) => html`<p>${directory} holds another ${name}, which is not used: the one in ${gmail.store} is. The install leaves both. Delete the old file when you no longer need it.</p>`)}
+    ${others.map((path) => html`<p>${path} is no account's file. The install leaves it. Delete it when you no longer need it.</p>`)}`;
 }
 
 // The values of a form's fields, by their names.

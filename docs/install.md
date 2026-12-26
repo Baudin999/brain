@@ -232,9 +232,17 @@ not come back within ten minutes ends the same way.
 The installer opens each Google page in your own browser, with `xdg-open`, or `open` on macOS, or the program
 `BRAIN_OPEN` names.
 
-The secrets stay in `${XDG_CONFIG_HOME:-~/.config}/brain-gmail/<name>.json`, mode 0600: the client id and secret, the
-refresh token once a login got one, the address it read and the project ID. They are never in install.json and never in git. install.json keeps each
-connection's name, address and project ID, which are not secrets.
+The secrets stay in `${XDG_CONFIG_HOME:-~/.config}/brain/gmail/<name>.json`, mode 0600 in a directory of mode 0700:
+the client id and secret, the refresh token once a login got one, the address it read and the project ID. They are never
+in install.json and never in git. install.json keeps each connection's name, address and project ID, which are not
+secrets.
+
+An install from before kept them in `${XDG_CONFIG_HOME:-~/.config}/brain-gmail`. The Gmail section says what continue
+moves. After the build and the changes, the install writes each file whole in the new directory, then removes the old
+one, and removes the old directory once it is empty. No account logs in again. When both directories hold an account of
+the same name, the new one is used, the old one stays, and the section and the log say so until you delete it. Removing
+a connection removes both. Restart the Claude Code sessions open during the move, since their Gmail server still looks
+in the old directory.
 
 The installer opens on every connection with a token file, also one install.json does not name. What install.json lacks
 of one, its address or its project ID, it takes from the token file; opening writes nothing. A login writes the project

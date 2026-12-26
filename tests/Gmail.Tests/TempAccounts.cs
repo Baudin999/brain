@@ -6,7 +6,8 @@ internal sealed class TempAccounts : IDisposable
     public TempAccounts()
     {
         Root = Directory.CreateTempSubdirectory("brain-gmail-").FullName;
-        Store = new AccountStore(Path.Combine(Root, "brain-gmail"));
+        Former = Path.Combine(Root, "brain-gmail");
+        Store = new AccountStore(Path.Combine(Root, "brain", "gmail"), Former);
     }
 
     public static Account Work { get; } = Account.Parse("work");
@@ -14,6 +15,9 @@ internal sealed class TempAccounts : IDisposable
     public static Account Private { get; } = Account.Parse("private");
 
     public string Root { get; }
+
+    /// <summary>The directory that held the accounts before.</summary>
+    public string Former { get; }
 
     public AccountStore Store { get; }
 

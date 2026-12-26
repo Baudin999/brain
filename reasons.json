@@ -1,5 +1,5 @@
 {
-  "granted": 320,
+  "granted": 321,
   "problems": [
     {
       "id": "0000001",
@@ -1929,11 +1929,11 @@
       "id": "0000252",
       "check": "split-complexity",
       "symbol": "brain-installer::BrainInstaller.GmailConnections.View(Func\u003Cstring, bool\u003E)",
-      "fingerprint": "e9bfe7ff0a54589f6fc08dad9c3380f54ec863acf8118283fba01ba681f4b63f",
+      "fingerprint": "25b7c0a57bbb1bf46e0976628056e921ff3a268785c78f2052141970167499c5",
       "value": 24,
       "resolution": {
-        "reason": "View walks the connections and ViewOf projects one connection\u0027s state onto its view; each helper computes one field of it: HealthName the health\u0027s name, Stages where each stage stands, Failing whether the last step failed. The validator\u0027s round adds one field, AsksFirst, one call into the rule the server\u0027s refusal uses, so the window holds no copy of it. Stages is unchanged in this round. The cohesion fix, the projection out of GmailConnections, is logged as large on this id already.",
-        "fingerprint": "e9bfe7ff0a54589f6fc08dad9c3380f54ec863acf8118283fba01ba681f4b63f",
+        "reason": "View walks the connections and adds what the store says of its former directory, one call and no decision. ViewOf(Account, GmailConnections.State, bool) projects one connection\u0027s state onto its view, and each helper computes one field of it: HealthName(Health) the health\u0027s name, Stages(Account, GmailConnections.State, bool, bool) where each stage stands, Failing(GmailConnections.State) whether the last step failed. The cohesion fix, the projection out of GmailConnections, is logged as large on this id already.",
+        "fingerprint": "25b7c0a57bbb1bf46e0976628056e921ff3a268785c78f2052141970167499c5",
         "value": 24
       }
     },
@@ -2121,12 +2121,12 @@
       "id": "0000273",
       "check": "split-complexity",
       "symbol": "brain-installer::BrainInstaller.Setup.StartInstall(CancellationToken)",
-      "fingerprint": "94ab9723d999959492fdb32f3918aa66fb8cdd0e0b74aa0fd98eb9556b86e346",
-      "value": 13,
+      "fingerprint": "d561fc751a96b6227cdbda38327e8a97ee1302c6369599163f9c79bc9b5c2b8c",
+      "value": 14,
       "resolution": {
-        "reason": "StartInstall admits the install and starts it under one lock, handing the work the preview it was admitted on, and runs none of the work itself. Install is that work, and Apply, Register, Restart and Store are its steps in order; Shown is the text Apply compares with the admitted preview. Store now keeps each connection with its account and project.",
-        "fingerprint": "94ab9723d999959492fdb32f3918aa66fb8cdd0e0b74aa0fd98eb9556b86e346",
-        "value": 13
+        "reason": "StartInstall admits the install and starts it under one lock, and runs none of the work itself. Install(string, CancellationToken) is that work, its steps in order: Apply(string), the move of the former Gmail accounts, Register(CancellationToken), Restart(CancellationToken) and Store. Shown(InstallPreview?) is the text Apply compares with the admitted preview. This change adds the move, whose loop only passes its lines to the log.",
+        "fingerprint": "d561fc751a96b6227cdbda38327e8a97ee1302c6369599163f9c79bc9b5c2b8c",
+        "value": 14
       }
     },
     {
@@ -2373,12 +2373,12 @@
       "id": "0000301",
       "check": "split-complexity",
       "symbol": "brain-gmail::Brain.Gmail.Cli.Run(IReadOnlyList\u003Cstring\u003E, AccountStore, Stream, TextWriter, CancellationToken, HttpMessageHandler)",
-      "fingerprint": "e615206d3e6f519d8f4b454bcdf592c5058e4244ca9817ca4b0c3df919a190ed",
-      "value": 21,
+      "fingerprint": "a12fe09b2cbc81bd420f3b616bffe25d8da4e7e25a73d96201400ab83de4cfa0",
+      "value": 22,
       "resolution": {
-        "reason": "Run is brain-gmail\u0027s one dispatch: login, serve, the usage with exit 2 and the catch that turns a failure into its line and the exit it names. Reads(IReadOnlyList\u003Cstring\u003E, AccountStore, Stream, HttpMessageHandler, CancellationToken) adds 9 and is one concept, the three reads that print JSON, threads, search and fetch, answering whether it ran one; Limit(string) adds 3, the one rule for a limit of 1 to 50 that threads and search share. A table of commands would hide the argument shapes the patterns show at a glance. This change took the client and the stdio server out into PluginKit.",
-        "fingerprint": "e615206d3e6f519d8f4b454bcdf592c5058e4244ca9817ca4b0c3df919a190ed",
-        "value": 21
+        "reason": "Run is brain-gmail\u0027s one dispatch: login, serve, the usage with exit 2 and the catch that turns a failure into its line and exit. Reads(IReadOnlyList\u003Cstring\u003E, AccountStore, Stream, HttpMessageHandler?, CancellationToken) is one concept, the three reads that print JSON; Limit(string) is the one rule for a limit of 1 to 50. MoveFormer(AccountStore, TextWriter) is one step of a login, the move of the former accounts, and its loop only prints what the move says. A table of commands would hide the argument shapes the patterns show.",
+        "fingerprint": "a12fe09b2cbc81bd420f3b616bffe25d8da4e7e25a73d96201400ab83de4cfa0",
+        "value": 22
       }
     },
     {
@@ -2572,6 +2572,14 @@
         "fingerprint": "e3f988b22a733c8b292c6a493a26fea2594787819f4d680175df6860bae8f4fe",
         "value": 13
       }
+    },
+    {
+      "id": "0000321",
+      "check": "lcom4",
+      "symbol": "brain-gmail::Brain.Gmail.AccountStore",
+      "fingerprint": "d52f5e7feeb55326853b34138063ad902738987a04ddfc7a64afe9ba91877305",
+      "value": 2,
+      "resolution": null
     }
   ]
 }
