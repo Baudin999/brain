@@ -13,7 +13,7 @@ A terminal belongs to the folder, which the user calls "the opened project", not
 
 A shell wants every key, so a terminal has its own focus in the keymap where nearly every key goes to the shell, and one fixed chord leaves it. The view mounts xterm.js once and keeps it across redraws; the terminal keeps its own scrollback. The shell lives in the workspace's server; for now it ends when that server does, and keeping it alive across a reload comes later.
 
-The agent never types into a terminal. The user sends its output to the chat. The modal terminal of `brain execute` is drawn by the same terminal view, so brain code builds one terminal, not two. It is the user's own terminal, so it takes no build slot.
+The agent never types into a terminal. The user sends its output to the chat. It is the user's own terminal, so it takes no build slot.
 
 ## Edges
 - refines -> workspace-buffers
