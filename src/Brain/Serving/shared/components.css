@@ -583,6 +583,19 @@ textarea.field { field-sizing: content; resize: none; min-height: calc(var(--lin
 
 .user-message { align-self: flex-end; max-width: 85%; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--you-edge); border-radius: var(--radius-3) var(--radius-3) var(--radius-1) var(--radius-3); background: var(--you-wash); color: var(--ink); }
 
+/* A queued message: the user's words the session has not taken yet. The bubble keeps its place but turns dashed and
+   quiet, with a small label above the words; it becomes a plain user message once the session takes it. */
+
+.user-message[data-queued] { border-style: dashed; background: transparent; color: var(--muted); }
+.user-message[data-queued] > p { margin: 0; }
+.queued-label { display: block; margin-bottom: var(--sp-1); font-size: var(--text-1); font-weight: 600; color: var(--stale); }
+.queued-images { font-size: var(--text-1); }
+
+/* The interrupt mark: where the user interrupted a turn, a rule across the conversation with its word in the middle. */
+
+.interrupt-mark { display: flex; align-items: center; gap: var(--sp-3); margin: var(--sp-2) 0; color: var(--no); font-size: var(--text-1); font-weight: 600; }
+.interrupt-mark::before, .interrupt-mark::after { content: ""; flex: 1; border-top: 1px solid var(--no); opacity: 0.5; }
+
 /* The trail step: one step of a piece of work's story, on canvas, ruled at its start in the color of who wrote it: a
    report in the strong rule, findings in the stale color, an answer in the focus color, and a landing in the yes
    color. Drawn by shared/components/trail-step.js. The outline of a step, .trail-outline, is one such step in a line in the

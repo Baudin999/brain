@@ -702,10 +702,44 @@ public sealed partial class CodeServerTests : IDisposable
             await window.Until("document.querySelector('.code-said .prose')?.textContent.trim()", "I hear you").ConfigureAwait(false);
             await window.Until("document.querySelector('.code-composer .button.no kbd')?.textContent", "Ctrl+C").ConfigureAwait(false);
             await window.Eval("document.querySelector('.code-words').dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true }))").ConfigureAwait(false);
-            await window.Until("document.querySelector('.code-interrupted')?.textContent", "Interrupted").ConfigureAwait(false);
+            await window.Until("document.querySelector('.interrupt-mark')?.textContent", "Interrupted").ConfigureAwait(false);
             await window.Until("document.querySelector('.code-composer .button.no') === null", "true").ConfigureAwait(false);
 
             await window.Until("String(document.querySelectorAll('.code-said').length)", "0").ConfigureAwait(false);
+            Assert.True(window.Exceptions.Count == 0, string.Join('\n', window.Exceptions));
+        }
+        finally
+        {
+            await window.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// The window in a real browser: Esc in the composer interrupts the working turn, the conversation marks where it
+    /// stopped, and words said meanwhile show at once as a queued message, which becomes a normal user message once the
+    /// session takes it.
+    /// </summary>
+    [WindowFact]
+    public async Task TheWindowShowsQueuedWordsAndEscInTheComposerInterruptsTheTurn()
+    {
+        var window = await Headless.Open(windows[0], Path.Combine(brain.Root, "chromium")).ConfigureAwait(false);
+        try
+        {
+            await window.Until("document.querySelector('.code-new') !== null", "true").ConfigureAwait(false);
+            await StartSession().ConfigureAwait(false);
+            await window.Until("document.querySelector('.code-session')?.getAttribute('aria-current')", "true").ConfigureAwait(false);
+
+            await window.Eval("const box = document.querySelector('.code-words'); box.value = 'stream slow'; box.dispatchEvent(new Event('input')); box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))").ConfigureAwait(false);
+            await window.Until("document.querySelector('.code-said .prose')?.textContent.trim()", "I hear you").ConfigureAwait(false);
+            await window.Until("document.querySelector('.user-message[data-queued]') === null", "true").ConfigureAwait(false);
+
+            await window.Eval("document.querySelector('.code-words').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))").ConfigureAwait(false);
+            await window.Eval("{ const box = document.querySelector('.code-words'); box.value = 'and then this'; box.dispatchEvent(new Event('input')); box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) }").ConfigureAwait(false);
+            await window.Until("document.querySelector('.user-message[data-queued]')?.textContent", "Queuedand then this").ConfigureAwait(false);
+
+            await window.Until("document.querySelector('.interrupt-mark')?.textContent", "Interrupted").ConfigureAwait(false);
+            await window.Until("document.querySelector('.user-message[data-queued]') === null", "true").ConfigureAwait(false);
+            await window.Until("String(document.querySelectorAll('.user-message').length)", "2").ConfigureAwait(false);
             Assert.True(window.Exceptions.Count == 0, string.Join('\n', window.Exceptions));
         }
         finally
@@ -742,7 +776,7 @@ public sealed partial class CodeServerTests : IDisposable
             await window.Eval("document.querySelector('.code-composer .button.no').click()").ConfigureAwait(false);
             await window.Until("document.querySelector('.stop-confirm') !== null", "true").ConfigureAwait(false);
             await window.Eval("document.querySelector('.stop-confirm .button.no').click()").ConfigureAwait(false);
-            await window.Until("document.querySelector('.code-interrupted')?.textContent", "Interrupted").ConfigureAwait(false);
+            await window.Until("document.querySelector('.interrupt-mark')?.textContent", "Interrupted").ConfigureAwait(false);
             await window.Until("document.querySelector('.stop-confirm') === null", "true").ConfigureAwait(false);
 
             Assert.Equal("Build the lens", named);
@@ -1323,6 +1357,7 @@ public sealed partial class CodeServerTests : IDisposable
                           case "$line" in *slow*)
                             IFS= read -r queued
                             printf '%s\n' "$queued" >> "$here/claude.said"
+                            sleep 1
                             ;;
                           esac
                           printf '{"type":"user","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user]"}]}}\n' >> "$dir/$id.jsonl"

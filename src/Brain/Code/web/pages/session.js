@@ -10,6 +10,7 @@
 // view, and is listed over the composer with the agent's name. The commands the session gave the user to run stand in
 // its conversation where they were given, and run only at his press of Run.
 import { html, nothing } from '/lit-html.js';
+import { queuedOf } from '/queued.js';
 import { headOf } from '/session-state.js';
 import { conversationView, toEndView } from '/components/conversation.js';
 import { composerView } from '/components/composer.js';
@@ -62,7 +63,7 @@ export function sessionPage(session, conversation, agents, actions) {
         <div class="code-frame">
           ${stats.shown ? statsPanelView(stats.read, stats.totals, { onTotals, onClose: onStats }) : nothing}
           <section id="conversation" class="code-scroll" aria-label="Conversation">
-            ${conversationView(conversation, agents, { onAgent, onCall, selected, kinds, questions, questionView, executes, executeView })}
+            ${conversationView(conversation, agents, { onAgent, onCall, selected, kinds, questions, questionView, executes, executeView, queued: queuedOf(session, conversation.events) })}
             ${conversation.found || session.problem ? nothing : html`<p class="code-none">Nothing said yet.</p>`}
             ${asksView(session, session.asks, { onAnswer, answering })}
             ${problemView(session)}

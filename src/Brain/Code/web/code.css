@@ -93,7 +93,6 @@
 .code-wrap + pre[data-wrap] { white-space: pre-wrap; overflow-wrap: anywhere; }
 .code-asks { display: grid; gap: var(--sp-3); max-width: var(--measure); margin-top: var(--sp-4); }
 .code-said { padding: 0 var(--sp-1); }
-.code-interrupted { margin: 0; padding: 0 var(--sp-1); color: var(--muted); font-size: var(--text-1); }
 
 .code-images { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .user-message .code-images:not(:first-child) { margin-top: var(--sp-2); }

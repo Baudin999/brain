@@ -10,7 +10,8 @@
 // the events, where they were asked and given. The events are brain's own shape of them, from the server, never text
 // the component scrapes. The text the agent is writing now follows the events, drawn through the same markdownView as
 // it grows; once it is an event, that event takes the very element it was drawn in, so the text neither jumps nor shows
-// twice. A turn the user interrupted is a quiet line. The images the user's words carry are thumbnails under them,
+// twice. A turn the user interrupted is a ruled line where it stopped. The words the user said while the session was working,
+// which it has not taken yet, stand after the events as queued messages, and become normal ones once it takes them. The images the user's words carry are thumbnails under them,
 // which a click opens in the image viewer; those a tool's result carries show in the information panel.
 //
 // Component state: the drawn markdown of each event, kept so a redraw never draws it, or its diagrams, again, and the
@@ -106,6 +107,12 @@ function sentOf(event, agents) {
   return { tool: event.id, type: event.name, kind: 'other', description: event.subject || '', state: 'running' };
 }
 
+// The words the user said that the session has not taken yet: his bubble, marked as queued.
+function queuedView(said) {
+  const images = said.images > 0 ? html`<p class="queued-images">${said.images === 1 ? '1 image' : `${said.images} images`}</p>` : nothing;
+  return html`<div class="user-message" data-queued><span class="queued-label">Queued</span>${said.words ? html`<p>${said.words}</p>` : nothing}${images}</div>`;
+}
+
 function eventView(event, agents, onAgent) {
   switch (event.kind) {
     case 'user':
@@ -117,7 +124,7 @@ function eventView(event, agents, onAgent) {
     case 'message':
       return agentMessageView(event.name, prose(event));
     case 'interrupted':
-      return html`<p class="code-interrupted">Interrupted</p>`;
+      return html`<p class="interrupt-mark" role="status">Interrupted</p>`;
     default:
       return nothing;
   }
@@ -182,10 +189,10 @@ function blocksOf(items, results, kinds) {
 // session asked the user are drawn among the events by questionView(asked), and the commands it gave him to run by
 // executeView(executed). kinds says which kinds of the second flow are drawn, { tools, brain }; selected is the id of
 // the call the panel shows, and onCall(call) asks the panel to show a call.
-export function conversationView({ events, live: writing }, agents, { onAgent, onCall, selected = null, kinds, questions = [], questionView = null, executes = [], executeView = null }) {
+export function conversationView({ events, live: writing }, agents, { onAgent, onCall, selected = null, kinds, questions = [], questionView = null, executes = [], executeView = null, queued = [] }) {
   const blocks = blocksOf(placed(events, asidesOf(questions, executes)), resultsOf(events), kinds);
   const view = (block) => blockView(block, agents, { onAgent, onCall, selected, questionView, executeView });
-  return html`<div class="code-events">${blocks.map(view)}${liveView(writing)}</div>`;
+  return html`<div class="code-events">${blocks.map(view)}${liveView(writing)}${queued.map(queuedView)}</div>`;
 }
 
 function blockView(block, agents, { onAgent, onCall, selected, questionView, executeView }) {

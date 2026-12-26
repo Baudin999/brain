@@ -687,7 +687,11 @@ function demoAgentMessage(from) {
   return h('div', { class: 'sb-pane sb-pane-wide' }, templateNode(message));
 }
 
-function demoUserMessage() {
+function demoUserMessage(queued = false) {
+  if (queued) {
+    const words = h('p', {}, 'Does the lens keep its sections folded?');
+    return h('div', { class: 'sb-pane sb-pane-wide sb-conversation' }, h('div', { class: 'user-message', 'data-queued': '' }, h('span', { class: 'queued-label' }, 'Queued'), words));
+  }
   return h('div', { class: 'sb-pane sb-pane-wide sb-conversation' }, h('div', { class: 'user-message' }, markdownView('Does the lens keep its sections folded?')));
 }
 
@@ -912,7 +916,10 @@ function componentsView() {
       ])),
     h('section', { class: 'doc-section sb-group' },
       h('h2', {}, 'User message, .user-message, components.css'),
-      stateRow('in a conversation', [['the user’s words', demoUserMessage()]])),
+      stateRow('in a conversation', [['the user’s words', demoUserMessage()], ['queued', demoUserMessage(true)]])),
+    h('section', { class: 'doc-section sb-group' },
+      h('h2', {}, 'Interrupt mark, .interrupt-mark, components.css'),
+      stateRow('in a conversation', [['where the turn stopped', h('div', { class: 'sb-pane sb-pane-wide' }, h('p', { class: 'interrupt-mark' }, 'Interrupted'))]])),
     h('section', { class: 'doc-section sb-group' },
       h('h2', {}, 'Agent message, .agent-message, shared/components/agent-message.js'),
       stateRow('in a conversation', [['from another agent', demoAgentMessage('validator')], ['sent by the agent', demoAgentMessage(null)]])),

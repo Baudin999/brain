@@ -160,10 +160,13 @@ interrupt abandoned does not stay. Claude Code streams no subagent's text, so an
 ## Stopping a turn
 
 While the agent works, the composer says so and offers Stop. Ctrl+C does the same, unless text is selected, which it
-then copies. Esc never interrupts: it closes what is in front of you, such as the information panel or a confirm.
+then copies. Esc in the composer interrupts too, as in a terminal; elsewhere Esc closes what is in front of you, such as
+the information panel, and while the stop confirm asks it keeps everything running. The conversation marks where the turn
+stopped with a ruled Interrupted line.
 
 Stop and Ctrl+C end the turn with Claude Code's `interrupt` control request over the session's input, and the session
-stays for your next words, which you can type and send while it works: claude reads them once the turn ends. A SIGINT
+stays for your next words, which you can type and send while it works: claude reads them once the turn ends. Words sent while the session works
+show at once in the conversation as a dashed Queued message, and become a plain user message once claude takes them. A SIGINT
 would end claude itself, so it is not used.
 
 Claude Code stops the agents the session sent in the background with the turn. So while any of them still runs, Ctrl+C

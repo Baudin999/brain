@@ -49,6 +49,9 @@ export const state = {
   panel: null,
   // The permission requests and the questions whose answer is on its way, each as its session's id and its own.
   answering: new Set(),
+  // The words the user said to each session, by its id, that the window has not yet read as its events: { words, images,
+  // queued, at } in the order said, with the number of the session's user events read when the first was said.
+  said: new Map(),
   // The sessions whose turn the user interrupted, until the server says the turn ended.
   stopping: new Set(),
   // The session whose interrupt waits for the user's word, since it would stop the agents it sent, or null.

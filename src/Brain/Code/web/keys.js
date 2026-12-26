@@ -3,8 +3,8 @@
 // Alt+V pick what the strip shows, Alt+T opens a terminal in the project, Alt+P opens the explorer and Alt+Q quotes the
 // selection, and while the running processes are folded out, Esc folds them away. They take keys before the box the
 // keys are in, so Enter never sends the words under them. Ctrl+C interrupts the turn of the session in view, as in a
-// terminal, unless text is selected, which it then copies. Esc never interrupts: it keeps the agents running while the
-// stop confirm asks, and else closes the information panel.
+// terminal, unless text is selected, which it then copies. Esc in the composer interrupts too, as in a terminal; it keeps
+// the agents running while the stop confirm asks, and elsewhere closes the information panel.
 import { state } from '/state.js';
 import { viewerKeyed, explorerKeyed, openExplorer } from '/images.js';
 import { historyKeyed } from '/past.js';
@@ -85,14 +85,23 @@ function interruptKeyed(event) {
   askInterrupt(session);
 }
 
-// Esc keeps the agents running while the stop confirm asks, and else closes the information panel, once no overlay took
-// it. It never interrupts a turn.
+function inComposer(event) {
+  return event.target instanceof Element && event.target.closest('.code-composer') !== null;
+}
+
+// Esc keeps the agents running while the stop confirm asks; pressed in the composer while the session works, it asks to
+// interrupt the turn; and else it closes the information panel, once no overlay took it.
 function escapeKeyed(event) {
   if (event.key !== 'Escape') return;
   const session = interruptible();
   if (session && state.confirming === session.id) {
     event.preventDefault();
     if (!isStopping(session)) keepRunning(session);
+    return;
+  }
+  if (session && inComposer(event)) {
+    event.preventDefault();
+    if (!isStopping(session)) askInterrupt(session);
     return;
   }
   if (state.page !== 'session' || !state.panel) return;
