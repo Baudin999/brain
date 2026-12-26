@@ -2,6 +2,7 @@ using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
 using System.Web;
+using Brain.PluginKit;
 
 namespace Brain.Gmail.Tests;
 
@@ -60,7 +61,7 @@ public sealed class LoginTests : IDisposable
     {
         google.Answer(FakeGoogle.Token, $$"""{"access_token":"a","expires_in":3600,"refresh_token":"r","scope":"{{GoogleOAuth.Scope}} https://mail.google.com/"}""");
 
-        var failed = await Assert.ThrowsAsync<GmailException>(() => new GoogleOAuth(http, TimeProvider.System).Login(TempAccounts.Work, Client, null, uri => Consent(uri, "code-1"), CancellationToken.None));
+        var failed = await Assert.ThrowsAsync<PluginException>(() => new GoogleOAuth(http, TimeProvider.System).Login(TempAccounts.Work, Client, null, uri => Consent(uri, "code-1"), CancellationToken.None));
 
         Assert.StartsWith("Google granted", failed.Message, StringComparison.Ordinal);
     }
@@ -68,7 +69,7 @@ public sealed class LoginTests : IDisposable
     [Fact]
     public async Task AnAnswerForAnotherLoginIsRefused()
     {
-        var failed = await Assert.ThrowsAsync<GmailException>(() => new GoogleOAuth(http, TimeProvider.System).Login(TempAccounts.Work, Client, null, uri => Consent(uri, "code-1", "forged"), CancellationToken.None));
+        var failed = await Assert.ThrowsAsync<PluginException>(() => new GoogleOAuth(http, TimeProvider.System).Login(TempAccounts.Work, Client, null, uri => Consent(uri, "code-1", "forged"), CancellationToken.None));
 
         Assert.Equal("the browser's answer carried another login's state; run the login again", failed.Message);
         Assert.Empty(google.Requests);
@@ -77,9 +78,9 @@ public sealed class LoginTests : IDisposable
     [Fact]
     public async Task ARefusalOnTheRedirectCarriesGoogleErrorAndTellsTheTabWhereToLook()
     {
-        var failed = await Assert.ThrowsAsync<GmailException>(() => new GoogleOAuth(http, TimeProvider.System).Login(TempAccounts.Work, Client, null, uri => Refuse(uri, "access_denied"), CancellationToken.None));
+        var failed = await Assert.ThrowsAsync<PluginException>(() => new GoogleOAuth(http, TimeProvider.System).Login(TempAccounts.Work, Client, null, uri => Refuse(uri, "access_denied"), CancellationToken.None));
 
-        Assert.Equal("access_denied", failed.GoogleError);
+        Assert.Equal("access_denied", failed.SourceError);
         Assert.Contains("Go back to where you started the login", await (await redirected!.ConfigureAwait(true)).Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Empty(google.Requests);
     }

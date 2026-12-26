@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Brain.Gmail;
+using Brain.PluginKit;
 
 namespace BrainInstaller;
 
@@ -70,7 +71,7 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
         {
             return Account.Parse(name);
         }
-        catch (GmailException refused)
+        catch (PluginException refused)
         {
             throw new InstallerException(refused.Message, refused);
         }
@@ -357,7 +358,7 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
             var grant = await new GoogleOAuth(http, time).Login(account, client, email, Consent, waiting.Token).ConfigureAwait(false);
             stored = await Keep(account, client, grant, email, project, waiting.Token).ConfigureAwait(false);
         }
-        catch (GmailException refused)
+        catch (PluginException refused)
         {
             Failed(account, Refused(account, refused));
         }
@@ -704,7 +705,7 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
         {
             client = read();
         }
-        catch (GmailException refused)
+        catch (PluginException refused)
         {
             throw new InstallerException(refused.Message, refused);
         }
@@ -747,7 +748,7 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
             {
                 address = await new GmailApi(http, tokens).Address(cancel).ConfigureAwait(false);
             }
-            catch (GmailException refused)
+            catch (PluginException refused)
             {
                 Failed(account, Unread(account, refused));
                 return false;
@@ -765,7 +766,7 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
     }
 
     /// <summary>Gmail's profile did not answer a login, so whose token it is stays unknown: why, with the page that fixes it, as the account.</summary>
-    private ConnectionProblem Unread(Account account, GmailException refused)
+    private ConnectionProblem Unread(Account account, PluginException refused)
     {
         var check = Connection.Refusal(refused, null);
         lock (gate)
@@ -781,12 +782,12 @@ internal sealed partial class GmailConnections(AccountStore store, HttpClient ht
     }
 
     /// <summary>A refused login in words the user can act on: Google's own error with the page that fixes it, or what the login said.</summary>
-    private ConnectionProblem Refused(Account account, GmailException refused)
+    private ConnectionProblem Refused(Account account, PluginException refused)
     {
         lock (gate)
         {
             var console = ConsoleOf(StateOf(account));
-            if (refused.GoogleError is { } code && console.Explain(code) is { } trouble)
+            if (refused.SourceError is { } code && console.Explain(code) is { } trouble)
             {
                 return new ConnectionProblem($"Google refused the login with {code}. {trouble.Says}", new Uri(trouble.Page));
             }

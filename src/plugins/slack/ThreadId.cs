@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using System.Web;
+using Brain.PluginKit;
 
 namespace Brain.Slack;
 
@@ -28,7 +29,7 @@ internal sealed partial record ThreadId(string Channel, string Ts)
         var linked = OfLink(text);
         if (linked is null)
         {
-            throw new SlackException($"\"{text}\" is neither a thread, <channel-id>/<thread-ts>, nor a link to a Slack message");
+            throw new PluginException("what to fetch is neither a thread, <channel-id>/<thread-ts>, nor a link to a Slack message");
         }
 
         return linked;

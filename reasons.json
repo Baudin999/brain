@@ -1,5 +1,5 @@
 {
-  "granted": 318,
+  "granted": 320,
   "problems": [
     {
       "id": "0000001",
@@ -1977,11 +1977,11 @@
       "id": "0000256",
       "check": "split-complexity",
       "symbol": "brain-gmail::Brain.Gmail.GmailApi.Get(string, CancellationToken)",
-      "fingerprint": "a3e85ed1bc595ac17fd37b2e0ae4855d4417c002c82484a4b09ae550275bcbb3",
+      "fingerprint": "2838b83aaa15ab0b80cf360dbfd9823374fbb27e800202b8e3a1b9c0b5a516dc",
       "value": 24,
       "resolution": {
-        "reason": "Get is a request and a read. Read sends the response on or refuses it; Refused, Reason, FixPage, Page and Array read Google\u0027s error body one field each: the message, the reason, the fix page, the host it may point to, and the lists they sit in. Google\u0027s error format has these paths. This change only hands Unreachable the failure to throw.",
-        "fingerprint": "a3e85ed1bc595ac17fd37b2e0ae4855d4417c002c82484a4b09ae550275bcbb3",
+        "reason": "Get is a request and a read. Read sends the response on or refuses it; Refused, Reason, FixPage, Page and Array read Google\u0027s error body one field each: the message, the reason, the fix page, the host it may point to, and the lists they sit in. Google\u0027s error format has these paths. This change only throws the plugins\u0027 shared failure and sends through PluginHttp.",
+        "fingerprint": "2838b83aaa15ab0b80cf360dbfd9823374fbb27e800202b8e3a1b9c0b5a516dc",
         "value": 24
       }
     },
@@ -2197,11 +2197,11 @@
       "id": "0000283",
       "check": "split-complexity",
       "symbol": "brain-installer::BrainInstaller.GmailConnections.Login(string, CancellationToken)",
-      "fingerprint": "ab0e3abab89431cb6b9c0286adb1f221f86067f55ef59466c5ce89f7333d5c9a",
+      "fingerprint": "131800b9558cb2766675b494aa3ec3e4434804018dfa5aa3a16ce29123af23e2",
       "value": 16,
       "resolution": {
-        "reason": "Login runs one login in its order: claim the connection, with its account and project resolved as plain locals, wait on Google, keep the token, check it. Keep decides whether the token may be stored at all, and Refused, Unread and NeverBack put the three ways a login fails into words with the page that fixes each. This change only reads the client from brain-gmail\u0027s directory, where it is kept the moment it is given, instead of memory first.",
-        "fingerprint": "ab0e3abab89431cb6b9c0286adb1f221f86067f55ef59466c5ce89f7333d5c9a",
+        "reason": "Login runs one login in its order: claim the connection, with its account and project resolved as plain locals, wait on Google, keep the token, check it. Keep decides whether the token may be stored at all, and Refused, Unread and NeverBack put the three ways a login fails into words with the page that fixes each. This change only catches the plugins\u0027 shared failure in place of Gmail\u0027s own.",
+        "fingerprint": "131800b9558cb2766675b494aa3ec3e4434804018dfa5aa3a16ce29123af23e2",
         "value": 16
       }
     },
@@ -2209,11 +2209,11 @@
       "id": "0000284",
       "check": "split-complexity",
       "symbol": "brain-gmail::Brain.Gmail.GoogleOAuth.Login(Account, OAuthClient, string, Func\u003CUri, Task\u003E, CancellationToken)",
-      "fingerprint": "fef10580d82c5a435adfdb1186fd092aae9be438c384654c9281e22123dc03a6",
+      "fingerprint": "b7f20a07576d8c51107b93068c196689faa968058846d908a82f59753e83de2e",
       "value": 11,
       "resolution": {
-        "reason": "Login is the OAuth flow in its order; ConsentUri builds the consent page, AwaitCode answers the browser until Google\u0027s answer arrives, and Granted reads and checks the tokens. Each is one step of the flow with its own refusals.",
-        "fingerprint": "fef10580d82c5a435adfdb1186fd092aae9be438c384654c9281e22123dc03a6",
+        "reason": "Login is the OAuth flow in its order; ConsentUri builds the consent page, AwaitCode answers the browser until Google\u0027s answer arrives, and Granted reads and checks the tokens. Each is one step of the flow with its own refusals. This change only throws the plugins\u0027 shared failure.",
+        "fingerprint": "b7f20a07576d8c51107b93068c196689faa968058846d908a82f59753e83de2e",
         "value": 11
       }
     },
@@ -2373,12 +2373,12 @@
       "id": "0000301",
       "check": "split-complexity",
       "symbol": "brain-gmail::Brain.Gmail.Cli.Run(IReadOnlyList\u003Cstring\u003E, AccountStore, Stream, TextWriter, CancellationToken, HttpMessageHandler)",
-      "fingerprint": "2351b4cc4fa4820043e0f0da7adc5fbc4ecbe28dd954fd69f606c6304019de04",
-      "value": 23,
+      "fingerprint": "e615206d3e6f519d8f4b454bcdf592c5058e4244ca9817ca4b0c3df919a190ed",
+      "value": 21,
       "resolution": {
-        "reason": "Run is brain-gmail\u0027s one dispatch: login, serve, the usage with exit 2 and the catch that turns a GmailException into its line and its exit, 3 for a login that no longer works, so every exit code lives in Run. Reads(IReadOnlyList\u003Cstring\u003E, AccountStore, Stream, HttpMessageHandler, CancellationToken) adds 9 and is one concept, the three reads that print JSON, threads, search and fetch, answering whether it ran one; Limit(string) adds 3, the one rule for a limit of 1 to 50 that threads and search share; Client(HttpMessageHandler) adds 1, the test\u0027s handler or the network. A table of commands would hide the argument shapes the patterns show at a glance.",
-        "fingerprint": "2351b4cc4fa4820043e0f0da7adc5fbc4ecbe28dd954fd69f606c6304019de04",
-        "value": 23
+        "reason": "Run is brain-gmail\u0027s one dispatch: login, serve, the usage with exit 2 and the catch that turns a failure into its line and the exit it names. Reads(IReadOnlyList\u003Cstring\u003E, AccountStore, Stream, HttpMessageHandler, CancellationToken) adds 9 and is one concept, the three reads that print JSON, threads, search and fetch, answering whether it ran one; Limit(string) adds 3, the one rule for a limit of 1 to 50 that threads and search share. A table of commands would hide the argument shapes the patterns show at a glance. This change took the client and the stdio server out into PluginKit.",
+        "fingerprint": "e615206d3e6f519d8f4b454bcdf592c5058e4244ca9817ca4b0c3df919a190ed",
+        "value": 21
       }
     },
     {
@@ -2445,19 +2445,19 @@
       "id": "0000309",
       "check": "cyclomatic",
       "symbol": "brain-slack::Brain.Slack.Cli.Run(IReadOnlyList\u003Cstring\u003E, WorkspaceStore, Func\u003Cstring\u003E, Stream, TextWriter, CancellationToken, HttpMessageHandler)",
-      "fingerprint": "74fc6fc6506b0de22d802cde33f0dceb3e3533a18c3f25d042be88b46f27e6fb",
-      "value": 15,
+      "fingerprint": "f6782b1a71dac28c210d0f30051dbe7d9cd0c081063ed51137270d988ecba7f8",
+      "value": 14,
       "resolution": {
-        "reason": "Run is brain-slack\u0027s one dispatch: one case per command, each its list pattern and at most two calls, then the usage with exit 2 and the catch that turns a SlackException into its line and its exit, 3 for a login that no longer works. Most of the paths are the four patterns\u0027 own tests. Every command and every exit code reads in one place.",
-        "fingerprint": "74fc6fc6506b0de22d802cde33f0dceb3e3533a18c3f25d042be88b46f27e6fb",
-        "value": 15
+        "reason": "Run is brain-slack\u0027s one dispatch: one case per command, each its list pattern and at most two calls, then the usage with exit 2 and the catch that turns a failure into its line and the exit it names. Most of the paths are the four patterns\u0027 own tests. Every command reads in one place.",
+        "fingerprint": "f6782b1a71dac28c210d0f30051dbe7d9cd0c081063ed51137270d988ecba7f8",
+        "value": 14
       }
     },
     {
       "id": "0000310",
       "check": "cyclomatic",
       "symbol": "brain-slack::Brain.Slack.SlackClient.Refused(string, string)",
-      "fingerprint": "f483b826e290b9cdea5844803c690d0959050f2a1012f290aa5897f4e6686b53",
+      "fingerprint": "cd9c1a7b7bcd9965623d7523f041f7177bb443bdab73460058b00610dd02570c",
       "value": 11,
       "resolution": null
     },
@@ -2529,11 +2529,11 @@
       "id": "0000317",
       "check": "control-coupling",
       "symbol": "brain-slack::Brain.Slack.SlackClient.Refused(string, string)",
-      "fingerprint": "f483b826e290b9cdea5844803c690d0959050f2a1012f290aa5897f4e6686b53",
+      "fingerprint": "cd9c1a7b7bcd9965623d7523f041f7177bb443bdab73460058b00610dd02570c",
       "value": 1,
       "resolution": {
-        "reason": "error is Slack\u0027s answer, not a mode a caller picks: Send reads it from the response, and Refused translates each code Slack defines into what it means and what to do. The code comes as data over the wire, so something must branch on it, and this is the one place that does.",
-        "fingerprint": "f483b826e290b9cdea5844803c690d0959050f2a1012f290aa5897f4e6686b53",
+        "reason": "Send reads error from Slack\u0027s response; no caller picks it. Refused turns each code Slack documents into what it means and what to do, so it has to branch on the code, and it does so once, here. Trouble with the search and a search that is not enabled now read as two different answers.",
+        "fingerprint": "cd9c1a7b7bcd9965623d7523f041f7177bb443bdab73460058b00610dd02570c",
         "value": 1
       }
     },
@@ -2547,6 +2547,30 @@
         "reason": "Run is the dispatch of two reads. SearchMessages(BrainEnv, string, string, string) adds 2, the empty result and the line loop; FetchNamed(BrainEnv, IReadOnlyList\u003Cstring\u003E) adds 4, a thread named by its ref or by a scheme and a link, or neither; FetchThread(BrainEnv, string, string) adds 2, the message and line loops. Each helper is one read whole or the one choice of how a thread is named, and FetchThread serves both names.",
         "fingerprint": "dce0d563b11222affc00453448cde106285c21f79977098de85c8ef740e46a56",
         "value": 17
+      }
+    },
+    {
+      "id": "0000319",
+      "check": "split-complexity",
+      "symbol": "brain-slack::Brain.Slack.SlackClient.Send(HttpRequestMessage, CancellationToken)",
+      "fingerprint": "68e4bc4869411e64246d9187a9ccea5d2ca969f9fead86de0505547628ad5577",
+      "value": 11,
+      "resolution": {
+        "reason": "Send is one call to Slack: send it with the token, then either the answer or one failure that says why. Slack tells its rate limit by the 429 status and by two codes in the body, and TooMany(HttpResponseMessage) adds 2, the wait its header names; Parsed(string) adds 2, a body that is not Slack\u0027s JSON. Each is one way Slack answers, checked in the order they can happen.",
+        "fingerprint": "68e4bc4869411e64246d9187a9ccea5d2ca969f9fead86de0505547628ad5577",
+        "value": 11
+      }
+    },
+    {
+      "id": "0000320",
+      "check": "split-complexity",
+      "symbol": "brain-slack::Brain.Slack.SlackReads.Fetch(ThreadId, CancellationToken)",
+      "fingerprint": "e3f988b22a733c8b292c6a493a26fea2594787819f4d680175df6860bae8f4fe",
+      "value": 13,
+      "resolution": {
+        "reason": "Fetch is the thread, then its messages as text. Replies(ThreadId, CancellationToken) adds 4, the paging and the message a page repeats; Page(ThreadId, string, int, CancellationToken) adds 3, a rate limit met after messages were read, which means something else than one met first; Sender(JsonElement, CancellationToken) adds 3, a person, an app\u0027s own name or its profile. Each is one rule of Slack\u0027s about threads, read alone.",
+        "fingerprint": "e3f988b22a733c8b292c6a493a26fea2594787819f4d680175df6860bae8f4fe",
+        "value": 13
       }
     }
   ]

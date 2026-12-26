@@ -244,9 +244,9 @@ ID into the token file. A connection whose client is kept never asks for a clien
 
 The install builds [brain-slack](../src/plugins/slack/README.md), the read-only Slack server, into
 `cache/plugins/slack/brain-slack`, as it builds every plugin. The installer has no Slack section: log a workspace in and
-register it with the three commands of its [README](../src/plugins/slack/README.md#log-in-a-workspace). The token stays
-in `${XDG_CONFIG_HOME:-~/.config}/brain/slack/<workspace>.json`, mode 0600 in a directory of mode 0700, outside every git
-repo. `brain uninstall` leaves it there.
+register its scheme with the two commands of its [README](../src/plugins/slack/README.md#log-in-a-workspace). The token
+stays in `${XDG_CONFIG_HOME:-~/.config}/brain/slack/<workspace>.json`, mode 0600 in a directory of mode 0700, outside
+every git repo. `brain uninstall` leaves it there.
 
 ## Uninstall
 

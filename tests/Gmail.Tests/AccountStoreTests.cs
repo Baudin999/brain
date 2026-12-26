@@ -1,3 +1,5 @@
+using Brain.PluginKit;
+
 namespace Brain.Gmail.Tests;
 
 public sealed class AccountStoreTests
@@ -37,7 +39,7 @@ public sealed class AccountStoreTests
         temp.Store.Save(TempAccounts.Work, new StoredAccount("id", "secret", null, Project: "example-project-123456"));
 
         var kept = File.ReadAllText(temp.Store.PathOf(TempAccounts.Work));
-        var unread = Assert.Throws<GmailException>(() => temp.Store.Load(TempAccounts.Work));
+        var unread = Assert.Throws<PluginException>(() => temp.Store.Load(TempAccounts.Work));
         temp.Store.Save(TempAccounts.Private, new StoredAccount("id", "secret", "refresh", "me@example.com", "example-project-123456"));
         temp.Store.Logout(TempAccounts.Private);
 
@@ -54,7 +56,7 @@ public sealed class AccountStoreTests
     {
         using var temp = new TempAccounts();
 
-        var failed = Assert.Throws<GmailException>(() => temp.Store.Load(TempAccounts.Private));
+        var failed = Assert.Throws<PluginException>(() => temp.Store.Load(TempAccounts.Private));
 
         Assert.Equal("account private has no token: run brain-gmail login private <client.json>", failed.Message);
     }
@@ -66,7 +68,7 @@ public sealed class AccountStoreTests
     [InlineData("work/x")]
     public void AnAccountThatIsNotLowercaseHyphenatedIsRefused(string account)
     {
-        var failed = Assert.Throws<GmailException>(() => Account.Parse(account));
+        var failed = Assert.Throws<PluginException>(() => Account.Parse(account));
 
         Assert.Equal($"account \"{account}\" is not lowercase-hyphenated, such as work or private-mail", failed.Message);
     }

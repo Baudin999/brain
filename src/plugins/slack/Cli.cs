@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
-using ModelContextProtocol.Server;
+using Brain.PluginKit;
 
 namespace Brain.Slack;
 
@@ -20,9 +20,6 @@ internal static class Cli
                                                            <channel-id>/<thread-ts> or a link to a message
         """;
 
-    /// <summary>The exit of a read whose workspace has no login that works, so brain can say how to log it in.</summary>
-    public const int LoggedOut = 3;
-
     /// <param name="readToken">Reads the token a login stores; no other command calls it.</param>
     /// <param name="slack">What answers for Slack in a test, or null for the network.</param>
     // navarone: 0000309
@@ -31,7 +28,7 @@ internal static class Cli
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(readToken);
         ArgumentNullException.ThrowIfNull(err);
-        using var http = Client(slack);
+        using var http = PluginHttp.Client(slack);
         try
         {
             switch (args)
@@ -40,7 +37,8 @@ internal static class Cli
                     await Login(Workspace.Parse(name), store, readToken, http, err, cancel).ConfigureAwait(false);
                     return 0;
                 case ["serve", var name]:
-                    await Serve(Workspace.Parse(name), store, http, cancel).ConfigureAwait(false);
+                    var served = Workspace.Parse(name);
+                    await PluginServer.OverStdio(served.Server, stdio => SlackServer.Run(served, store, http, stdio, cancel)).ConfigureAwait(false);
                     return 0;
                 case ["search", var name, var query, var limit]:
                     var found = await Reads(name, store, http).Search(query, Limit(limit), cancel).ConfigureAwait(false);
@@ -55,15 +53,10 @@ internal static class Cli
                     return 2;
             }
         }
-        catch (SlackException failed)
+        catch (PluginException failed)
         {
             await err.WriteLineAsync("brain-slack: " + failed.Message).ConfigureAwait(false);
-            if (failed.LoggedOut)
-            {
-                return LoggedOut;
-            }
-
-            return 1;
+            return failed.Exit;
         }
     }
 
@@ -73,7 +66,7 @@ internal static class Cli
         var token = UserToken.Read(readToken());
         if (token is null)
         {
-            throw new SlackException("stdin holds no Slack user token: a user token starts with xoxp-, and a bot or app token is refused. Nothing was stored");
+            throw new PluginException("stdin holds no Slack user token: a user token starts with xoxp-, and a bot or app token is refused. Nothing was stored");
         }
 
         var slack = new SlackClient(http, workspace, () => token);
@@ -84,15 +77,6 @@ internal static class Cli
         await err.WriteLineAsync($"brain-slack: workspace {workspace.Name} is logged in to {team} as {user}; its token is in {store.PathOf(workspace)}").ConfigureAwait(false);
     }
 
-    private static async Task Serve(Workspace workspace, WorkspaceStore store, HttpClient http, CancellationToken cancel)
-    {
-        var transport = new StdioServerTransport(workspace.Server);
-        await using (transport.ConfigureAwait(false))
-        {
-            await SlackServer.Run(workspace, store, http, transport, cancel).ConfigureAwait(false);
-        }
-    }
-
     /// <summary>The reads of the workspace <paramref name="name"/> with its stored token, the ones the MCP tools make.</summary>
     private static SlackReads Reads(string name, WorkspaceStore store, HttpClient http)
     {
@@ -100,22 +84,11 @@ internal static class Cli
         return new SlackReads(new SlackClient(http, workspace, () => store.Load(workspace)));
     }
 
-    /// <summary>A client over <paramref name="slack"/>, which the caller keeps, or over the network when there is none.</summary>
-    private static HttpClient Client(HttpMessageHandler? slack)
-    {
-        if (slack is null)
-        {
-            return new HttpClient();
-        }
-
-        return new HttpClient(slack, disposeHandler: false);
-    }
-
     private static int Limit(string text)
     {
         if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var limit))
         {
-            throw new SlackException($"limit {text} is not a number of 1 to {SlackReads.MaxLimit}");
+            throw new PluginException($"the limit is not a number of 1 to {SlackReads.MaxLimit}");
         }
 
         return limit;

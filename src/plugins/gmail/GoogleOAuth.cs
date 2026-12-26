@@ -70,7 +70,7 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
         ArgumentNullException.ThrowIfNull(login);
         if (string.IsNullOrEmpty(login.RefreshToken))
         {
-            throw new GmailException($"account {account.Name} is not logged in yet") { LoggedOut = true };
+            throw new PluginException($"account {account.Name} is not logged in yet") { LoggedOut = true };
         }
 
         try
@@ -87,9 +87,9 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
                 cancel).ConfigureAwait(false);
             return Access(token.RootElement, clock.GetUtcNow());
         }
-        catch (GmailException refused) when (refused.GoogleError == "invalid_grant")
+        catch (PluginException refused) when (refused.SourceError == "invalid_grant")
         {
-            throw new GmailException($"Google refused the token of account {account.Name}, it was revoked or expired: run brain-gmail login {account.Name} <client.json> again", refused) { GoogleError = refused.GoogleError, LoggedOut = true };
+            throw new PluginException($"Google refused the token of account {account.Name}, it was revoked or expired: run brain-gmail login {account.Name} <client.json> again", refused) { SourceError = refused.SourceError, LoggedOut = true };
         }
     }
 
@@ -131,7 +131,7 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
                 await Answer(context, HttpStatusCode.OK, $"Google refused the login: {error}. Go back to where you started the login: it says why and what fixes it. You can close this tab.").ConfigureAwait(false);
                 var description = query["error_description"];
                 var said = string.IsNullOrEmpty(description) ? error : $"{error}: {description}";
-                throw new GmailException($"Google refused the login: {said}") { GoogleError = error };
+                throw new PluginException($"Google refused the login: {said}") { SourceError = error };
             }
 
             var code = query["code"];
@@ -144,7 +144,7 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
             if (query["state"] != state)
             {
                 await Answer(context, HttpStatusCode.BadRequest, "This answer is not for this login.").ConfigureAwait(false);
-                throw new GmailException("the browser's answer carried another login's state; run the login again");
+                throw new PluginException("the browser's answer carried another login's state; run the login again");
             }
 
             await Answer(context, HttpStatusCode.OK, "brain-gmail is logged in. You can close this tab.").ConfigureAwait(false);
@@ -168,13 +168,13 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
         var scope = token.TryGetProperty("scope", out var granted) ? granted.GetString() : null;
         if (scope != Scope)
         {
-            throw new GmailException($"Google granted \"{scope}\", not only {Scope}; nothing was stored");
+            throw new PluginException($"Google granted \"{scope}\", not only {Scope}; nothing was stored");
         }
 
         var refresh = token.TryGetProperty("refresh_token", out var given) ? given.GetString() : null;
         if (string.IsNullOrEmpty(refresh))
         {
-            throw new GmailException("Google gave no refresh token; remove brain-gmail's access at myaccount.google.com/permissions and log in again");
+            throw new PluginException("Google gave no refresh token; remove brain-gmail's access at myaccount.google.com/permissions and log in again");
         }
 
         return new Grant(refresh, Access(token, now));
@@ -195,7 +195,7 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
     {
         using var content = new FormUrlEncodedContent(form);
         var reaching = $"Google's token endpoint for account {account.Name}";
-        using var response = await Unreachable.Told(reaching, () => http.PostAsync(TokenEndpoint, content, cancel), GmailException.Because, cancel).ConfigureAwait(false);
+        using var response = await PluginHttp.Reach(reaching, () => http.PostAsync(TokenEndpoint, content, cancel), cancel).ConfigureAwait(false);
         var text = await response.Content.ReadAsStringAsync(cancel).ConfigureAwait(false);
         if (response.IsSuccessStatusCode)
         {
@@ -205,18 +205,18 @@ internal sealed class GoogleOAuth(HttpClient http, TimeProvider clock)
         throw Refused(text, response.StatusCode);
     }
 
-    private static GmailException Refused(string text, HttpStatusCode status)
+    private static PluginException Refused(string text, HttpStatusCode status)
     {
         try
         {
             using var error = JsonDocument.Parse(text);
             var code = error.RootElement.GetProperty("error").GetString();
             var description = error.RootElement.TryGetProperty("error_description", out var said) ? said.GetString() : null;
-            return new GmailException($"Google refused the token: {code}: {description}") { GoogleError = code };
+            return new PluginException($"Google refused the token: {code}: {description}") { SourceError = code };
         }
         catch (Exception unreadable) when (unreadable is JsonException or KeyNotFoundException or InvalidOperationException)
         {
-            return new GmailException($"Google's token endpoint answered {(int)status}");
+            return new PluginException($"Google's token endpoint answered {(int)status}");
         }
     }
 

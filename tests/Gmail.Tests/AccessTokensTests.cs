@@ -1,4 +1,5 @@
 using System.Net;
+using Brain.PluginKit;
 
 namespace Brain.Gmail.Tests;
 
@@ -35,7 +36,7 @@ public sealed class AccessTokensTests
         var clock = new FixedClock();
         using var tokens = new AccessTokens(TempAccounts.Work, temp.With(TempAccounts.Work), new GoogleOAuth(http, clock), clock);
 
-        var failed = await Assert.ThrowsAsync<GmailException>(() => tokens.Current(CancellationToken.None));
+        var failed = await Assert.ThrowsAsync<PluginException>(() => tokens.Current(CancellationToken.None));
 
         Assert.Equal("Google refused the token of account work, it was revoked or expired: run brain-gmail login work <client.json> again", failed.Message);
     }
@@ -50,7 +51,7 @@ public sealed class AccessTokensTests
         var clock = new FixedClock();
         using var tokens = new AccessTokens(TempAccounts.Work, temp.With(TempAccounts.Work), new GoogleOAuth(http, clock), clock);
 
-        var failed = await Assert.ThrowsAsync<GmailException>(() => tokens.Current(CancellationToken.None));
+        var failed = await Assert.ThrowsAsync<PluginException>(() => tokens.Current(CancellationToken.None));
 
         Assert.Equal("could not reach Google's token endpoint for account work: Name or service not known (oauth2.googleapis.com:443)", failed.Message);
     }
@@ -64,7 +65,7 @@ public sealed class AccessTokensTests
         var clock = new FixedClock();
         using var tokens = new AccessTokens(TempAccounts.Work, temp.Store, new GoogleOAuth(http, clock), clock);
 
-        var failed = await Assert.ThrowsAsync<GmailException>(() => tokens.Current(CancellationToken.None));
+        var failed = await Assert.ThrowsAsync<PluginException>(() => tokens.Current(CancellationToken.None));
 
         Assert.StartsWith("account work has no token", failed.Message, StringComparison.Ordinal);
         Assert.Empty(google.Requests);

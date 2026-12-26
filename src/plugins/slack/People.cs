@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Brain.PluginKit;
 
 namespace Brain.Slack;
 
@@ -45,7 +46,7 @@ internal sealed class People(SlackClient slack)
 
             return id;
         }
-        catch (SlackException unseen) when (unseen.SlackError is "user_not_found" or "user_not_visible")
+        catch (PluginException unseen) when (unseen.SourceError is "user_not_found" or "user_not_visible")
         {
             return id;
         }

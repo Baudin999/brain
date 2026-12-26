@@ -1,5 +1,5 @@
 using System.Globalization;
-using ModelContextProtocol.Server;
+using Brain.PluginKit;
 
 namespace Brain.Gmail;
 
@@ -39,7 +39,9 @@ internal static class Cli
 
             if (args is ["serve", var served])
             {
-                await Serve(Account.Parse(served), store, cancel).ConfigureAwait(false);
+                var mailbox = Account.Parse(served);
+                using var http = PluginHttp.Client(google);
+                await PluginServer.OverStdio(mailbox.Server, stdio => GmailServer.Run(mailbox, store, http, stdio, cancel)).ConfigureAwait(false);
                 return 0;
             }
 
@@ -51,15 +53,10 @@ internal static class Cli
             await err.WriteLineAsync(Usage).ConfigureAwait(false);
             return 2;
         }
-        catch (GmailException failed)
+        catch (PluginException failed)
         {
             await err.WriteLineAsync("brain-gmail: " + failed.Message).ConfigureAwait(false);
-            if (failed.LoggedOut)
-            {
-                return LoggedOut;
-            }
-
-            return 1;
+            return failed.Exit;
         }
     }
 
@@ -111,34 +108,13 @@ internal static class Cli
         await err.WriteLineAsync(consent.AbsoluteUri).ConfigureAwait(false);
     }
 
-    private static async Task Serve(Account account, AccountStore store, CancellationToken cancel)
-    {
-        using var http = new HttpClient();
-        var transport = new StdioServerTransport(account.Server);
-        await using (transport.ConfigureAwait(false))
-        {
-            await GmailServer.Run(account, store, http, transport, cancel).ConfigureAwait(false);
-        }
-    }
-
     /// <summary>Runs one read of the account's mail, with its own token, the reads the MCP tools make.</summary>
     private static async Task<T> Read<T>(Account account, AccountStore store, HttpMessageHandler? google, Func<GmailApi, Task<T>> read)
     {
-        using var http = Client(google);
+        using var http = PluginHttp.Client(google);
         var clock = TimeProvider.System;
         using var tokens = new AccessTokens(account, store, new GoogleOAuth(http, clock), clock);
         return await read(new GmailApi(http, tokens)).ConfigureAwait(false);
-    }
-
-    /// <summary>A client over <paramref name="google"/>, which the caller keeps, or over the network when there is none.</summary>
-    private static HttpClient Client(HttpMessageHandler? google)
-    {
-        if (google is null)
-        {
-            return new HttpClient();
-        }
-
-        return new HttpClient(google, disposeHandler: false);
     }
 
     /// <summary>The limit <paramref name="text"/> names, refused when it is not a whole number of 1 to 50.</summary>
@@ -146,12 +122,12 @@ internal static class Cli
     {
         if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var limit))
         {
-            throw new GmailException($"limit {text} is not a number of 1 to {GmailTools.MaxLimit}");
+            throw new PluginException($"limit {text} is not a number of 1 to {GmailTools.MaxLimit}");
         }
 
         if (limit < 1 || limit > GmailTools.MaxLimit)
         {
-            throw new GmailException($"limit is {limit}; it must be 1 to {GmailTools.MaxLimit}");
+            throw new PluginException($"limit is {limit}; it must be 1 to {GmailTools.MaxLimit}");
         }
 
         return limit;

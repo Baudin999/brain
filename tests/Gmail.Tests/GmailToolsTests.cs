@@ -1,6 +1,6 @@
 using System.Net;
 using System.Text;
-using ModelContextProtocol;
+using Brain.PluginKit;
 
 namespace Brain.Gmail.Tests;
 
@@ -71,7 +71,7 @@ public sealed class GmailToolsTests : IDisposable
     [InlineData(51)]
     public async Task ALimitOutside1To50IsRefusedBeforeCallingGmail(int limit)
     {
-        var failed = await Assert.ThrowsAsync<McpException>(() => tools.Search("anything", limit));
+        var failed = await Assert.ThrowsAsync<PluginException>(() => tools.Search("anything", limit));
 
         Assert.Equal($"limit is {limit}; it must be 1 to 50", failed.Message);
         Assert.Empty(google.Requests);
@@ -135,7 +135,7 @@ public sealed class GmailToolsTests : IDisposable
     {
         google.Unreachable(FakeGoogle.Gmail);
 
-        var failed = await Assert.ThrowsAsync<McpException>(() => tools.Fetch("t1"));
+        var failed = await Assert.ThrowsAsync<PluginException>(() => tools.Fetch("t1"));
 
         Assert.StartsWith("could not reach Gmail for account work: Name or service not known", failed.Message, StringComparison.Ordinal);
     }
@@ -145,7 +145,7 @@ public sealed class GmailToolsTests : IDisposable
     {
         google.Answer(FakeGoogle.Gmail + "threads/nope", """{"error":{"code":404,"message":"Requested entity was not found."}}""", HttpStatusCode.NotFound);
 
-        var failed = await Assert.ThrowsAsync<McpException>(() => tools.Fetch("nope"));
+        var failed = await Assert.ThrowsAsync<PluginException>(() => tools.Fetch("nope"));
 
         Assert.Equal("account work has no such thread or message: threads/nope?format=full", failed.Message);
     }

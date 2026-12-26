@@ -16,22 +16,25 @@ The thread id is `<channel-id>/<thread-ts>`, Slack's own stable ids, and it is t
 For [`brain slack`](../../../docs/cli.md#brain-slack) it has the same two reads as commands: `brain-slack search
 <workspace> <query> <limit>` prints a JSON array of messages, each its `thread`, `date`, `channel`, `from` and `text`,
 and `brain-slack fetch <workspace> <thread>` prints one thread, its `id` and its `messages`, oldest first, each its
-`date`, `from` and `text`. Each read exits 1 when it fails, and 3 when the workspace has no login that works: no token, or
-one Slack refused.
+`date`, `from` and `text`. Each read exits 1 when it fails, and 3 when the workspace has no login that works: no token,
+or one Slack refused.
 
 ## What it can and cannot do
 
-- It reads everything the user can see: public and private channels, group DMs and DMs. It is live: it stores no message.
+- It reads everything the user can see: public and private channels, group DMs and DMs. It is live: it stores no
+  message.
 - It makes four calls to Slack and no other: `auth.test`, `assistant.search.context`, `conversations.replies` and
   `users.info`. Each only reads. The app's scopes below allow no write either, so Slack itself refuses one.
-- It returns messages as content under a line that names them untrusted. It does nothing with them beyond returning them.
-  The JSON of `search` and `fetch` is the same untrusted content.
+- It returns messages as content under a line that names them untrusted. It does nothing with them beyond returning
+  them. The JSON of `search` and `fetch` is the same untrusted content.
 - It names a message's files and reads none.
 - One instance serves one workspace. Two workspaces are two instances, each with its own token and scheme.
 - Slack allows a user about 10 searches a minute, and 5 pages of a thread a minute with 100 messages each. Past that a
-  call fails and says how long to wait. A thread of more than 500 messages can meet that limit before it is whole.
-- Slack enables `assistant.search.context` per workspace. Where it has not, a search fails with `feature_not_enabled` and
-  says so; `fetch` still works.
+  call fails and says how long to wait. A thread of more than about 500 messages meets the limit on a later page: the
+  fetch then says it is too long and how many messages Slack gave, and shows none. Every try starts at the first
+  message, so waiting does not make such a thread readable.
+- Slack enables `assistant.search.context` per workspace. Where it has not, a search fails with `feature_not_enabled`
+  and says so; `fetch` still works. When Slack only has trouble with its search, the failure says to try again.
 
 ## Build
 
@@ -63,10 +66,10 @@ stdin: at a terminal it asks for it and does not show it, and it takes one line 
 brain-slack login mstr
 ```
 
-It takes no token as an argument, where the shell's history would keep it. It refuses any token but a user token, checks
-the token with Slack's `auth.test`, and stores it in `${XDG_CONFIG_HOME:-~/.config}/brain/slack/mstr.json`, outside every
-git repo. The file is mode 0600 in a directory of mode 0700, so only you can read it. No output, error or log shows the
-token.
+It takes no token as an argument, where the shell's history would keep it, and refuses one given as the name. It refuses
+any token but a user token, checks the token with Slack's `auth.test`, and stores it in
+`${XDG_CONFIG_HOME:-~/.config}/brain/slack/mstr.json`, outside every git repo. The file is mode 0600 in a directory of
+mode 0700, so only you can read it. No output, error or log shows the token.
 
 When a workspace has no token, or Slack refused it, every tool call fails with a message that says to run the login
 again. A running server picks up a new login without a restart. To log out, delete the file.

@@ -1,4 +1,5 @@
 using System.Text;
+using Brain.PluginKit;
 
 namespace Brain.Slack.Tests;
 
@@ -101,7 +102,7 @@ public sealed class CliTests : IDisposable
 
         var exit = await Run(TempWorkspaces.Token, "login", "mstr");
 
-        Assert.Equal(Cli.LoggedOut, exit);
+        Assert.Equal(PluginException.LoggedOutExit, exit);
         Assert.Equal("brain-slack: Slack refused the token of workspace mstr (invalid_auth): run brain-slack login mstr again\n", err.ToString());
         Assert.False(Directory.Exists(temp.Store.Directory));
     }
@@ -118,6 +119,30 @@ public sealed class CliTests : IDisposable
         Assert.Equal(1, exit);
         Assert.Contains("is not lowercase-hyphenated", err.ToString(), StringComparison.Ordinal);
         Assert.Empty(slack.Requests);
+    }
+
+    [Theory]
+    [InlineData("xoxp-1-2-3-madeup")]
+    [InlineData("xoxp-1-2-3-MadeUp")]
+    [InlineData("XOXB-1-madeup")]
+    [InlineData("xapp-1-a1-2-madeup")]
+    [InlineData("xoxe.xoxp-1-madeup")]
+    [InlineData(" 'xoxp-1-madeup")]
+    public async Task ATokenGivenAsTheWorkspaceIsRefusedAndNotShown(string token)
+    {
+        foreach (var command in new[] { "login", "serve" })
+        {
+            Assert.Equal(1, await Run(TempWorkspaces.Token, command, token));
+        }
+
+        Assert.Equal(1, await Run(null, "search", token, "hi", "5"));
+        Assert.Equal(1, await Run(null, "fetch", token, "C1/1.2"));
+        Assert.Equal(1, await Run(null, "fetch", "mstr", token));
+        Assert.Equal(1, await Run(null, "search", "mstr", "hi", token));
+        Assert.Contains("the workspace's name is a Slack token", err.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("madeup", err.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(slack.Requests);
+        Assert.False(Directory.Exists(temp.Store.Directory));
     }
 
     [Fact]
@@ -155,7 +180,7 @@ public sealed class CliTests : IDisposable
     {
         var exit = await Run(null, [command, "mstr", .. rest]);
 
-        Assert.Equal(Cli.LoggedOut, exit);
+        Assert.Equal(PluginException.LoggedOutExit, exit);
         Assert.Equal("brain-slack: workspace mstr has no token: run brain-slack login mstr\n", err.ToString());
         Assert.Empty(slack.Requests);
     }
@@ -172,7 +197,7 @@ public sealed class CliTests : IDisposable
 
         var exit = await Run(null, "fetch", "mstr", "C1/1.2");
 
-        Assert.Equal(Cli.LoggedOut, exit);
+        Assert.Equal(PluginException.LoggedOutExit, exit);
         Assert.Contains("holds no user token", err.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("madeup", err.ToString(), StringComparison.Ordinal);
     }
@@ -180,7 +205,7 @@ public sealed class CliTests : IDisposable
     [Theory]
     [InlineData("0", "limit is 0; it must be 1 to 20")]
     [InlineData("21", "limit is 21; it must be 1 to 20")]
-    [InlineData("many", "limit many is not a number of 1 to 20")]
+    [InlineData("many", "the limit is not a number of 1 to 20")]
     public async Task ALimitOutside1To20IsRefusedBeforeCallingSlack(string limit, string said)
     {
         temp.LoggedIn();

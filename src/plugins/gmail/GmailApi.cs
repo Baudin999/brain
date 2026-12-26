@@ -105,7 +105,7 @@ internal sealed class GmailApi(HttpClient http, AccessTokens tokens)
     {
         if (!element.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String)
         {
-            throw new GmailException($"Gmail sent {what} with no id");
+            throw new PluginException($"Gmail sent {what} with no id");
         }
 
         return id.GetString()!;
@@ -131,7 +131,7 @@ internal sealed class GmailApi(HttpClient http, AccessTokens tokens)
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(Base + path));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await tokens.Current(cancel).ConfigureAwait(false));
         var reaching = $"Gmail for account {tokens.Account.Name}";
-        return await Unreachable.Told(reaching, () => http.SendAsync(request, cancel), GmailException.Because, cancel).ConfigureAwait(false);
+        return await PluginHttp.Reach(reaching, () => http.SendAsync(request, cancel), cancel).ConfigureAwait(false);
     }
 
     private async Task<JsonDocument> Read(HttpResponseMessage response, string path, CancellationToken cancel)
@@ -144,7 +144,7 @@ internal sealed class GmailApi(HttpClient http, AccessTokens tokens)
 
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
-            throw new GmailException($"account {tokens.Account.Name} has no such thread or message: {path}");
+            throw new PluginException($"account {tokens.Account.Name} has no such thread or message: {path}");
         }
 
         throw Refused(text, (int)response.StatusCode, tokens.Account);
@@ -154,7 +154,7 @@ internal sealed class GmailApi(HttpClient http, AccessTokens tokens)
     /// Gmail's refusal as a failure that carries the reason Gmail named, the one of its ErrorInfo or else of its first
     /// error, and the page it names to fix it: the activation page of a disabled API, or the first help link.
     /// </summary>
-    private static GmailException Refused(string text, int status, Account account)
+    private static PluginException Refused(string text, int status, Account account)
     {
         string message = text;
         string? reason = null;
@@ -172,7 +172,7 @@ internal sealed class GmailApi(HttpClient http, AccessTokens tokens)
             // Gmail answered with no error of its own shape; its text is the message.
         }
 
-        return new GmailException($"Gmail answered {status} for account {account.Name}: {message}") { GmailReason = reason, FixPage = fix };
+        return new PluginException($"Gmail answered {status} for account {account.Name}: {message}") { SourceError = reason, FixPage = fix };
     }
 
     private static string? Reason(JsonElement error)

@@ -1,6 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
-using ModelContextProtocol;
+using Brain.PluginKit;
 
 namespace Brain.Slack.Tests;
 
@@ -89,7 +89,7 @@ public sealed class SlackToolsTests : IDisposable
     {
         slack.Answer(Search, """{"ok":true,"results":{},"warning":"content_type_search_failed"}""");
 
-        var failed = await Assert.ThrowsAsync<McpException>(() => tools.Search("budget"));
+        var failed = await Assert.ThrowsAsync<PluginException>(() => tools.Search("budget"));
 
         Assert.StartsWith("Slack answered the search with no list of messages", failed.Message, StringComparison.Ordinal);
     }
@@ -174,6 +174,7 @@ public sealed class SlackToolsTests : IDisposable
 
     [Theory]
     [InlineData("feature_not_enabled", "Slack has not enabled assistant.search.context, its search for apps, for workspace mstr (feature_not_enabled): search does not work there")]
+    [InlineData("assistant_search_context_disabled", "Slack has trouble returning search results for workspace mstr now (assistant_search_context_disabled): wait, then try again")]
     [InlineData("token_revoked", "Slack refused the token of workspace mstr (token_revoked): run brain-slack login mstr again")]
     [InlineData("query_too_long", "Slack refused the read for workspace mstr: query_too_long")]
     [InlineData("missing_scope\",\"needed\":\"search:read.im", "the token of workspace mstr lacks the scope search:read.im (missing_scope): add it to the Slack app, install the app again and log in with the new token")]
@@ -181,7 +182,7 @@ public sealed class SlackToolsTests : IDisposable
     {
         slack.Answer(Search, $$"""{"ok":false,"error":"{{error}}"}""");
 
-        var failed = await Assert.ThrowsAsync<McpException>(() => tools.Search("x"));
+        var failed = await Assert.ThrowsAsync<PluginException>(() => tools.Search("x"));
 
         Assert.Equal(said, failed.Message);
     }
@@ -191,13 +192,30 @@ public sealed class SlackToolsTests : IDisposable
     {
         slack
             .Limits(Search, 30)
-            .Answer(Replies, """{"ok":false,"error":"ratelimited"}""");
+            .Answer(Replies, """{"ok":false,"error":"ratelimited"}""")
+            .Answer(Search, """{"ok":false,"error":"rate_limited"}""");
 
-        var search = await Assert.ThrowsAsync<McpException>(() => tools.Search("x"));
-        var fetch = await Assert.ThrowsAsync<McpException>(() => tools.Fetch("C1/1.2"));
+        var search = await Assert.ThrowsAsync<PluginException>(() => tools.Search("x"));
+        var fetch = await Assert.ThrowsAsync<PluginException>(() => tools.Fetch("C1/1.2"));
+        var other = await Assert.ThrowsAsync<PluginException>(() => tools.Search("x"));
 
         Assert.Equal("Slack's rate limit for workspace mstr is reached: wait 30 seconds, then try again", search.Message);
         Assert.Equal("Slack's rate limit for workspace mstr is reached: wait a minute, then try again", fetch.Message);
+        Assert.Equal(fetch.Message, other.Message);
+    }
+
+    [Theory]
+    [InlineData("ratelimited")]
+    [InlineData("rate_limited")]
+    public async Task AThreadTheRateLimitCutsIsToldAsTooLongAndNotAsAWait(string error)
+    {
+        slack
+            .Answer(Replies, """{"ok":true,"messages":[{"username":"a","ts":"1.2","text":"x"},{"username":"a","ts":"1.3","text":"y"}],"response_metadata":{"next_cursor":"n"}}""")
+            .Answer(Replies, $$"""{"ok":false,"error":"{{error}}"}""");
+
+        var failed = await Assert.ThrowsAsync<PluginException>(() => tools.Fetch("C1/1.2"));
+
+        Assert.Equal("the thread C1/1.2 is too long for Slack's rate limit, about 5 pages of 100 messages a minute: Slack stopped after 2 messages, so none are shown. Another try starts at the first message and may stop at the same place", failed.Message);
     }
 
     [Fact]
@@ -212,7 +230,7 @@ public sealed class SlackToolsTests : IDisposable
         var said = new List<string>();
         for (var time = 0; time < 4; time++)
         {
-            said.Add((await Assert.ThrowsAsync<McpException>(() => tools.Fetch("C1/1.2"))).Message);
+            said.Add((await Assert.ThrowsAsync<PluginException>(() => tools.Fetch("C1/1.2"))).Message);
         }
 
         Assert.Equal(

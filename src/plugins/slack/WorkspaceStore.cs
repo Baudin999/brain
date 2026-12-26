@@ -39,13 +39,13 @@ internal sealed class WorkspaceStore
         var path = PathOf(workspace);
         if (!File.Exists(path))
         {
-            throw new SlackException($"workspace {workspace.Name} has no token: run brain-slack login {workspace.Name}") { LoggedOut = true };
+            throw new PluginException($"workspace {workspace.Name} has no token: run brain-slack login {workspace.Name}") { LoggedOut = true };
         }
 
         var token = UserToken.Read(Read(path)?.Token);
         if (token is null)
         {
-            throw new SlackException($"the token file {path} holds no user token: run brain-slack login {workspace.Name} again") { LoggedOut = true };
+            throw new PluginException($"the token file {path} holds no user token: run brain-slack login {workspace.Name} again") { LoggedOut = true };
         }
 
         return token;

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Brain.PluginKit;
 
 namespace Brain.Gmail;
 
@@ -13,7 +14,7 @@ internal sealed partial record OAuthClient(string Id, string Secret, string? Pro
     {
         if (!File.Exists(path))
         {
-            throw new GmailException($"no OAuth client file at {path}");
+            throw new PluginException($"no OAuth client file at {path}");
         }
 
         return Parse(File.ReadAllText(path), path);
@@ -25,7 +26,7 @@ internal sealed partial record OAuthClient(string Id, string Secret, string? Pro
         var installed = Installed(json);
         if (installed is null)
         {
-            throw new GmailException($"{source} is not a Desktop app OAuth client: create one of type Desktop app and download its JSON");
+            throw new PluginException($"{source} is not a Desktop app OAuth client: create one of type Desktop app and download its JSON");
         }
 
         var id = Text(installed.Value, "client_id");
@@ -55,17 +56,17 @@ internal sealed partial record OAuthClient(string Id, string Secret, string? Pro
     {
         if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(secret))
         {
-            throw new GmailException($"{source} has no client ID or client secret");
+            throw new PluginException($"{source} has no client ID or client secret");
         }
 
         if (!ClientIdShape().IsMatch(id))
         {
-            throw new GmailException($"{source} has the client ID \"{id}\", which is not a Google client ID: copy the one on the Clients page of your project, digits, a dash and more, ending in .apps.googleusercontent.com");
+            throw new PluginException($"{source} has the client ID \"{id}\", which is not a Google client ID: copy the one on the Clients page of your project, digits, a dash and more, ending in .apps.googleusercontent.com");
         }
 
         if (!SecretShape().IsMatch(secret))
         {
-            throw new GmailException($"{source} has a client secret that is a placeholder or holds spaces: copy the secret on the Clients page of your project");
+            throw new PluginException($"{source} has a client secret that is a placeholder or holds spaces: copy the secret on the Clients page of your project");
         }
 
         return new OAuthClient(id, secret, project);

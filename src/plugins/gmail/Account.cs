@@ -21,7 +21,7 @@ internal sealed class Account
         ArgumentNullException.ThrowIfNull(name);
         if (!LocalName.IsValid(name))
         {
-            throw new GmailException($"account \"{name}\" is not lowercase-hyphenated, such as work or private-mail");
+            throw new PluginException($"account \"{name}\" is not lowercase-hyphenated, such as work or private-mail");
         }
 
         return new Account(name);

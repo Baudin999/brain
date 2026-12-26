@@ -1,3 +1,5 @@
+using Brain.PluginKit;
+
 namespace Brain.Slack.Tests;
 
 public sealed class ThreadIdTests
@@ -22,8 +24,8 @@ public sealed class ThreadIdTests
     [InlineData("https://example.slack.com/archives/C0123ABCDEF")]
     public void AnythingElseIsRefused(string text)
     {
-        var refused = Assert.Throws<SlackException>(() => ThreadId.Parse(text));
+        var refused = Assert.Throws<PluginException>(() => ThreadId.Parse(text));
 
-        Assert.Equal($"\"{text}\" is neither a thread, <channel-id>/<thread-ts>, nor a link to a Slack message", refused.Message);
+        Assert.Equal("what to fetch is neither a thread, <channel-id>/<thread-ts>, nor a link to a Slack message", refused.Message);
     }
 }

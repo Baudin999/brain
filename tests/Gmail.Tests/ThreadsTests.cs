@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using Brain.PluginKit;
 
 namespace Brain.Gmail.Tests;
 
@@ -87,7 +88,7 @@ public sealed class ThreadsTests : IDisposable
 
         var exit = await Cli.Run(args, new AccountStore(Path.Combine(temp.Root, "none")), Stream.Null, err, CancellationToken.None);
 
-        Assert.Equal(Cli.LoggedOut, exit);
+        Assert.Equal(PluginException.LoggedOutExit, exit);
         Assert.StartsWith("brain-gmail: account work has no token", err.ToString(), StringComparison.Ordinal);
     }
 
@@ -100,7 +101,7 @@ public sealed class ThreadsTests : IDisposable
 
         var exit = await Cli.Run(["fetch", "work", "t1"], temp.With(TempAccounts.Work), Stream.Null, err, CancellationToken.None, revoking);
 
-        Assert.Equal(Cli.LoggedOut, exit);
+        Assert.Equal(PluginException.LoggedOutExit, exit);
         Assert.StartsWith("brain-gmail: Google refused the token of account work", err.ToString(), StringComparison.Ordinal);
     }
 
@@ -123,8 +124,8 @@ public sealed class ThreadsTests : IDisposable
             .Answer(FakeGoogle.Gmail + "threads/t1?format=full", """{"id":"t1","messages":[{"payload":{}}]}""")
             .Answer(FakeGoogle.Gmail + "threads?maxResults=1", """{"threads":[{"snippet":"x"}]}""");
 
-        var message = await Assert.ThrowsAsync<GmailException>(() => gmail.Newest(2, CancellationToken.None));
-        var thread = await Assert.ThrowsAsync<GmailException>(() => gmail.Newest(1, CancellationToken.None));
+        var message = await Assert.ThrowsAsync<PluginException>(() => gmail.Newest(2, CancellationToken.None));
+        var thread = await Assert.ThrowsAsync<PluginException>(() => gmail.Newest(1, CancellationToken.None));
 
         Assert.Equal("Gmail sent a message of thread t1 with no id", message.Message);
         Assert.Equal("Gmail sent a listed thread with no id", thread.Message);

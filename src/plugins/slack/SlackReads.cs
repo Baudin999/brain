@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Brain.PluginKit;
 
 namespace Brain.Slack;
 
@@ -37,7 +38,7 @@ internal sealed class SlackReads
     {
         if (limit < 1 || limit > MaxLimit)
         {
-            throw new SlackException($"limit is {limit}; it must be 1 to {MaxLimit}");
+            throw new PluginException($"limit is {limit}; it must be 1 to {MaxLimit}");
         }
 
         var search = new JsonObject
@@ -53,7 +54,7 @@ internal sealed class SlackReads
         var results = Json.Field(answer.RootElement, "results");
         if (Json.Field(results, "messages").ValueKind != JsonValueKind.Array)
         {
-            throw new SlackException("Slack answered the search with no list of messages, so it says nothing about what matches: try again");
+            throw new PluginException("Slack answered the search with no list of messages, so it says nothing about what matches: try again");
         }
 
         var found = new List<FoundMessage>();
@@ -69,6 +70,7 @@ internal sealed class SlackReads
     /// The thread of the message <paramref name="asked"/> names, whole, by the id of its first message. A reply names
     /// its thread, so a link to a reply finds the thread it is in.
     /// </summary>
+    // navarone: 0000320
     public async Task<SlackThread> Fetch(ThreadId asked, CancellationToken cancel)
     {
         ArgumentNullException.ThrowIfNull(asked);
@@ -99,7 +101,7 @@ internal sealed class SlackReads
         var cursor = string.Empty;
         do
         {
-            using var page = await slack.Replies(thread, cursor, cancel).ConfigureAwait(false);
+            using var page = await Page(thread, cursor, replies.Count, cancel).ConfigureAwait(false);
             foreach (var message in Json.Items(page.RootElement, "messages"))
             {
                 var isNew = seen.Add(Json.Text(message, "ts"));
@@ -115,10 +117,26 @@ internal sealed class SlackReads
 
         if (replies.Count == 0)
         {
-            throw new SlackException($"Slack has no message at {thread}");
+            throw new PluginException($"Slack has no message at {thread}");
         }
 
         return replies;
+    }
+
+    /// <summary>
+    /// One page of <paramref name="thread"/>, after the <paramref name="read"/> messages of the pages before it. Every fetch
+    /// starts at the first page, so a rate limit met on a later one is told as a thread too long for it, not as a wait.
+    /// </summary>
+    private async Task<JsonDocument> Page(ThreadId thread, string cursor, int read, CancellationToken cancel)
+    {
+        try
+        {
+            return await slack.Replies(thread, cursor, cancel).ConfigureAwait(false);
+        }
+        catch (PluginException limited) when (limited.SourceError == SlackClient.RateLimited && read > 0)
+        {
+            throw new PluginException($"the thread {thread} is too long for Slack's rate limit, about 5 pages of 100 messages a minute: Slack stopped after {read} messages, so none are shown. Another try starts at the first message and may stop at the same place", limited) { SourceError = limited.SourceError };
+        }
     }
 
     private async Task<FoundMessage> Found(JsonElement message, CancellationToken cancel)
@@ -188,7 +206,7 @@ internal sealed class SlackReads
         var whole = ts.Split('.')[0];
         if (!long.TryParse(whole, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds))
         {
-            throw new SlackException($"Slack sent a message with no timestamp, but \"{ts}\"");
+            throw new PluginException($"Slack sent a message with no timestamp, but \"{ts}\"");
         }
 
         return DateTimeOffset.FromUnixTimeSeconds(seconds).ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);

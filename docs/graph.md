@@ -26,7 +26,7 @@ harness/             the Claude Code harness: CLAUDE.md, settings.json, hooks/, 
 src/Brain/           the CLI, C# on .NET 10
 src/installer/       brain's installer: the window that builds brain and its plugins and installs them
 src/plugins/         plugins, each built beside the CLI: gmail and slack, the read-only Gmail and Slack MCP servers
-src/PluginKit/       what the plugins share: the private files their logins are kept in
+src/PluginKit/       what the plugins share: their failures, their MCP server and the private files of their logins
 tests/Brain.Tests/   xUnit tests; temp dirs only, never the real graph
 tests/run.sh         the gate
 tests/drill.sh       the wipe drill: clones this repo, installs it into temp dirs, checks the result

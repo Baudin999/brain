@@ -1,3 +1,5 @@
+using Brain.PluginKit;
+
 namespace Brain.Gmail;
 
 /// <summary>How one account's connection to Gmail stands, as a check found it.</summary>
@@ -76,7 +78,7 @@ internal static class Connection
             await gmail.Probe(cancel).ConfigureAwait(false);
             return new ConnectionCheck(Health.Working, address, $"{address} reads, read-only");
         }
-        catch (GmailException refused)
+        catch (PluginException refused)
         {
             return Refusal(refused, address);
         }
@@ -124,20 +126,20 @@ internal static class Connection
     }
 
     /// <summary>Gmail's refusal <paramref name="refused"/> as the health that names its fix, for the account at <paramref name="address"/>.</summary>
-    public static ConnectionCheck Refusal(GmailException refused, string? address)
+    public static ConnectionCheck Refusal(PluginException refused, string? address)
     {
         ArgumentNullException.ThrowIfNull(refused);
-        if (refused.GoogleError == InvalidGrant)
+        if (refused.SourceError == InvalidGrant)
         {
             return new ConnectionCheck(Health.TokenRevoked, address, refused.Message);
         }
 
-        if (refused.GmailReason is Disabled or NotConfigured)
+        if (refused.SourceError is Disabled or NotConfigured)
         {
             return new ConnectionCheck(Health.ApiDisabled, address, refused.Message, refused.FixPage);
         }
 
-        if (refused.GmailReason is ScopeInsufficient or InsufficientPermissions)
+        if (refused.SourceError is ScopeInsufficient or InsufficientPermissions)
         {
             return new ConnectionCheck(Health.ScopeMissing, address, refused.Message);
         }

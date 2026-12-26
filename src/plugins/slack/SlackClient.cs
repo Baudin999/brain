@@ -9,15 +9,18 @@ namespace Brain.Slack;
 
 /// <summary>
 /// The one class that calls Slack. Its four methods are the four calls the plugin makes, and each only reads, so nothing
-/// here can send, edit, react to or delete a message. Every refusal Slack gives becomes a <see cref="SlackException"/>
+/// here can send, edit, react to or delete a message. Every refusal Slack gives becomes a <see cref="PluginException"/>
 /// that says what to do. The token goes into the Authorization header and nowhere else, and is read at each call, so a
 /// login run while the server is up takes effect without a restart.
 /// </summary>
 internal sealed class SlackClient(HttpClient http, Workspace workspace, Func<UserToken> token)
 {
+    /// <summary>The code of a failure that is Slack's rate limit, which Slack spells in two ways.</summary>
+    public const string RateLimited = "ratelimited";
+
+    private const string RateLimitedToo = "rate_limited";
     private const string Base = "https://slack.com/api/";
     private const string SearchContext = "assistant.search.context";
-    private const string RateLimited = "ratelimited";
     private const int PageSize = 100;
 
     /// <summary>Checks the token, and answers with the team and the user it belongs to.</summary>
@@ -54,18 +57,19 @@ internal sealed class SlackClient(HttpClient http, Workspace workspace, Func<Use
         return await Send(request, cancel).ConfigureAwait(false);
     }
 
+    // navarone: 0000319
     private async Task<JsonDocument> Send(HttpRequestMessage request, CancellationToken cancel)
     {
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token().Value);
         var reaching = $"Slack for workspace {workspace.Name}";
-        using var response = await Unreachable.Told(reaching, () => http.SendAsync(request, cancel), SlackException.Because, cancel).ConfigureAwait(false);
+        using var response = await PluginHttp.Reach(reaching, () => http.SendAsync(request, cancel), cancel).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.TooManyRequests)
         {
             throw TooMany(response);
         }
 
         var text = await response.Content.ReadAsStringAsync(cancel).ConfigureAwait(false);
-        var answer = Parsed(text) ?? throw new SlackException($"Slack answered {(int)response.StatusCode} for workspace {workspace.Name}, and not in JSON");
+        var answer = Parsed(text) ?? throw new PluginException($"Slack answered {(int)response.StatusCode} for workspace {workspace.Name}, and not in JSON");
         if (answer.RootElement.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True)
         {
             return answer;
@@ -74,7 +78,7 @@ internal sealed class SlackClient(HttpClient http, Workspace workspace, Func<Use
         using (answer)
         {
             var error = Json.Text(answer.RootElement, "error");
-            if (error == RateLimited)
+            if (error is RateLimited or RateLimitedToo)
             {
                 throw TooMany(response);
             }
@@ -104,7 +108,7 @@ internal sealed class SlackClient(HttpClient http, Workspace workspace, Func<Use
     }
 
     /// <summary>Slack's rate limit, with the wait its Retry-After header names.</summary>
-    private SlackException TooMany(HttpResponseMessage response)
+    private PluginException TooMany(HttpResponseMessage response)
     {
         var wait = "a minute";
         if (response.Headers.RetryAfter?.Delta is { } delta)
@@ -112,25 +116,27 @@ internal sealed class SlackClient(HttpClient http, Workspace workspace, Func<Use
             wait = $"{delta.TotalSeconds} seconds";
         }
 
-        return new SlackException($"Slack's rate limit for workspace {workspace.Name} is reached: wait {wait}, then try again") { SlackError = RateLimited };
+        return new PluginException($"Slack's rate limit for workspace {workspace.Name} is reached: wait {wait}, then try again") { SourceError = RateLimited };
     }
 
     /// <summary>Slack's refusal <paramref name="error"/> as what it means and what to do; <paramref name="needed"/> is the scope a missing_scope names.</summary>
     // navarone: 0000317
-    private SlackException Refused(string error, string needed)
+    private PluginException Refused(string error, string needed)
     {
         switch (error)
         {
             case "invalid_auth" or "not_authed" or "token_revoked" or "token_expired" or "account_inactive":
-                return new SlackException($"Slack refused the token of workspace {workspace.Name} ({error}): run brain-slack login {workspace.Name} again") { SlackError = error, LoggedOut = true };
-            case "feature_not_enabled" or "assistant_search_context_disabled":
-                return new SlackException($"Slack has not enabled {SearchContext}, its search for apps, for workspace {workspace.Name} ({error}): search does not work there") { SlackError = error };
+                return new PluginException($"Slack refused the token of workspace {workspace.Name} ({error}): run brain-slack login {workspace.Name} again") { SourceError = error, LoggedOut = true };
+            case "feature_not_enabled":
+                return new PluginException($"Slack has not enabled {SearchContext}, its search for apps, for workspace {workspace.Name} ({error}): search does not work there") { SourceError = error };
+            case "assistant_search_context_disabled":
+                return new PluginException($"Slack has trouble returning search results for workspace {workspace.Name} now ({error}): wait, then try again") { SourceError = error };
             case "channel_not_found" or "thread_not_found":
-                return new SlackException($"workspace {workspace.Name} has no such thread, or its user cannot see it ({error})") { SlackError = error };
+                return new PluginException($"workspace {workspace.Name} has no such thread, or its user cannot see it ({error})") { SourceError = error };
             case "missing_scope":
-                return new SlackException($"the token of workspace {workspace.Name} lacks the scope {needed} (missing_scope): add it to the Slack app, install the app again and log in with the new token") { SlackError = error };
+                return new PluginException($"the token of workspace {workspace.Name} lacks the scope {needed} (missing_scope): add it to the Slack app, install the app again and log in with the new token") { SourceError = error };
             default:
-                return new SlackException($"Slack refused the read for workspace {workspace.Name}: {error}") { SlackError = error };
+                return new PluginException($"Slack refused the read for workspace {workspace.Name}: {error}") { SourceError = error };
         }
     }
 }
