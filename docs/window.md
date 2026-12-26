@@ -1,7 +1,7 @@
 # brain's window
 
 This file covers brain's window, the one place where you answer every graph write: how it is served and opened, how it
-closes, what it records about its own speed, node review and the project focus, Answered, Usage, Home and its
+closes, what it records about its own speed, node review and the project focus, Answered, Prune, Usage, Home and its
 constellation, the settings page, the chat, the registry of agents brain runs, the Omarchy theme and the Stylebook. What
 your answer does is in [the-yes.md](the-yes.md). Other tools' inboxes and the Navarone tab are in
 [sources.md](sources.md), and conversations and dreams in [conversations.md](conversations.md).
@@ -18,7 +18,7 @@ open before it.
 
 [`brain maintenance`](cli.md#brain-maintenance) opens brain maintenance's window, a second application on the same
 `brain serve`, titled "brain maintenance", for what is not daily work: Dreams, the Installer, Ask again, Evidence,
-Usage, Settings and the Stylebook. brain ui keeps Home, node review, conversations, Answered and the sources' inboxes,
+Usage, Settings and the Stylebook. brain ui keeps Home, node review, conversations, Answered, Prune and the sources' inboxes,
 Navarone's included. There is one maintenance window: a new one closes the maintenance window open before it, and no
 window of brain ui or brain code, and opening brain ui closes no maintenance window. Ask again there has brain ui's
 window run every source again, over its event stream; with no brain window open, brain ui asks every source when it
@@ -80,7 +80,7 @@ node a forget or a merge touches. A node's change wraps at 120 characters.
 ### The inbox strip
 
 The window filters on two axes, each picked in one place. The inbox is the first. A thin strip down the window's left
-edge lists Home, node review, conversations, Answered and one inbox per source in `sources.tsv`, and Chat at its far
+edge lists Home, node review, conversations, Answered, Prune and one inbox per source in `sources.tsv`, and Chat at its far
 end, each label turned to read upward, each with how much waits in it. brain code's window draws its
 strip with the same component. `Ctrl+P` shows node review, and `H` and `L` step through the inboxes.
 
@@ -144,6 +144,48 @@ does, every node in full, an edit as a diff and each node a forget removed, with
 time. `U` or the undo button undoes the answer, and `J` and `K` step through the list. A yes whose nodes changed since
 shows each one as a diff from the text the yes left to the text now, and its undo refuses. What an undo does is in
 [the-yes.md](the-yes.md#answered-and-undo).
+
+## Prune
+
+Prune keeps brain correct. It is always about one scope: a project, checked against its code, personal against you, or
+global against the world. The project focus picks the scope, and on All the page asks you to pick one.
+
+The candidates come from algorithms, each a plugin in `src/Brain/Pruning/Algorithms/` that `Algorithms.cs` lists. Each
+picks the nodes of the scope that need a look, with the reason, and the queue holds each algorithm's candidates in its
+own order. One ships: no why, every node without a why, the information first, since information must say why it is
+true, then the ideas, since an idea without a why may be a fact in disguise, each the oldest first.
+
+The page has four parts. The queue column lists the candidates, each with its algorithm as a chip. The main pane holds
+the candidate in full, its reason above its title, and the talk about it on its right, always open. `/` opens the
+reading pane in the talk's place; a node opened from its search reads beside the candidate as two documents, and `Esc`
+brings the talk back, then closes the node beside.
+
+The talk is the open agent, on the chat's model and effort, in the scope's repo: the project's, or the data repo for
+personal and global. It starts with the candidate's file and its reason. Unlike the window's chat, it keeps what was
+said, per candidate, in the data repo's `cache/prune/<scope>/chats/`, so you leave a candidate and come back to the same
+talk, across a restart too; a new agent on it starts from the earlier talk. Starting an agent on another candidate stops
+every prune agent that is idle, with nothing running under it. A change to the graph from the talk waits for your yes
+in node review, as every write does.
+
+The first look at a scope runs prune for it; Run again in the queue runs it once more. A run keeps the queue's order in
+`cache/prune/<scope>/queue.txt`, and the window keeps the candidate you stopped on, so you continue whenever you want. A
+candidate the algorithms no longer pick, such as a node that got its why, falls out of the queue without a run.
+
+A keep says the node holds, and it has two modes. Keep for now, `F`, takes it out until prune runs again for its scope.
+Keep, don't nag, `D`, takes it out for 3 months in a project, 6 in global and 12 in personal, and then it comes back.
+Keeps are your decisions, so brain serve commits them in the scope, in `keeps.tsv` of its prune folder: a project's
+`docs/brain/prune/`, or the data repo's `prune/personal/` and `prune/global/`. Each line is a slug, its mode, the day it
+was kept and, for don't nag, the day it comes back. A run drops the keeps for now and every don't nag whose day came,
+and commits that.
+
+| Key | What it does |
+|---|---|
+| `J`, `K` | the next and previous candidate |
+| `F` | keep for now |
+| `D` | keep, don't nag |
+| `I`, `Alt+A` | write to the agent; `Ctrl+Enter` sends and `Esc` leaves the box |
+| `/` | search in the talk's place |
+| `Esc` | the talk back, then close the node beside |
 
 ## Usage
 
@@ -354,7 +396,8 @@ something else afterwards changes nothing, so close the chat and summon a new on
 | Evidence | the lines unfolded or the details page; with none open, no context |
 | Dreams | the open dream; with none open, no context |
 
-A chat does not write `settled.md`. Conversations have their own agent, so `Alt+A` does nothing there.
+A chat does not write `settled.md`. Conversations have their own agent, so `Alt+A` does nothing there. Prune holds its
+own talk beside each candidate, so there `Alt+A` moves into it.
 
 A picker offers a sitting's models and efforts, Sonnet at medium effort unless picked, and the chat lies over the main
 pane's right edge, over whatever tab is in view. `Ctrl+Enter` sends, `Esc` leaves the box, and Close ends the chat. The
@@ -372,7 +415,7 @@ graph door refuses a session that names the chat calls or the registry, so a cha
 ## The registry and the keeper
 
 brain serve keeps a registry of every agent it runs, in its memory only and never on disk, by tab: each tab's chat,
-each conversation's live sitting and each model a running dream asks, with its model, effort and start, and what runs
+each conversation's live sitting, each prune candidate's agent and each model a running dream asks, with its model, effort and start, and what runs
 under it: the agents it sent, from Claude Code's task events, and the processes it started. The window asks for it
 every 3 seconds and marks each tab with a live agent `live` in the strip, as an inbox shows its count.
 

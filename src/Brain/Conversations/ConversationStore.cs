@@ -61,7 +61,7 @@ internal static partial class ConversationStore
     private static Conversation Create(BrainEnv env, string place, string model, string? effort, DateTimeOffset started, DateTimeOffset? ended, Action<string> fill)
     {
         CheckSitting(model, effort);
-        var at = ConversationPlaces.Named(env, place);
+        var at = ScopePlaces.Named(env, place, ScopePlaces.Conversations);
         Directory.CreateDirectory(at.Dir);
         string slug;
         string dir;
@@ -148,12 +148,12 @@ internal static partial class ConversationStore
         return Read(place, slug);
     }
 
-    private static (ConversationPlace Place, string Slug) Locate(BrainEnv env, string reference)
+    private static (ScopePlace Place, string Slug) Locate(BrainEnv env, string reference)
     {
         var at = reference.IndexOf(RefSeparator, StringComparison.Ordinal);
         var slug = at < 0 ? string.Empty : reference[(at + 1)..];
         BrainException.ThrowIf(SlugPattern().IsMatch(slug) ? null : $"{reference} is not a conversation's ref, <scope|project>:<yyyy-mm-dd-id>");
-        return (ConversationPlaces.Named(env, reference[..at]), slug);
+        return (ScopePlaces.Named(env, reference[..at], ScopePlaces.Conversations), slug);
     }
 
     /// <summary>Writes <c>conversations.json</c> from scratch, from every <c>state.md</c> of every place.</summary>
@@ -161,7 +161,7 @@ internal static partial class ConversationStore
     {
         var conversations = new List<Conversation>();
         var problems = new List<string>();
-        foreach (var place in ConversationPlaces.All(env).Where(place => place.Problem is null && Directory.Exists(place.Dir)))
+        foreach (var place in ScopePlaces.All(env, ScopePlaces.Conversations).Where(place => place.Problem is null && Directory.Exists(place.Dir)))
         {
             foreach (var dir in Directory.EnumerateDirectories(place.Dir).Order(StringComparer.Ordinal))
             {
@@ -204,7 +204,7 @@ internal static partial class ConversationStore
     }
 
     /// <summary>The conversation in <paramref name="place"/>'s folder <paramref name="slug"/>, read from its <c>state.md</c>.</summary>
-    private static Conversation Read(ConversationPlace place, string slug)
+    private static Conversation Read(ScopePlace place, string slug)
     {
         var dir = Path.Combine(place.Dir, slug);
         var path = Path.Combine(dir, StateFile);

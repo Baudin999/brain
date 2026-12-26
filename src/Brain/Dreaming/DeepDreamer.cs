@@ -102,7 +102,7 @@ internal static class DeepDreamer
         var words = string.Empty;
         var place = new RunPlace(WindowTabs.Dreams, AgentEntry.Dream, conversation.Ref, "deep dream of " + conversation.Ref);
         var start = new AgentStart(place, model, effort, [], brief => brief, phase => words = phase.Who == Trail.Agent ? phase.Text : words);
-        var agent = OpenAgent.Start(start, env.Claude, ConversationPlaces.Named(env, conversation.Place).Repo, time);
+        var agent = OpenAgent.Start(start, env.Claude, ScopePlaces.Named(env, conversation.Place, ScopePlaces.Conversations).Repo, time);
         try
         {
             agent.Say(Brief(env, conversation), []);

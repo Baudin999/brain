@@ -1,0 +1,37 @@
+/* Prune: the candidate and the talk about it side by side in the main pane, each scrolling on its own. The reading
+   pane, opened with /, takes the talk's place, so the page never holds more than three columns. */
+
+.prune {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(34rem, 42%);
+  /* The window's one row: the main pane's host has no height of its own to fill. */
+  height: 100vh;
+}
+
+.app:not(.no-side) .prune { grid-template-columns: minmax(0, 1fr); }
+.app:not(.no-side) .prune-talk { display: none; }
+
+.prune-read { min-height: 0; overflow-y: auto; }
+
+.prune-talk {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--rule);
+}
+
+.prune-talk .chat-scroll { flex: 1; }
+.prune-talk .phase .prose { font-size: var(--text-3); }
+.prune-talk .talk-input { padding: .8rem var(--sp-5) 1rem; }
+
+/* Why the candidate is here, above its title: the algorithm's chip and its reason. */
+.prune-reason { display: flex; align-items: baseline; gap: .6rem; max-width: var(--measure); margin: 0 0 1.6rem; color: var(--ink-soft); }
+.prune-reason .chip { flex: none; }
+
+.prune-ran .link { margin-left: .4rem; }
+.prune-scopes { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-top: 1.2rem; }
+
+@media (max-width: 760px) {
+  .prune { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .prune-talk { border-left: 0; border-top: 1px solid var(--rule); }
+}

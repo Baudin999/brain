@@ -45,6 +45,7 @@ internal sealed class ReviewServer(
     private const string Post = "POST";
     private const string ConversationCalls = "/api/conversation/";
     private const string ChatCalls = "/api/chat/";
+    private const string PruneCall = "/api/prune";
     private const string EmbedderCall = "/api/embedder";
     private const string PerfCall = "/api/perf";
     private const string InstallerCall = "/api/installer";
@@ -89,6 +90,7 @@ internal sealed class ReviewServer(
     private readonly NavaroneTab navarone = new(env);
     private readonly ConversationRoom conversations = new(env, time);
     private readonly ChatRoom chats = new(env, time);
+    private readonly PruneRoom prune = new(env, time);
     private readonly PerfLog perf = new(env.Home, time);
     private readonly SessionRecords sessions = new(env.Home, env.Transcripts);
     private string key = string.Empty;
@@ -179,6 +181,7 @@ internal sealed class ReviewServer(
         // Every sitting's agent, and everything it started, stops with brain serve, before a successor starts its own.
         conversations.StopAll();
         chats.StopAll();
+        prune.StopAll();
         ClaudeRuns.StopAll();
         if (restarting)
         {
@@ -418,7 +421,7 @@ internal sealed class ReviewServer(
                 Reading(response, () => DreamView.Of(DreamLog.Find(env, Query(request, "id"))), ReviewJson.Default.DreamView);
                 break;
             case (Get, "/api/agents"):
-                Send(response, AgentRegistry.Of(chats, conversations), ReviewJson.Default.AgentsView);
+                Send(response, AgentRegistry.Of(chats, conversations, prune), ReviewJson.Default.AgentsView);
                 break;
             case (Get, "/api/settings"):
                 Settle(response, () => BrainSettings.Read(env.Home));
@@ -464,6 +467,9 @@ internal sealed class ReviewServer(
                 break;
             case (Post, _) when request.Headers["Origin"] is not null && (path.StartsWith(ConversationCalls, StringComparison.Ordinal) || path.StartsWith(ChatCalls, StringComparison.Ordinal)) && !Keys.Armed(token):
                 Refuse(response, TooEarly, "the window is still opening; send again in a moment");
+                break;
+            case (_, _) when path.StartsWith(PruneCall, StringComparison.Ordinal):
+                Prune(request, response, token, path[PruneCall.Length..]);
                 break;
             case (Post, ConversationCalls + "remove") when request.Headers["Origin"] is not null:
                 RemoveConversation(request, response);
@@ -878,6 +884,66 @@ internal sealed class ReviewServer(
         try
         {
             Send(response, view(), ReviewJson.Default.ChatView);
+        }
+        catch (BrainException refusal)
+        {
+            Refuse(response, refused, refusal.Message);
+        }
+    }
+
+    /// <summary>
+    /// The Prune tab's calls, after <c>/api/prune</c>: its queue and a candidate's talk to read, and from an armed window
+    /// of this origin a run, a keep, or the user's words to the agent.
+    /// </summary>
+    // navarone: 0000312
+    private void Prune(HttpListenerRequest request, HttpListenerResponse response, string token, string call)
+    {
+        switch (request.HttpMethod, call)
+        {
+            case (Get, ""):
+                Pruning(response, HttpStatusCode.NotFound, () => prune.List(Query(request, "scope")));
+                break;
+            case (Get, "/chat"):
+                PruneChat(response, HttpStatusCode.NotFound, () => prune.Chat(Query(request, "scope"), Query(request, "slug"), Seen(request.QueryString["since"])));
+                break;
+            case (Post, _) when request.Headers["Origin"] is null:
+                Refuse(response, HttpStatusCode.NotFound, "no such call");
+                break;
+            case (Post, _) when !Keys.Armed(token):
+                Refuse(response, TooEarly, "the window is still opening; send again in a moment");
+                break;
+            case (Post, "/run"):
+                Pruning(response, HttpStatusCode.Conflict, () => prune.Run(Read(request, ReviewJson.Default.PruneRequest) ?? throw new BrainException("a run names its scope")));
+                break;
+            case (Post, "/keep"):
+                Pruning(response, HttpStatusCode.Conflict, () => prune.Keep(Read(request, ReviewJson.Default.PruneKeepRequest) ?? throw new BrainException("a keep names its scope, its node and its mode")));
+                break;
+            case (Post, "/say"):
+                PruneChat(response, HttpStatusCode.Conflict, () => prune.Say(Read(request, ReviewJson.Default.PruneSayRequest) ?? throw new BrainException("a prune chat's words name the scope and the node")));
+                break;
+            default:
+                Refuse(response, HttpStatusCode.NotFound, "no such call");
+                break;
+        }
+    }
+
+    private static void Pruning(HttpListenerResponse response, HttpStatusCode refused, Func<PruneView> view)
+    {
+        try
+        {
+            Send(response, view(), ReviewJson.Default.PruneView);
+        }
+        catch (BrainException refusal)
+        {
+            Refuse(response, refused, refusal.Message);
+        }
+    }
+
+    private static void PruneChat(HttpListenerResponse response, HttpStatusCode refused, Func<PruneChatView> view)
+    {
+        try
+        {
+            Send(response, view(), ReviewJson.Default.PruneChatView);
         }
         catch (BrainException refusal)
         {

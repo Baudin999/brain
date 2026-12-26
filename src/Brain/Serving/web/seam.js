@@ -62,6 +62,14 @@ export const app = {
   summonChat,
   openContextMenu,
   contextMenuKey,
+  doc,
+  focus,
+  setFocus,
+  toggleSide,
+  phaseView,
+  modelLabel,
+  FOLLOW_MS,
+  BOTTOM_PX,
 };
 
 export function offer(functions) {

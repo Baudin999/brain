@@ -50,6 +50,7 @@ connectors.tsv       every connector: its scheme and the MCP server that reads i
 voices/              the user's own typed messages, synced from Claude Code transcripts
 harness/             optional, your own machine's harness: hooks/, skills/, agents/, rules/, settings.json, guard
 conversations/       personal/ and global/: each scope's conversations, one folder each, outside the graph
+prune/               personal/ and global/: each scope's prune keeps, keeps.tsv, committed, outside the graph
 dreams/              the dream log, one JSON file per dream, each committed by its dream
 usage/               the usage log, one JSON line per event in a file per month, outside the graph, and the record
                      of sessions, sessions-<yyyy-mm>.jsonl, one line of usage totals per session
@@ -60,7 +61,8 @@ railroad/            when each repo's branches and worktrees were created, rebas
                      one JSON file per repo, ignored by git
 settings.json        the settings page's choices, committed; a missing file or key is the default
 sources.tsv          optional, written by you: other tools whose questions the window shows
-cache/               derived and gitignored: trail.sqlite, search.sqlite, traversals/<scope>.tsv, conversations.json
+cache/               derived and gitignored: trail.sqlite, search.sqlite, traversals/<scope>.tsv, conversations.json,
+                     and prune/<scope>/, each scope's prune queue and its talks, working state that may be lost
 ```
 
 Two environment variables move these places. `BRAIN_HOME` moves the data repo. `BRAIN_TRANSCRIPTS` moves the
@@ -77,8 +79,9 @@ transcripts directory, `~/.claude/projects` by default. Tests and the restore dr
 The project scope is in effect when the working directory is inside a git repo that is not the brain and that repo has
 `docs/brain/graph`, or when `brain --project <name|path>` names one from anywhere: a name from `projects.tsv` or a path
 inside the repo. Every command then reads and writes that project's scope under the same rules. An unknown name, a
-project not cloned here and a repo without `docs/brain/graph` are refused. A project's `docs/brain` holds `graph/`, and
-its conversations in `conversations/` (see [conversations.md](conversations.md)). [`brain init`](cli.md#brain-init) gives a
+project not cloned here and a repo without `docs/brain/graph` are refused. A project's `docs/brain` holds `graph/`,
+its conversations in `conversations/` (see [conversations.md](conversations.md)) and its prune keeps in
+`prune/keeps.tsv` (see [window.md](window.md#prune)). [`brain init`](cli.md#brain-init) gives a
 repo its `docs/brain` and registers it in `projects.tsv`.
 
 ## Refs

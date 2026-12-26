@@ -388,4 +388,9 @@ internal sealed record Problem(string Error, [property: JsonIgnore(Condition = J
 [JsonSerializable(typeof(PerfBatch))]
 [JsonSerializable(typeof(PerfReply))]
 [JsonSerializable(typeof(GpuView))]
+[JsonSerializable(typeof(PruneView))]
+[JsonSerializable(typeof(PruneChatView))]
+[JsonSerializable(typeof(PruneRequest))]
+[JsonSerializable(typeof(PruneKeepRequest))]
+[JsonSerializable(typeof(PruneSayRequest))]
 internal sealed partial class ReviewJson : JsonSerializerContext;

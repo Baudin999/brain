@@ -227,11 +227,14 @@ function agentMark(tab) {
 
 // The strip's Chat, at its end on every tab, so the agent is always in sight: it summons the chat of the tab in view, as
 // Alt+A does, and stands pressed while that tab holds one. On a tab that holds no chat, as the conversations, which have
-// their own agent, it stands disabled and says why.
+// their own agent, it stands disabled and says why: in the inbox's own words when its noChat is a sentence, as Prune's,
+// whose page holds its own chat.
 function chatTab() {
   const inbox = shownInbox();
   if (!inbox) return null;
-  const title = inbox.noChat ? `${inbox.label} holds no chat` : 'Talk to the open agent about what this tab shows, Alt+A';
+  let title = 'Talk to the open agent about what this tab shows, Alt+A';
+  if (typeof inbox.noChat === 'string') title = inbox.noChat;
+  else if (inbox.noChat) title = `${inbox.label} holds no chat`;
   return h(
     'button',
     { class: 'tab vertical', 'aria-pressed': String(chatHere() !== null), disabled: Boolean(inbox.noChat), title, onclick: summonChat },

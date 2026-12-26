@@ -33,7 +33,7 @@ internal sealed partial class ConversationRoom(BrainEnv env, TimeProvider time)
     {
         var index = Index();
         return new ConversationsView(
-            [.. ConversationPlaces.All(env).Select(place => new PlaceView(place.Name, place.Kind, Origin(place.Kind, place.Name), place.Problem))],
+            [.. ScopePlaces.All(env, ScopePlaces.Conversations).Select(place => new PlaceView(place.Name, place.Kind, Origin(place.Kind, place.Name), place.Problem))],
             [.. index.Conversations.Where(conversation => conversation.State.Status == ConversationState.Active).OrderByDescending(conversation => conversation.State.Current.Started).Select(Row)],
             index.Problems);
     }
@@ -108,7 +108,7 @@ internal sealed partial class ConversationRoom(BrainEnv env, TimeProvider time)
         var conversation = Indexed(request.Ref);
         Retire(conversation.Ref);
         ConversationStore.Remove(env, conversation.Ref);
-        if (Git.Tracks(ConversationPlaces.Named(env, conversation.Place).Repo, conversation.Dir))
+        if (Git.Tracks(ScopePlaces.Named(env, conversation.Place, ScopePlaces.Conversations).Repo, conversation.Dir))
         {
             ConversationStore.Commit(env, conversation.Ref);
         }
@@ -220,7 +220,7 @@ internal sealed partial class ConversationRoom(BrainEnv env, TimeProvider time)
         var trail = Trail.PathOf(conversation.Dir, sitting.Number);
         var place = new RunPlace(WindowTabs.Conversations, AgentEntry.Sitting, conversation.Ref, string.Create(CultureInfo.InvariantCulture, $"{conversation.Ref}, sitting {sitting.Number}"));
         var start = new AgentStart(place, sitting.Model, sitting.Effort ?? BrainSettings.Read(env.Home).Sitting.Effort, Trail.Read(trail), words => Seed.For(conversation, words), phase => Trail.Append(trail, phase), held);
-        return OpenAgent.Start(start, env.Claude, ConversationPlaces.Named(env, conversation.Place).Repo, time);
+        return OpenAgent.Start(start, env.Claude, ScopePlaces.Named(env, conversation.Place, ScopePlaces.Conversations).Repo, time);
     }
 
     /// <summary>

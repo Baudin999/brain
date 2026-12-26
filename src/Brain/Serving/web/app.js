@@ -158,7 +158,8 @@ function icon(svg) {
 // column folds away, and bench when the main pane holds an open question alone and the reading pane folds away too, noChat keeps a
 // chat from being summoned on it, waitingChanged() each time the queue is drawn again, as what waits changed, noWaiting leaves out the head of what waits above its list, error() says why the inbox is failing, and with top it goes first in the strip.
 // searchPath is the call the search box asks while the inbox is shown, /api/search when it names none, and onHits() runs
-// whenever the hits change while it is shown. view() returns the main pane as a lit-html template, in place of
+// whenever the hits change while it is shown. openHit(ref) reads a hit the user opens beside the inbox's own work, in
+// place of the node's page, and focused() runs each time the project focus changes. view() returns the main pane as a lit-html template, in place of
 // render(main): it renders into a host of the inbox's own that the main pane holds, so what lit-html drew stays on the
 // host while other views fill the main pane, and the next render only changes what changed.
 const registered = [];
@@ -355,6 +356,7 @@ function setFocus(graph) {
   }
   state.pickedAt = performance.now();
   keepSelection(0);
+  for (const inbox of registered) inbox.focused?.();
   renderQueue();
   renderMain();
 }
@@ -1278,7 +1280,7 @@ function renderSearchHits(hits) {
         'aria-selected': String(index === state.cursor),
         onmousedown: (event) => {
           event.preventDefault();
-          event.shiftKey ? openSide(hit.ref) : openMain(hit.ref);
+          openHit(hit.ref, event.shiftKey);
         },
       },
       templateNode(searchHit(hit)),
@@ -1289,6 +1291,15 @@ function renderSearchHits(hits) {
     state.keywordsOnly && rows.length ? h('li', { class: 'hits-note' }, `Keyword hits only: ${state.keywordsOnly}.`) : null,
     rows.length ? h('li', { class: 'hits-foot' }, keys('Enter'), ' open   ', keys('Shift', 'Enter'), ' keep here') : null,
   );
+}
+
+// A search hit opens in the main pane, or with keep in the reading pane. An inbox with openHit reads it beside its own
+// work instead, as Prune reads it beside the candidate.
+function openHit(ref, keep) {
+  const inbox = shownInbox();
+  if (keep) openSide(ref);
+  else if (state.view === 'review' && inbox.openHit) inbox.openHit(ref);
+  else openMain(ref);
 }
 
 // ---- The entries nearest to the write in view ----
@@ -1451,8 +1462,7 @@ function onSearchKey(event) {
     const hit = rows[state.cursor];
     if (!hit) return;
     if (hit.about) openBeside(hit.about, hit.ref);
-    else if (event.shiftKey) openSide(hit.ref);
-    else openMain(hit.ref);
+    else openHit(hit.ref, event.shiftKey);
   } else if (event.key === 'Escape') {
     event.preventDefault();
     event.target.value = '';
