@@ -25,6 +25,10 @@ internal sealed class EdgeWeigher(DateOnly today)
     public bool TravelledToday(PlacedNode from, Edge edge) =>
         Folded(from, edge)?.AsOf == today;
 
+    /// <summary>The day of the edge's last travel, null when it was never travelled.</summary>
+    public DateOnly? LastTravelled(PlacedNode from, Edge edge) =>
+        Folded(from, edge)?.AsOf;
+
     private FoldedEdge? Folded(PlacedNode from, Edge edge) =>
         Log(from.Scope.LogPath).GetValueOrDefault(EdgeLog.Key(Logged(from), edge.Rel, edge.Target));
 

@@ -196,7 +196,7 @@ internal static class ReviewViews
             View(graph, holder, change.Ref, node));
     }
 
-    private static NodeView View(Graph graph, PlacedNode? holder, string reference, Node node) =>
+    public static NodeView View(Graph graph, PlacedNode? holder, string reference, Node node) =>
         new(
             reference,
             node.Slug,
@@ -343,6 +343,7 @@ internal sealed record Problem(string Error, [property: JsonIgnore(Condition = J
 [JsonSerializable(typeof(UndoRequest))]
 [JsonSerializable(typeof(UndoReply))]
 [JsonSerializable(typeof(NodeView))]
+[JsonSerializable(typeof(ExploreView))]
 [JsonSerializable(typeof(SearchResult))]
 [JsonSerializable(typeof(IReadOnlyList<NearestView>))]
 [JsonSerializable(typeof(WindowState))]

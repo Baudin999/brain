@@ -42,6 +42,7 @@ export const app = {
   templateNode,
   SETTLE_MS,
   inFocus,
+  focus,
   graphChips,
   title,
   ago,

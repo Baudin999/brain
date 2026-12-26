@@ -20,7 +20,7 @@ internal static class Travels
         var touching = Neighbours.Of(graph, new EdgeWeigher(env.Today), node)
             .Where(end => end.Other is not null && graph.Scopes.Contains(end.Edge.From.Scope) && trail.WasOpened(end.Other.Location))
             .ToList();
-        trail.MarkOpened(node.Location);
+        trail.MarkOpened(node.Location, env.Today);
         foreach (var neighbour in touching)
         {
             var (from, edge) = (neighbour.Edge.From, neighbour.Edge.Edge);

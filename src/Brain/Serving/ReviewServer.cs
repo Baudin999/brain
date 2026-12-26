@@ -351,6 +351,12 @@ internal sealed class ReviewServer(
             case (Get, "/api/search"):
                 Send(response, ReviewViews.Search(Searching, Query(request, "q")), ReviewJson.Default.SearchResult);
                 break;
+            case (Get, "/api/explore/search"):
+                Send(response, Explorer.Search(Searching, Query(request, "focus"), Query(request, "q")), ReviewJson.Default.SearchResult);
+                break;
+            case (Get, "/api/explore"):
+                Reading(response, () => Explorer.Open(env, Query(request, "ref")), ReviewJson.Default.ExploreView);
+                break;
             case (Get, "/api/sky"):
                 Send(response, Sky.Load(env).View(), ReviewJson.Default.SkyView);
                 break;

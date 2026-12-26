@@ -249,6 +249,26 @@ A bar along Home's bottom lists the projects with something waiting, node review
 project with nothing waiting is not listed, and with nothing waiting anywhere the bar is empty. Clicking a project in it
 focuses the window on that project.
 
+## The Explorer
+
+The Explorer is a tab of brain's window for reading the graph as a knowledge base: a wide canvas in three parts, side
+by side.
+
+- Search on the left. It ranks with the one engine of [search.md](search.md), over the scope the project focus names, or
+  every graph when none is, and asks again when the focus changes. Each hit shows its title, a highlighted snippet, its
+  ref and its tier.
+- The node in the middle, read in full: its ref, kind, subjects, born day, the day it was last opened, its body and its
+  why.
+- A map on the right. The node's edges into it are listed above it and its edges out of it below, strongest first. Each
+  shows its relation, the neighbour at the far end, its weight today as a bar and a number, and the day it was last
+  travelled, or never. Clicking a neighbour selects it.
+
+The Explorer only reads. Searching, selecting and clicking along the map never open a node and never travel an edge, so
+no date or weight changes because the user looked. The day a node was last opened comes from `cache/trail.sqlite`, where
+`brain node` records it (see [graph.md](graph.md#weights)). An edge's last travel is its row in the scope's edge log.
+
+Adding an edge, removing one, splitting a node and flagging a node for review come as later parts of this page.
+
 ## The settings page
 
 The settings page is in brain maintenance's window. ``Alt+` `` opens it from anywhere in that window, and `Esc` closes

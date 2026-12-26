@@ -216,7 +216,8 @@ registered.
 
 An edge is travelled when both its ends are opened with [`brain node`](cli.md#brain-node) in the same Claude Code session
 (`CLAUDE_CODE_SESSION_ID`), once per edge per session. `walk`, `lookup` and `link` record nothing. Which nodes a session
-opened lives in `cache/trail.sqlite`, derived and never committed.
+opened lives in `cache/trail.sqlite`, derived and never committed. The trail also keeps the latest day each node was
+opened, which the window's Explorer shows; only `brain node` sets it.
 
 An edge weighs the sum of `0.5 ^ (days_since / 90)` over its travels. The node's born date counts as one travel. Edges
 on a node named by the user count double.
