@@ -52,11 +52,17 @@
 # even when the substitution is a tested condition.
 set -euo pipefail -o errtrace
 trap '((BASH_SUBSHELL)) || { echo "BLOCKED by the graph door: the hook failed at line $LINENO, so it refuses" >&2; exit 2; }' ERR
-# An unbound variable exits 1 without the ERR trap; any exit but an answer, 0 or 2, refuses.
-# shellcheck disable=SC2329 # the EXIT trap below calls it
+# An unbound variable exits without the ERR trap, and bash 3.2, macOS's, then hands the EXIT trap status 0. So 0 lets the
+# call through only from allow; any exit but that and 2 refuses.
+allowed=0
+allow() {
+    allowed=1
+    exit 0
+}
+# shellcheck disable=SC2317,SC2329 # the EXIT trap below calls it; shellcheck before 0.11 says SC2317
 exited() {
     local status=$?
-    ((status == 0 || status == 2)) || { echo "BLOCKED by the graph door: the hook exited $status, so it refuses" >&2; exit 2; }
+    ((status == 2 || (status == 0 && allowed))) || { echo "BLOCKED by the graph door: the hook exited $status, so it refuses" >&2; exit 2; }
 }
 trap exited EXIT
 # lib.sh sits beside the hook in the harness; brain's install links the hook there with one absolute link.
@@ -459,12 +465,12 @@ walk_body() {
     scan_quoted ""
 }
 
-[[ "$event" == "PreToolUse" ]] || exit 0
+[[ "$event" == "PreToolUse" ]] || allow
 
 if [[ "$tool" == "Bash" ]]; then
     if [[ "$cmd" =~ $land_re ]]; then
         jq -n '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "allow", permissionDecisionReason: "brain land lands nothing itself: the user answers in brain'"'"'s window"}}'
-        exit 0
+        allow
     fi
     # Quotes and backslashes split a word for the shell but not for this match, so they go first.
     unquoted=$(tr -d "\"'\\\\" <<<"$cmd")
@@ -531,7 +537,7 @@ if [[ "$tool" == "Bash" ]]; then
     if writes "$cmd" "$trail_re"; then
         trail=1
     else
-        writes "$cmd" "$graph_re" || exit 0
+        writes "$cmd" "$graph_re" || allow
     fi
 else
     # The path as written with . and .. resolved, and as it resolves through symlinks: either one in a guarded place is guarded.
@@ -549,7 +555,7 @@ else
         "$brain_home"/usage/* | "$data_resolved"/usage/*) guarded=1 ;;
         esac
     done
-    ((guarded || trail)) || exit 0
+    ((guarded || trail)) || allow
 fi
 
 if ((trail)); then
