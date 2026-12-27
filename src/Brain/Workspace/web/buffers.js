@@ -25,7 +25,7 @@ async function buffersStep(ws, delta) {
 }
 
 // Closes the buffer a click names, or the current one. When it was current, the buffer after it is, or the one before
-// it when it was the last.
+// it when it was the last. Keys the closed buffer had stay in the main pane, so a closed terminal does not hold them.
 async function buffersClose(ws, { path }) {
   const wanted = path ?? ws.current?.path;
   const buffer = ws.buffers.find((one) => one.path === wanted);
@@ -35,7 +35,9 @@ async function buffersClose(ws, { path }) {
   ws.buffers.splice(at, 1);
   if (buffer !== ws.current) return;
   const neighbour = ws.buffers[Math.min(at, ws.buffers.length - 1)] ?? null;
+  const inMain = ws.focus === mainFocus(ws);
   ws.current = null;
+  if (inMain) ws.focus = mainFocus(ws);
   await showBuffer(ws, neighbour);
 }
 
