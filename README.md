@@ -14,12 +14,14 @@ builder that builds in its own git worktree, and a validator that reviews the wo
 it is good.
 
 Every node write waits for your yes in **brain's window**, where you read it in full, with every node it touches, and
-answer yes, no, or no with what to change. `brain link`, `brain unlink` and a `brain update` of `--subjects` alone
-change existing nodes and land at once.
+answer yes, no, or no with what to change. Four commands change existing nodes with no yes: `brain link`,
+`brain unlink` and a `brain update` of `--subjects` alone land at once, and `brain migrate` rewrites node files of an
+old format where they stand.
 
 **Status.** brain is a beta under active development. Expect rough edges and changes.
 
-**Cost.** brain costs Claude usage. The shipped settings default to Opus, and every graph write calls a Sonnet judge.
+**Cost.** brain costs Claude usage. The shipped settings default to Opus, and a judge, Sonnet unless you change it,
+reads each node you add or rewrite.
 `brain stats` counts what brain spent and what it gave back.
 
 **Platforms.** Linux, and WSL with or without systemd. On Windows, clone and install inside WSL and run claude from
@@ -109,7 +111,8 @@ your taste and the project's gate, sends findings back until it is satisfied, an
 landing and tells you what changed in a few lines.
 
 Along the way, what the conversation taught brain becomes writes to the graph: a decision and its why, something about
-you, a fact about the project. Each waits in the window until you answer. A desktop notification says how many wait.
+you, a fact about the project. Each new or rewritten node waits in the window until you answer. A desktop notification
+says how many wait.
 
 For a quick change, a line in a dotfile or a file moved, you skip all of this: `claude --agent immediate` makes the
 change in place and commits it.
@@ -131,9 +134,11 @@ Beside it, the graph's nearest nodes, so you can see whether it repeats or contr
 - `N` drops it.
 - `R` is a no with your words on what to change: the agent rewrites the write and asks again.
 
-Before you ever see a write, deterministic rules and a Sonnet judge have checked it: it needs a subject, information
-needs a why, and the judge refuses a duplicate or a contradiction of what the graph already holds. Whether it belongs in
-your memory is still your call. Every answer stays under Answered for 2 days, where it can be undone.
+Before you see a new or rewritten node, deterministic rules and a Sonnet judge have checked it: a new or edited node
+needs a subject, information needs a why, and the judge refuses a node that repeats or contradicts one of the nearest
+nodes it is shown. A `forget`, and the lines of a `merge` that only link nodes or set subjects, reach you without the
+judge. Whether a write belongs in your memory is still your call. Every answer stays under Answered for 2 days, where it
+can be undone.
 
 The answer is given in the window. [What the hooks refuse](#what-the-hooks-refuse) says how sessions are kept from it.
 
@@ -144,9 +149,10 @@ picks the model and effort of every agent, the judge and the dreamer.
 
 Two hooks hold the line in a session. Both read the text of a tool call, so they stop what they recognise and no more.
 
-- The developer gate refuses the open agent's Edit and Write outside brain's data, `git add`, `commit`, `merge`,
-  `rebase`, `push` and `worktree add` in a project, except commits of the project's graph, and the build commands it
-  knows, such as `dotnet` and `cargo`. Other build tools and a shell redirect pass it.
+- The developer gate refuses the open agent's Edit and Write outside brain's data and Claude's scratchpad; `git add`,
+  `commit`, `merge`, `rebase`, `push` and `worktree add` in a project, except commits of the project's graph;
+  `sed -i` and `perl -i`; and the build commands it knows, such as `dotnet` and `cargo`. Other build tools and a shell
+  redirect pass it.
 - The graph door refuses the direct writes to the graph that it recognises, and the commands that answer for you or
   start the window server. A script can still write a node file or land a write.
   [docs/the-yes.md](docs/the-yes.md#who-can-answer) says where this stops.
@@ -217,12 +223,15 @@ travels it and makes it heavier; `lookup` and `walk` record nothing. See [docs/s
 
 - Write the graph only through the `brain` CLI: `add`, `edit`, `update`, `merge`, `forget`. Never edit a node file.
   `harness/hooks/graph-door.sh` refuses the direct writes it recognises, not every one.
-- Every node write passes the free rules and the judge, then is staged and prints a pending id. It has not landed.
+- `add`, `edit`, `merge` and an `update` of the title, body, why or kind pass the free rules, and the judge reads each
+  node they add or rewrite. Those and `forget`, which meets neither, are then staged and print a pending id. The write
+  has not landed.
 - Run `brain land <id>` alone, as its own command, in the background. It returns the user's answer from brain's
   window: yes, it landed, so commit it; no, let it go; or no with words, so rewrite the node from them and stage it
   again.
 - Never try to land a write another way, never touch brain's window or its server, and never ask for the yes in prose.
-- `brain link`, `brain unlink` and an `update` of `--subjects` alone land at once.
+- `brain link`, `brain unlink` and an `update` of `--subjects` alone land at once. `brain migrate` rewrites node files
+  of an old format with no yes. None of the four meets the judge.
 - Commit personal and global writes with `git -C <BRAIN_HOME>`, and a project's with `git -C <repo> add docs/brain` and
   `git -C <repo> commit` as two separate commands, with nothing else staged.
 

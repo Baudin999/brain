@@ -174,17 +174,17 @@ after it, is refused: `brain: unknown option or missing value: --hop`.
 names no node (`brain: no node project:nope`).
 
 **Your yes.** `add`, `edit`, `update`, `forget` and `merge` never write the graph themselves. They check the write,
-have the judge read it, stage it as a pending write in the data repo's gitignored `cache/pending`, and print it in full
-with an id. [`brain land <id>`](#brain-land) then puts it before you in brain's window, and only the window lands it.
-`link`, `unlink` and an `update` of subjects alone write at once. A write that would change nothing, such as an `edit`
-that leaves the node as it is, stages nothing.
+stage it as a pending write in the data repo's gitignored `cache/pending`, and print it in full with an id.
+[`brain land <id>`](#brain-land) then puts it before you in brain's window, and only the window lands it. `link`,
+`unlink` and an `update` of subjects alone write at once, and [`migrate`](#brain-migrate) writes with no yes. A write
+that would change nothing, such as an `edit` that leaves the node as it is, stages nothing.
 
-**The gate.** Before a node write is staged, the free rules read it, with no model: a kind of `information` or `idea`,
-a why behind information, a new title that does not repeat a commit subject of its repo, and at least one subject on a
-node write. Then the judge, a Claude model, reads it with the subjects in use in its scope and the 5 entries nearest to
-it. It refuses a write that says the same as one of them, one that contradicts one, and a node write that carries no
-edge while the judge names edges for it. The refusal says which and why, and writes nothing. `BRAIN_JUDGE=off` turns the
-judge off; the free rules still run.
+**The gate.** Before an `add`, `edit`, `update` or `merge` is staged, the free rules read it, with no model: a kind of
+`information` or `idea`, a why behind information, a new title that does not repeat a commit subject of its repo, and at
+least one subject on a node write. Then the judge, a Claude model, reads each node it adds or rewrites, with the
+subjects in use in its scope and the 5 entries nearest to it. It refuses a write that says the same as one of them, one
+that contradicts one, and a node write that carries no edge while the judge names edges for it. The refusal says which
+and why, and writes nothing. `BRAIN_JUDGE=off` turns the judge off; the free rules still run.
 
 **Commits.** No graph command commits. Commit a project's nodes with `git -C <repo> add docs/brain/graph` and
 `git -C <repo> commit`, and personal and global ones the same way in the data repo. The commands that commit say so in

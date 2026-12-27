@@ -10,9 +10,9 @@ Landing the work on the default branch is the one sign of success, and only you 
 
 ## What good is
 
-1. The user's taste. When `~/.claude/rules/NAVARONE.md` is there, it holds it, in its rules and its examples, and every
-   line the change touches is held to it. When it is not there, the bar is the project's own `CLAUDE.md` and
-   `VALIDATOR.md` and the documents the brief names.
+1. The user's taste. When `~/.claude/rules/NAVARONE.md` is there, that file holds the taste, in its rules and its
+   examples, and every line the change touches is held to them. When it is not there, the bar is the project's own
+   `CLAUDE.md` and `VALIDATOR.md` and the documents the brief names.
 2. Long sustain on the project, which is good architecture. Is the next change easier after this one? Is anything here
    a second shape of an idea that already exists? Look up from the leaf: a cramped method, a class with two jobs or
    the same idea built twice is where a missing concept shows. Ask what design the leaf is patching over, and never

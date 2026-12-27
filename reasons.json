@@ -2445,11 +2445,11 @@
       "id": "0000312",
       "check": "lcom4",
       "symbol": "brain::Brain.Messages.SlackThreads",
-      "fingerprint": "8b4bab01001c40d27454622e5040c20004d5d730371ca0dc7f59f663f6a1acbd",
+      "fingerprint": "353f864a0d775a880e5bd560492c3c9d7fce02b25df68f42472235cebbdbd2bf",
       "value": 2,
       "resolution": {
-        "reason": "SlackThreads is one job, the shapes brain-slack prints as brain\u0027s records: search and fetch each name their command and the parser of their answer, and both go through the one Source. It holds no state, and a found message and a thread are different shapes, so their parsers share nothing.",
-        "fingerprint": "8b4bab01001c40d27454622e5040c20004d5d730371ca0dc7f59f663f6a1acbd",
+        "reason": "Still one job after the class doc comment changed and the code did not: SlackThreads turns what brain-slack prints into brain\u0027s records. Search and fetch each pair a command with the parser of its answer and call the same Source; the class holds no state, and the two answers have different shapes, so their parsers share nothing.",
+        "fingerprint": "353f864a0d775a880e5bd560492c3c9d7fce02b25df68f42472235cebbdbd2bf",
         "value": 2
       }
     },

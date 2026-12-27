@@ -6,10 +6,12 @@ that says a write waits, and who can answer at all. The window you answer in is 
 The shape of a node write is in [graph.md](graph.md#a-node-write), and the nearest entries the judge reads are in
 [search.md](search.md#nearest-entries).
 
-## Every node write waits for you
+## Which writes wait for you
 
-Every node write from the command line waits for you: `add`, `edit`, `update` of a title, body, why or kind, `merge`
-and `forget`. The free rules and the judge read it first, the judge with the nearest entries of each node it writes.
+From the command line these node writes wait for you: `add`, `edit`, `update` of a title, body, why or kind, `merge`
+and `forget`. The free rules and the judge read `add`, `edit`, `update` and `merge` first, the judge with the nearest
+entries of each node they add or rewrite. A `forget` meets neither, and the judge does not read the lines of a `merge`
+that only link nodes or set subjects.
 
 What passes is staged as a pending write in the data repo's gitignored `cache/pending`, never the graph. The command
 prints the write's text and an id: every node it writes in full as the file will read, and every node it forgets in
@@ -17,7 +19,10 @@ full as it read. The pending write also keeps where it came from: the session th
 or `add --session`. Which project a write is for is the graph its changes land in, never the session's.
 
 The subjects and edges of an `add`, an `edit` and a `merge` travel inside the write and land with it on the yes.
-[`brain link`](cli.md#brain-link) and [`update --subjects`](cli.md#brain-update) serve existing nodes and land at once.
+Four commands change existing nodes with no yes and no judge. [`brain link`](cli.md#brain-link),
+[`brain unlink`](cli.md#brain-unlink) and an [`update`](cli.md#brain-update) of `--subjects` alone land at once, the
+last after the free rules. [`brain migrate`](cli.md#brain-migrate) rewrites node files of an old format where they
+stand.
 
 ## The judge and the nearest entries
 
