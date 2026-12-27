@@ -29,6 +29,10 @@ internal sealed class Headless : IAsyncDisposable
 {
     public static readonly TimeSpan Wait = TimeSpan.FromSeconds(15);
 
+    /// <summary>The page's size, the same on every machine: Chrome's own default leaves Home's sky no height on macOS.</summary>
+    private const int Width = 1280;
+    private const int Height = 900;
+
     private readonly Process process;
     private readonly ClientWebSocket socket;
     private int next;
@@ -68,6 +72,9 @@ internal sealed class Headless : IAsyncDisposable
         {
             var headless = new Headless(process, await Connect(debugPort).ConfigureAwait(false));
             await headless.Call("Runtime.enable", new { }).ConfigureAwait(false);
+            await headless.Call("Emulation.setDeviceMetricsOverride", new { width = Width, height = Height, deviceScaleFactor = 1, mobile = false }).ConfigureAwait(false);
+            // A machine that asks for reduced motion, as GitHub's Macs do, would show no spark and no glide.
+            await headless.Call("Emulation.setEmulatedMedia", new { features = new[] { new { name = "prefers-reduced-motion", value = "no-preference" } } }).ConfigureAwait(false);
             if (hold is not null)
             {
                 await headless.Call("Fetch.enable", new { patterns = new[] { new { urlPattern = hold } } }).ConfigureAwait(false);
@@ -100,14 +107,25 @@ internal sealed class Headless : IAsyncDisposable
         return result.GetProperty("result").TryGetProperty("value", out var value) ? value.ToString() : string.Empty;
     }
 
-    /// <summary>Evaluates <paramref name="script"/>, which may throw while the page loads, until it says <paramref name="expected"/>, or fails after the wait.</summary>
+    /// <summary>
+    /// Evaluates <paramref name="script"/> until it says <paramref name="expected"/>, or fails after the wait. While the
+    /// page loads the script may throw, and the browser may refuse to evaluate it in a page that is going away.
+    /// </summary>
     public async Task Until(string script, string expected, TimeSpan? wait = null)
     {
         var give = DateTime.UtcNow + (wait ?? Wait);
         var seen = string.Empty;
         while (DateTime.UtcNow < give)
         {
-            seen = await Eval($"(() => {{ try {{ return String({script}); }} catch {{ return ''; }} }})()").ConfigureAwait(false);
+            try
+            {
+                seen = await Eval($"(() => {{ try {{ return String({script}); }} catch {{ return ''; }} }})()").ConfigureAwait(false);
+            }
+            catch (InvalidOperationException refused)
+            {
+                seen = refused.Message;
+            }
+
             if (seen == expected)
             {
                 return;
@@ -176,7 +194,7 @@ internal sealed class Headless : IAsyncDisposable
         }
     }
 
-    /// <summary>Calls one method of the protocol and returns its result, keeping each uncaught error reported meanwhile.</summary>
+    /// <summary>Calls one method of the protocol and returns its result, keeping each uncaught error reported meanwhile. It throws when the browser refuses the call.</summary>
     public async Task<JsonElement> Call(string method, object parameters)
     {
         var id = ++next;
@@ -199,6 +217,11 @@ internal sealed class Headless : IAsyncDisposable
 
             if (reply.TryGetProperty("id", out var replyId) && replyId.GetInt32() == id)
             {
+                if (reply.TryGetProperty("error", out var refused))
+                {
+                    throw new InvalidOperationException($"the browser refused {method}: {refused}");
+                }
+
                 return reply.GetProperty("result").Clone();
             }
         }

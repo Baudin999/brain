@@ -93,10 +93,12 @@ public sealed partial class ServeStopTests : IDisposable
         Script(Path.Combine(bin, "claude"), $$"""
             #!/bin/sh
             here={{brain.Root}}
+            # On macOS, which has no setsid, a process that leaves the keeper's group escapes, so there it only detaches.
+            leave=$(command -v setsid)
             start() {
               sleep 300 </dev/null >/dev/null 2>&1 &
               echo $! >> "$here/started"
-              ( setsid sleep 300 </dev/null >/dev/null 2>&1 & echo $! >> "$here/started" )
+              ( $leave sleep 300 </dev/null >/dev/null 2>&1 & echo $! >> "$here/started" )
             }
             case " $* " in
               *" --agent "*)

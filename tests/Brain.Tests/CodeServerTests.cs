@@ -276,7 +276,9 @@ public sealed partial class CodeServerTests : IDisposable
 
         Assert.Equal("running", running.RootElement.GetProperty("agents")[0].GetProperty("state").GetString());
         Assert.Equal(1, listed.RootElement.GetProperty("sessions")[0].GetProperty("agents").GetInt32());
-        Assert.Equal("stopped", closed.RootElement.GetProperty("agents")[0].GetProperty("state").GetString());
+        // Claude Code writes procStart as Linux's /proc counts it, so on macOS brain cannot compare it and the pid alone says it runs.
+        var expected = Brain.Children.ProcessTree.ReadsProc ? "stopped" : "running";
+        Assert.Equal(expected, closed.RootElement.GetProperty("agents")[0].GetProperty("state").GetString());
     }
 
     [Fact]

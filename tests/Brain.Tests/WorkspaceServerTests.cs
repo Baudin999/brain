@@ -361,7 +361,7 @@ public sealed partial class WorkspaceServerTests : IDisposable
             await window.Eval("window.zoomedY = workspace.viewer.open.y").ConfigureAwait(false);
             await window.Eval(Drag("40", "20")).ConfigureAwait(false);
             await window.Until("String(Math.round(workspace.viewer.open.y - window.zoomedY))", "20").ConfigureAwait(false);
-            await window.Until("String(document.querySelector('.image-viewer-stage').style.transform.includes('translate(' + Math.round(workspace.viewer.open.x)))", "true").ConfigureAwait(false);
+            await window.Until("String(Math.abs(new DOMMatrix(document.querySelector('.image-viewer-stage').style.transform).e - workspace.viewer.open.x) < 0.01)", "true").ConfigureAwait(false);
 
             await window.Eval("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', code: 'KeyR', altKey: true }))").ConfigureAwait(false);
             await window.Until("workspace.viewer.open.scale + ' ' + workspace.viewer.open.x + ' ' + workspace.viewer.open.y", "1 0 0").ConfigureAwait(false);
@@ -474,6 +474,8 @@ public sealed partial class WorkspaceServerTests : IDisposable
             await window.Until("document.querySelector('.ws-git-said')?.textContent.replace(/^Committed \\w+ /, '')", "Lens").ConfigureAwait(false);
             await window.Until("document.querySelectorAll('.row.git-file').length", "0").ConfigureAwait(false);
             Assert.Equal("Lens\n", TempBrain.Git(project, "log", "-1", "--format=%s"));
+            // The commit gives the keys to the lists last, after it has said what it did.
+            await window.Until("workspace.focus", "git").ConfigureAwait(false);
 
             await File.WriteAllTextAsync(Path.Combine(project, "README.md"), "# Lens\n\nRead the code.\n").ConfigureAwait(false);
             await window.Until("document.querySelector('.row.git-file .git-file-path')?.textContent", "README.md").ConfigureAwait(false);

@@ -766,20 +766,7 @@ public sealed partial class ReviewServerTests : IDisposable
 
     /// <summary>True once the process is gone or a zombie, within a few seconds or <paramref name="within"/>.</summary>
     internal static bool Gone(int pid, TimeSpan? within = null) =>
-        SpinWait.SpinUntil(
-            () =>
-            {
-                var stat = $"/proc/{pid.ToString(CultureInfo.InvariantCulture)}/stat";
-                try
-                {
-                    return !File.Exists(stat) || File.ReadAllText(stat).Split(") ")[1].StartsWith('Z');
-                }
-                catch (IOException)
-                {
-                    return true;
-                }
-            },
-            within ?? TimeSpan.FromSeconds(5));
+        SpinWait.SpinUntil(() => Brain.Children.ProcessTree.StartOf(pid) is null, within ?? TimeSpan.FromSeconds(5));
 
     /// <summary>
     /// A stand-in for claude, so the gate never calls the model: it keeps its arguments, its directory and every line it
@@ -791,6 +778,19 @@ public sealed partial class ReviewServerTests : IDisposable
     /// thinking with no text, the answer "All done." in two deltas, and the end of the turn.
     /// </summary>
     private static readonly string Turn = Path.Combine(AppContext.BaseDirectory, "Fixtures", "claude-turn.jsonl");
+
+    /// <summary>
+    /// The build the stand-in starts: on Linux one that detached from claude and holds a build slot. macOS can tell brain
+    /// neither, since an orphan goes to launchd and no process's open files can be read, so there it is claude's own child.
+    /// </summary>
+    private static string Build => OperatingSystem.IsMacOS()
+        ? """sleep 300 </dev/null >/dev/null 2>&1 & echo $! > "$here/claude.child.new" """
+        : """( setsid flock "$here/cargo-guard.lock" sleep 300 </dev/null >/dev/null 2>&1 & echo $! > "$here/claude.child.new" )""";
+
+    /// <summary>The build as the registry names it: its command, and whether it holds a build slot.</summary>
+    private (string? Kind, string? What, bool Slot) NamedBuild => OperatingSystem.IsMacOS()
+        ? ("process", "sleep 300", false)
+        : ("process", $"flock {brain.Root}/cargo-guard.lock sleep 300", true);
 
     private string Claude()
     {
@@ -804,7 +804,7 @@ public sealed partial class ReviewServerTests : IDisposable
               printf '%s\n' "$line" >> "$here/claude.said"
               case "$line" in
                 *"start a build"*)
-                  ( setsid flock "$here/cargo-guard.lock" sleep 300 </dev/null >/dev/null 2>&1 & echo $! > "$here/claude.child.new" )
+                  {{{{Build}}}}
                   until [ -s "$here/claude.child.new" ]; do sleep 0.01; done
                   mv "$here/claude.child.new" "$here/claude.child"
                   echo '{"type":"system","subtype":"task_started","task_id":"t1","tool_use_id":"toolu_2","description":"Build the chat","subagent_type":"builder","is_backgrounded":true}'

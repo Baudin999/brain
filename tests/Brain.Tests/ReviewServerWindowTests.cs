@@ -171,7 +171,7 @@ public sealed partial class ReviewServerTests
             var after = await window.Eval("state.imageViewer.x + ' ' + state.imageViewer.y").ConfigureAwait(false);
             var moved = (Offset(before), Offset(after));
             Assert.Equal((moved.Item1.X + 40, moved.Item1.Y + 20), (moved.Item2.X, moved.Item2.Y));
-            Assert.Contains($"translate({Math.Round(moved.Item2.X)}", await window.Eval(Zoom).ConfigureAwait(false), StringComparison.Ordinal);
+            Assert.Equal("true", await window.Eval("String(Math.abs(new DOMMatrix(document.querySelector('.image-viewer-stage').style.transform).e - state.imageViewer.x) < 0.01)").ConfigureAwait(false));
 
             await window.Eval(Press("r", "KeyR", alt: true)).ConfigureAwait(false);
             Assert.EndsWith("scale(1)", await window.Eval(Zoom).ConfigureAwait(false), StringComparison.Ordinal);

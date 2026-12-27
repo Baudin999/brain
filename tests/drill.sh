@@ -36,7 +36,8 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-tmp="$(mktemp -d)"
+# As it resolves: macOS's temp dir is under /var, a link to /private/var, and a build there takes one project for two.
+tmp="$(cd "$(mktemp -d)" && pwd -P)"
 clone="$tmp/brain"
 seed="$tmp/seed"
 machine_guard="${XDG_CONFIG_HOME:-$HOME/.config}/brain/guard"
@@ -87,6 +88,14 @@ fail() {
 }
 
 mkdir -p "$tmp/stub" "$XDG_CONFIG_HOME/brain"
+# The installer refuses a machine without the claude CLI, and the drill registers nothing with it, so a machine without
+# one, such as a runner of GitHub Actions, gets a stand-in.
+if ! command -v claude >/dev/null; then
+    mkdir "$tmp/claude-cli"
+    printf '#!/usr/bin/env bash\n' >"$tmp/claude-cli/claude"
+    chmod +x "$tmp/claude-cli/claude"
+    export PATH="$tmp/claude-cli:$PATH"
+fi
 [[ ! -x "$machine_guard" ]] || ln -s "$machine_guard" "$XDG_CONFIG_HOME/brain/guard"
 # record <stub> <file>: a stub program that records the argument it is started with in <file>.
 record() {
@@ -313,7 +322,10 @@ installed_nothing "after its window closed before continue"
 # its hash is wrong.
 model_dir="$(jq -r '.settings.preview.model[]' "$tmp/first.json" | sed -n "s|^new     $clone/\(cache/model/[^:]*\): the embedding model .*|\1|p")"
 [[ -n "$model_dir" ]] || fail "the window did not show where the embedding model goes"
-mapfile -t model_files < <(jq -r '.settings.preview.model[]' "$tmp/first.json" | grep -o "^        file://$mirror/.*" | sed "s|^ *file://$mirror/||")
+model_files=()
+while IFS= read -r file; do
+    model_files+=("$file")
+done < <(jq -r '.settings.preview.model[]' "$tmp/first.json" | grep -o "^        file://$mirror/.*" | sed "s|^ *file://$mirror/||")
 ((${#model_files[@]} > 0)) || fail "the window did not show where the embedding model's files come from"
 for file in "${model_files[@]}"; do
     mkdir -p "$(dirname "$mirror/$file")"
@@ -498,7 +510,7 @@ new_pid="$(serve_pid)"
 # The old server started the successor and has exited since, so whoever adopted the successor is its parent, never
 # the drill that ran the publish or a process of the installer.
 parent="$(ps -o ppid= -p "$new_pid" | tr -d ' ')"
-if [[ "$parent" == "$$" ]] || ps -o args= -p "$parent" | grep -qE 'install\.sh|publish\.sh|brain-installer|brain ui'; then
+if [[ "$parent" == "$$" ]] || grep -qE 'install\.sh|publish\.sh|brain-installer|brain ui' <<<"$(ps -o args= -p "$parent")"; then
     fail "the new brain serve is a child of the installer: $(ps -o args= -p "$parent")"
 fi
 grep -q '^event: moved$' "$tmp/events" || fail "the restart did not move the open window onto the successor: $(cat "$tmp/events")"

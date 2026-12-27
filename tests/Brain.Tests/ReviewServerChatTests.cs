@@ -131,7 +131,7 @@ public sealed partial class ReviewServerTests
         Assert.Equal(time.GetUtcNow(), chats[0].GetProperty("started").GetDateTimeOffset());
         Assert.Empty(chats[0].GetProperty("running").EnumerateArray());
         var running = chats[1].GetProperty("running").EnumerateArray().Select(work => (work.GetProperty("kind").GetString(), work.GetProperty("what").GetString(), work.GetProperty("slot").GetBoolean())).ToList();
-        Assert.Equal([("agent", "builder: Build the chat", false), ("process", $"flock {brain.Root}/cargo-guard.lock sleep 300", true)], running);
+        Assert.Equal([("agent", "builder: Build the chat", false), NamedBuild], running);
         Assert.False(Gone(build, TimeSpan.FromMilliseconds(300)));
         Assert.Equal([home, review], kept.RootElement.GetProperty("agents").EnumerateArray().Select(chat => chat.GetProperty("id").GetString()));
     }

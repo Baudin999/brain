@@ -585,7 +585,7 @@ if [[ -n "${HOOKS_MACOS:-}" ]]; then
     check "only the user opens the marker's directory" test -n "$(find "$mark_dir" -maxdepth 0 -perm 700)"
     check "no hook ran a command the way only GNU has it" test ! -s "$HOOKS_MACOS/refused"
     # The shims themselves: the real grep and sed would succeed here.
-    gnu_word() { echo x | grep -qE 'x\b'; }
+    gnu_word() { grep -qE 'x\b' <<<x; }
     check "the grep shim refuses \\b" test "$(gnu_word 2>/dev/null && echo ran)" != ran
     check "the sed shim refuses a back-reference in a pattern" test "$(echo aa | sed -E 's/(a)\1/b/' 2>/dev/null)" != b
     mv "$mark_dir" "$mark_dir.real"

@@ -151,7 +151,23 @@ internal sealed partial class TempBrain : IDisposable
 
     public string NodeText(string scope, string slug) => File.ReadAllText(Path.Combine(Home, "graph", scope, slug + ".md"));
 
-    public void Dispose() => Directory.Delete(Root, recursive: true);
+    /// <summary>Deletes the folder, again for a few seconds while a request or a browser the test just stopped still writes in it.</summary>
+    public void Dispose()
+    {
+        var give = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        while (true)
+        {
+            try
+            {
+                Directory.Delete(Root, recursive: true);
+                return;
+            }
+            catch (IOException) when (DateTime.UtcNow < give)
+            {
+                Thread.Sleep(50);
+            }
+        }
+    }
 
     private (int Code, string Out, string Err) Once(string input, params string[] arguments)
     {

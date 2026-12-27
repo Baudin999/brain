@@ -9,10 +9,19 @@ cd "$root"
 # The judge never runs in the gate: the tests reach it through a fake, and nothing here may call the model.
 export BRAIN_JUDGE=off
 
+# The temp dir as it resolves: macOS's is under /var, a link to /private/var, and a program that asks for its working
+# directory gets the second spelling, so a test that compares the two paths would fail.
+TMPDIR="$(cd "${TMPDIR:-/tmp}" && pwd -P)"
+export TMPDIR
+
 step() { printf '== %s\n' "$*"; }
 
 step shellcheck
-mapfile -t scripts < <(git ls-files --cached --others --exclude-standard -- '*.sh' bin/brain)
+# macOS has bash 3.2, which has no mapfile.
+scripts=()
+while IFS= read -r script; do
+    scripts+=("$script")
+done < <(git ls-files --cached --others --exclude-standard -- '*.sh' bin/brain)
 shellcheck "${scripts[@]}"
 echo "shellcheck: ${#scripts[@]} scripts clean"
 
