@@ -21,6 +21,16 @@ internal sealed class OnnxEmbedder(string modelRoot, EmbedderProfile profile) : 
     private const string NoSpinning = "session.intra_op.allow_spinning";
     private const string Off = "0";
 
+    /// <summary>
+    /// ONNX Runtime for this process, saying errors only. It writes its warnings to stderr, such as one per lookup for a
+    /// PCI path it does not know on a Hyper-V machine, where a caller takes them for brain's own.
+    /// </summary>
+    private static readonly Lazy<OrtEnv> Runtime = new(() =>
+    {
+        var options = new EnvironmentCreationOptions { logId = "brain", logLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR };
+        return OrtEnv.CreateInstanceWithOptions(ref options);
+    });
+
     /// <summary>Loads once, even when the window's requests ask at the same time; null when the model did not load.</summary>
     private readonly Lazy<Loaded?> loaded = new(() => Load(profile.Directory(modelRoot), profile), LazyThreadSafetyMode.ExecutionAndPublication);
 
@@ -57,7 +67,9 @@ internal sealed class OnnxEmbedder(string modelRoot, EmbedderProfile profile) : 
     {
         try
         {
-            return Loaded.From(directory, profile);
+            var model = Path.Combine(directory, profile.Weights.Name);
+            var tokenizer = Path.Combine(directory, profile.Tokenizer.Name);
+            return new Loaded(profile, model, tokenizer);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or OnnxRuntimeException
                                           or DllNotFoundException or TypeInitializationException or EntryPointNotFoundException)
@@ -100,10 +112,12 @@ internal sealed class OnnxEmbedder(string modelRoot, EmbedderProfile profile) : 
         private readonly Tokens tokens;
         private readonly InferenceSession session;
 
-        private Loaded(EmbedderProfile profile, string model, string tokenizer)
+        public Loaded(EmbedderProfile profile, string model, string tokenizer)
         {
             this.profile = profile;
             tokens = Tokens.Read(profile.Tokenizing, tokenizer);
+            // ONNX Runtime takes its log level only before the process's first session, so it is created here.
+            _ = Runtime.Value;
             using var options = new SessionOptions
             {
                 IntraOpNumThreads = Threads,
@@ -112,13 +126,6 @@ internal sealed class OnnxEmbedder(string modelRoot, EmbedderProfile profile) : 
             };
             options.AddSessionConfigEntry(NoSpinning, Off);
             session = new InferenceSession(model, options);
-        }
-
-        public static Loaded From(string directory, EmbedderProfile profile)
-        {
-            var model = Path.Combine(directory, profile.Weights.Name);
-            var tokenizer = Path.Combine(directory, profile.Tokenizer.Name);
-            return File.Exists(model) && File.Exists(tokenizer) ? new Loaded(profile, model, tokenizer) : throw new FileNotFoundException(model);
         }
 
         /// <summary>The text's normalized vector. A model whose vector is not the profile's dimension is broken.</summary>

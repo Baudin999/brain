@@ -477,11 +477,11 @@
       "id": "0000067",
       "check": "lcom4",
       "symbol": "brain::Brain.Search.OnnxEmbedder",
-      "fingerprint": "25681af1c9700d7a0d5dbd3dcd53fbdbe13bd2b644f05c6d7b180986877edb6e",
+      "fingerprint": "3da119fd26e177afedc17bc01f7b438b3b8949fc9aaa7ff056d807b030b00047",
       "value": 2,
       "resolution": {
-        "reason": "Silence is the embedder\u0027s own word for the profile it failed to load, so the profile and the session that loads it are one embedder; this change only renamed who downloads the model.",
-        "fingerprint": "25681af1c9700d7a0d5dbd3dcd53fbdbe13bd2b644f05c6d7b180986877edb6e",
+        "reason": "Silence is the embedder\u0027s own word for the profile it failed to load, so the profile and the session that loads it are one embedder; this change sets ONNX Runtime\u0027s log level and drops the check for files whose absence the load itself reports.",
+        "fingerprint": "3da119fd26e177afedc17bc01f7b438b3b8949fc9aaa7ff056d807b030b00047",
         "value": 2
       }
     },

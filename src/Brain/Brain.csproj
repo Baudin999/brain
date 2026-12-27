@@ -11,8 +11,12 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.11" />
-    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.31.0" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.31.0" GeneratePathProperty="true" />
     <PackageReference Include="Microsoft.ML.Tokenizers" Version="2.0.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The package copies its Windows libraries, 17 MB, into every build, and brain does not run on Windows. -->
+    <None Remove="$(PkgMicrosoft_ML_OnnxRuntime)/runtimes/win-*/native/*.dll" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Serving/web/*" LogicalName="web/%(Filename)%(Extension)" />
