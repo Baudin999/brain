@@ -70,7 +70,7 @@ public sealed partial class ComponentPlacementTests
     {
         var roots = ComponentRoots(WindowResources.Read(WindowResources.Components));
 
-        foreach (var component in new[] { "button", "chip", "segmented", "row", "pane-head", "pane-title", "icon", "link", "fold", "field", "tree-indent", "tree-twisty", "palette", "palette-box", "palette-list", "git-change", "git-gap", "git-run", "git-file-state", "git-file-path", "git-commit", "git-commit-hash", "git-commit-subject", "agent-row-kind", "agent-message", "trail-step", "navarone-signal", "verdict" })
+        foreach (var component in new[] { "button", "chip", "segmented", "row", "pane-head", "pane-title", "icon", "link", "fold", "field", "tree-indent", "tree-twisty", "palette", "palette-box", "palette-list", "git-change", "git-gap", "git-run", "git-file-state", "git-file-path", "git-file-folder", "git-file-name", "git-commit", "git-commit-hash", "git-commit-subject", "rail-name", "rail-note", "rail-subject", "rail-time", "rail-track", "rail-node", "agent-row-kind", "agent-message", "trail-step", "navarone-signal", "verdict" })
         {
             Assert.Contains(component, roots);
         }

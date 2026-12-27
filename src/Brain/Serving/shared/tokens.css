@@ -44,6 +44,15 @@
   --git-deleted-wash: color-mix(in srgb, var(--no) 16%, transparent);
   --git-untracked: var(--stale);
   --git-untracked-wash: color-mix(in srgb, var(--stale) 16%, transparent);
+  /* The tracks of the railroad in a workspace's git view: the default branch's, then the tones the lanes take in turn,
+     which are code's hues so no lane carries a verdict, and that of a lane deleted without landing. */
+  --rail-0: var(--ink-soft);
+  --rail-1: var(--code-function);
+  --rail-2: var(--code-keyword);
+  --rail-3: var(--code-string);
+  --rail-4: var(--code-number);
+  --rail-5: var(--code-type);
+  --rail-gone: var(--muted);
   /* A terminal in a workspace: its ground, its text, its cursor and its selection, and the colours a shell asks for,
      each the stylebook's colour of its kind, so a terminal follows the Omarchy theme as the window does. A bright
      colour is its colour's own, but for black and white. */

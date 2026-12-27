@@ -177,7 +177,7 @@ public sealed partial class CodeServerTests
             Assert.False(File.Exists(Path.Combine(project, "made.txt")));
 
             await window.Eval("document.querySelector('#conversation .commands .button.yes').click()").ConfigureAwait(false);
-            await window.Until("document.querySelector('.code').dataset.view", "code").ConfigureAwait(false);
+            await window.Until("document.querySelector('.code').dataset.view", "workspace").ConfigureAwait(false);
             Assert.True(SpinWait.SpinUntil(() => Said().Contains("command 2 of 3 failed with exit code 3", StringComparison.Ordinal), Headless.Wait), Said());
             await window.Until("document.querySelector('#conversation .commands')?.dataset.state", "failed").ConfigureAwait(false);
 
@@ -208,7 +208,7 @@ public sealed partial class CodeServerTests
             Assert.Empty(workspaces);
 
             await window.Eval("[...document.querySelectorAll('.strip .tab')].find((tab) => tab.textContent.trim() === 'Terminal').click()").ConfigureAwait(false);
-            await window.Until("document.querySelector('.code').dataset.view", "code").ConfigureAwait(false);
+            await window.Until("document.querySelector('.code').dataset.view", "workspace").ConfigureAwait(false);
             Assert.True(await WorkspaceLogged("terminal.open").ConfigureAwait(false), "the button opened no terminal");
             await window.Eval("document.dispatchEvent(new KeyboardEvent('keydown', { key: 't', code: 'KeyT', altKey: true, bubbles: true, cancelable: true }))").ConfigureAwait(false);
             Assert.True(await WorkspaceLogged("terminal.open", 2).ConfigureAwait(false), "Alt+T opened no second terminal");

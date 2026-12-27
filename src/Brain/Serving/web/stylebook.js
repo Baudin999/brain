@@ -214,19 +214,49 @@ function demoChangedTreeRow(state, depth, name, open) {
   return row;
 }
 
-// A file of a workspace's git lists: its state's letter and its path.
+// A file of a workspace's git lists: its state's letter and its path, its folder apart from its name.
 function demoChangesRow(state, path, attrs = {}) {
+  const at = path.lastIndexOf('/') + 1;
+  const parts = [h('span', { class: 'git-file-name' }, path.slice(at))];
+  if (at > 0) parts.unshift(h('span', { class: 'git-file-folder' }, path.slice(0, at)));
   return h(
     'button',
     { class: 'row option git-file', type: 'button', tabindex: '-1', 'data-change': state, ...attrs },
     h('span', { class: 'git-file-state' }, state[0].toUpperCase()),
-    h('span', { class: 'git-file-path' }, path),
+    h('span', { class: 'git-file-path' }, ...parts),
   );
 }
 
 // A commit of a workspace's remote area: its short hash and its subject.
 function demoCommit(hash, subject) {
   return h('li', { class: 'git-commit' }, h('span', { class: 'git-commit-hash' }, hash), h('span', { class: 'git-commit-subject' }, subject));
+}
+
+// A row of a workspace's railroad: a lane's name in its tone with its small print, or a commit's subject, and the time.
+function demoRailRow(kind, tone, words, time, attrs = {}) {
+  let said = [h('span', { class: 'rail-subject' }, words)];
+  if (kind !== 'commit') said = [h('span', { class: 'rail-name', 'data-tone': tone }, words[0]), h('span', { class: 'rail-note' }, words[1])];
+  return h('button', { class: 'row option rail', type: 'button', tabindex: '-1', 'data-kind': kind, ...attrs }, ...said, h('span', { class: 'rail-time' }, time));
+}
+
+// A piece of the railroad's tracks: a lane beside the default branch's, with the mark of its kind.
+function demoRailTrack(kind, tone) {
+  const lane = { class: 'rail-track', 'data-tone': tone, 'data-kind': kind, d: 'M 28 13 V 39' };
+  let mark = ['circle', { class: 'rail-node', 'data-tone': tone, 'data-kind': kind, cx: 28, cy: 13, r: 5 }];
+  if (kind === 'commit') mark[1].r = 3.5;
+  if (kind === 'deleted') mark = ['path', { class: 'rail-node', 'data-kind': kind, d: 'M 24 9 l 8 8 m 0 -8 l -8 8' }];
+  return demoSvg(42, 40, [['path', { class: 'rail-track', 'data-tone': '0', d: 'M 14 0 V 40' }], ['path', lane], mark]);
+}
+
+function demoSvg(width, height, parts) {
+  const named = (tag, attrs) => {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+    return node;
+  };
+  const drawing = named('svg', { width, height });
+  drawing.append(...parts.map(([tag, attrs]) => named(tag, attrs)));
+  return drawing;
 }
 
 // Code as a workspace's reader draws it, its lines in runs: numbers beside text, a run in a state in its wash with its
@@ -1070,7 +1100,21 @@ function componentsView() {
       stateRow('git commit, a workspace’s remote area', inPlace('sb-pane', [
         ['to push', h('ul', { class: 'sb-plain-list' }, demoCommit('3f2a9c1', 'The git view fills the window'))],
         ['long', h('ul', { class: 'sb-plain-list' }, demoCommit('a81b0de', 'A subject so long that it is cut at the edge of the remote area, not wrapped'))],
-      ]))),
+      ])),
+      stateRow('rail, a workspace’s railroad', inPlace('sb-pane', [
+        ['open end', demoRailRow('end', '1', ['git-view', '3 files uncommitted'], '')],
+        ['cursor', demoRailRow('commit', '1', 'The railroad draws each landing', '14:02', { 'aria-selected': 'true' })],
+        ['landing', demoRailRow('landing', '2', ['lens-fold', 'landed · branch deleted'], 'Oct 3 09:12')],
+        ['branch', demoRailRow('branch', '3', ['spike', 'branch'], 'Oct 2 17:40')],
+        ['deleted', demoRailRow('deleted', '4', ['old-idea', 'deleted'], 'Oct 1 11:05')],
+      ])),
+      stateRow('rail track and node', [
+        ['commit', demoRailTrack('commit', '1')],
+        ['landing', demoRailTrack('landing', '2')],
+        ['open end', demoRailTrack('end', '3')],
+        ['branch', demoRailTrack('branch', '5')],
+        ['deleted', demoRailTrack('deleted', '4')],
+      ])),
     h('section', { class: 'doc-section sb-group' },
       h('h2', {}, 'Git change, .git-change'),
       stateRow('in the tree', inPlace('sb-pane', [

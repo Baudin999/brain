@@ -56,6 +56,8 @@ usage/               the usage log, one JSON line per event in a file per month,
 perf/                the window's perf log, CSV files of 1 MB at most, ignored by git and kept 14 days; workspace/,
                      each workspace's records, and code/, each project's brain code window's, a JSON line each in a
                      file per day, ignored by git and kept 14 days
+railroad/            when each repo's branches and worktrees were created, rebased and deleted, as brain code saw it,
+                     one JSON file per repo, ignored by git
 settings.json        the settings page's choices, committed; a missing file or key is the default
 sources.tsv          optional, written by you: other tools whose questions the window shows
 cache/               derived and gitignored: trail.sqlite, search.sqlite, traversals/<scope>.tsv, conversations.json

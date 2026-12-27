@@ -8,8 +8,8 @@
 import { state, draw, sessionInView } from '/state.js';
 import { act } from '/records.js';
 import { ask, readSessions } from '/server.js';
-import { altKeyOf, openWorkspace, showView } from '/views.js';
-import { workspaceFrameOf } from '/components/workspace-pane.js';
+import { altKeyOf, showCode } from '/views.js';
+import { hostCommand } from '/hosted.js';
 
 function runKey(session, executed) {
   return `${session.id} ${executed.id}`;
@@ -28,9 +28,8 @@ export async function runCommands(session, executed) {
     try {
       const run = await ask('/api/execute/run', { session: session.id, execute: executed.id });
       const ran = { session: session.id, execute: executed.id, run: run.run };
-      state.runs.push({ folder: run.folder, command: 'terminal.open', args: { commands: run.commands, ran } });
       await showCode();
-      handRuns();
+      hostCommand(run.folder, 'terminal.open', { commands: run.commands, ran });
       await readSessions();
     } finally {
       state.starting.delete(key);
@@ -42,9 +41,8 @@ export async function runCommands(session, executed) {
 export async function openTerminal() {
   const folder = sessionInView()?.cwd;
   if (!folder) return;
-  state.runs.push({ folder, command: 'terminal.open', args: {} });
   await showCode();
-  handRuns();
+  hostCommand(folder, 'terminal.open', {});
 }
 
 // Alt+T opens a terminal, as the Terminal button does; true when the key was it, with a session in view.
@@ -52,37 +50,6 @@ export function terminalKeyed(event) {
   if (altKeyOf(event) !== 'KeyT' || !sessionInView()) return false;
   openTerminal();
   return true;
-}
-
-// Shows the code of the session in view: beside the conversation when they show side by side, else in its tab.
-async function showCode() {
-  if (state.settings.beside) {
-    await openWorkspace();
-    return;
-  }
-  await showView('code');
-}
-
-// Hands each waiting run to the frame of its folder once that frame is ready, at the frame's own origin.
-function handRuns() {
-  const host = document.getElementById('app');
-  const waiting = [];
-  for (const run of state.runs) {
-    const frame = workspaceFrameOf(host, run.folder);
-    if (!frame || !state.workspaces.get(run.folder)?.ready) {
-      waiting.push(run);
-      continue;
-    }
-    frame.contentWindow.postMessage({ command: run.command, args: run.args }, new URL(frame.dataset.url).origin);
-  }
-  state.runs = waiting;
-}
-
-// The frame of folder is ready for runs: each that waits for it is handed to it.
-export function frameReady(folder) {
-  const workspace = state.workspaces.get(folder);
-  if (workspace) workspace.ready = true;
-  handRuns();
 }
 
 // A frame says how a run ended, which the server hears; the end of a run no longer heard changes nothing there.

@@ -921,7 +921,7 @@ brain workspace --serve <path>
 | `<path>` | none | The folder, relative to the working directory. It must exist. |
 
 Each folder has a server of its own, apart from brain code's, which ends a few seconds after nothing shows it. It
-writes nothing but what the workspace's git pane asks of git: a stage, an unstage, a commit and a push. Every command
+writes nothing but what the workspace's git view asks of git: a stage, an unstage, a commit and a push. Every command
 the workspace runs and the server's work are recorded in the data repo's `perf/workspace`, outside git. Its log is in
 the data repo's `cache/workspace/<id>/serve.log`.
 

@@ -6,14 +6,14 @@ namespace Brain.Workspace;
 
 /// <summary>
 /// Git for a workspace's root: what is uncommitted against HEAD, staged and unstaged together with what git does not
-/// track yet; each changed file's hunks against HEAD, and its patch with every line in place, staged or not; the commits
-/// a push would send and those the upstream is ahead by; staging and unstaging a whole file; a commit of what is staged
-/// under the root and nothing staged outside it; and a push of the current branch to its upstream, never forced. Reading
-/// never writes the index. Each git call is a record with its duration: the status and the commits within the tree's
-/// 200 ms and a file's diff within a file's 100 ms. A git that says no, as a commit with nothing staged or a push the
-/// remote rejects, is a refusal that carries what git said; a git that does not start or runs too long is a failure. A
-/// root in no repo has no status and refuses the rest. A patch over the reader's 2 MB limit has no lines, as a binary
-/// file has none, and says why.
+/// track yet; each changed file's hunks against HEAD, and its patch with every line in place, staged, not or both; the
+/// commits a push would send and those the upstream is ahead by; staging and unstaging a whole file; a commit of what
+/// is staged under the root and nothing staged outside it; and a push of the current branch to its upstream, never
+/// forced. Reading never writes the index. Each git call is a record with its duration: the status and the commits
+/// within the tree's 200 ms and a file's diff within a file's 100 ms. A git that says no, as a commit with nothing
+/// staged or a push the remote rejects, is a refusal that carries what git said; a git that does not start or runs too
+/// long is a failure. A root in no repo has no status and refuses the rest. A patch over the reader's 2 MB limit has no
+/// lines, as a binary file has none, and says why.
 /// </summary>
 internal sealed partial class WorkspaceGit
 {
@@ -27,13 +27,10 @@ internal sealed partial class WorkspaceGit
     /// <summary>A literal pathspec: a file's name is never read as a pattern.</summary>
     private const string Literal = ":(literal)";
 
-    /// <summary>Context enough to hold the whole file, so a patch reads in place.</summary>
-    private const string WholeFile = "-U999999";
-
     private const string NoRepo = "the workspace is in no git repo";
 
     private readonly ProjectFiles files;
-    private readonly Records records;
+    private readonly GitCalls calls;
 
     /// <summary>The root's place in its repo: empty at its top, else ending in a slash; null when the root is in no repo.</summary>
     private readonly string? prefix;
@@ -44,8 +41,8 @@ internal sealed partial class WorkspaceGit
     public WorkspaceGit(ProjectFiles files, Records records)
     {
         this.files = files;
-        this.records = records;
-        var place = records.Time("git", "rev-parse", null, () => Git.Run(files.Root, "rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir", "--show-prefix"));
+        calls = new GitCalls(files.Root, records);
+        var place = calls.Try("rev-parse", "rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir", "--show-prefix");
         if (!place.Ok)
         {
             Watched = [];
@@ -57,13 +54,21 @@ internal sealed partial class WorkspaceGit
         var common = Path.TrimEndingDirectorySeparator(lines[1]);
         prefix = lines[2];
         gitDir = dir;
+        CommonDir = common;
         Watched = dir.StartsWith(common + Path.DirectorySeparatorChar, StringComparison.Ordinal) || dir == common ? [common] : [common, dir];
     }
+
+    /// <summary>The git folder every worktree of the repo shares; null when the root is in no repo.</summary>
+    public string? CommonDir { get; }
+
+    /// <summary>The root's place in its repo, from the top of its checkout: empty at the top, else ending in a slash.</summary>
+    public string Prefix => prefix ?? string.Empty;
 
     /// <summary>The git folders whose index and refs say when the status may have changed: the repo's common one, and the checkout's own when it lies elsewhere.</summary>
     public IReadOnlyList<string> Watched { get; }
 
     /// <summary>Every file under the root that is uncommitted against HEAD, or untracked, with the branch and how far it is from its upstream.</summary>
+    // navarone: 0000119
     public GitStatus Status()
     {
         if (prefix is null)
@@ -71,7 +76,7 @@ internal sealed partial class WorkspaceGit
             return new GitStatus(false, null, null, 0, 0, [], false);
         }
 
-        var run = Call("status", StatusBudget, "could not read the status", "--no-optional-locks", "status", "--porcelain=v2", "-z", "--branch", "--untracked-files=all", "--no-renames", "--", ".");
+        var run = calls.Run("status", StatusBudget, "could not read the status", "--no-optional-locks", "status", "--porcelain=v2", "-z", "--branch", "--untracked-files=all", "--no-renames", "--", ".");
         return ReadStatus(run.Output);
     }
 
@@ -83,38 +88,51 @@ internal sealed partial class WorkspaceGit
     public FileDiff Diff(string path)
     {
         Refuse(path);
-        var run = Call("diff-index " + path, DiffBudget, "could not diff " + path, "diff-index", "-p", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "HEAD", "--", Literal + path);
+        var run = calls.Run("diff-index " + path, DiffBudget, "could not diff " + path, "diff-index", "-p", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "HEAD", "--", Literal + path);
         return new FileDiff(path, ReadHunks(run.Output));
     }
 
     /// <summary>
-    /// The patch of the file at <paramref name="path"/> with all its lines: against the index when <paramref name="staged"/>
-    /// is false, as staging it would change it, and the index against HEAD when it is true. An untracked file is all
-    /// added. It reads through diff-files and diff-index, which never write the index.
+    /// The patch of the file at <paramref name="path"/> with all its lines, against the index: what staging it would
+    /// change. Like the other patches it reads through git's plumbing, which never writes the index.
     /// </summary>
-    public GitPatch Patch(string path, bool staged)
+    public GitPatch UnstagedPatch(string path) => DiskPatch(path, "diff-files");
+
+    /// <summary>The patch of the file at <paramref name="path"/> with all its lines, the index against HEAD: what is staged of it.</summary>
+    public GitPatch StagedPatch(string path)
+    {
+        Refuse(path);
+        return DiffPatch(path, "diff-index", "--cached", "HEAD");
+    }
+
+    /// <summary>The patch of the file at <paramref name="path"/> with all its lines, against HEAD: all that is uncommitted of it, staged or not.</summary>
+    public GitPatch UncommittedPatch(string path) => DiskPatch(path, "diff-index", "HEAD");
+
+    /// <summary>A patch of the file as it is on disk; an untracked file is all added.</summary>
+    private GitPatch DiskPatch(string path, string command, params string[] compared)
     {
         Refuse(path);
         var onDisk = new FileInfo(files.Full(path));
-        if (!staged && onDisk.Exists && onDisk.Length > ProjectFiles.MaxText)
+        if (onDisk.Exists && onDisk.Length > ProjectFiles.MaxText)
         {
             return new GitPatch(path, ProjectFiles.TooLarge, []);
         }
 
-        if (staged)
-        {
-            var cached = Call("diff-index --cached " + path, DiffBudget, "could not diff " + path, "diff-index", "--cached", "-p", WholeFile, "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "HEAD", "--", Literal + path);
-            return ReadPatch(path, cached.Output);
-        }
-
-        var others = Call("ls-files --others " + path, DiffBudget, "could not look up " + path, "ls-files", "--others", "--exclude-standard", "--", Literal + path);
+        var others = calls.Run("ls-files --others " + path, DiffBudget, "could not look up " + path, "ls-files", "--others", "--exclude-standard", "--", Literal + path);
         if (others.Output.Trim().Length > 0)
         {
             return AllAdded(path);
         }
 
-        var run = Call("diff-files " + path, DiffBudget, "could not diff " + path, "diff-files", "-p", WholeFile, "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--", Literal + path);
-        return ReadPatch(path, run.Output);
+        return DiffPatch(path, command, compared);
+    }
+
+    /// <summary>The patch git's <paramref name="command"/> gives of the file at <paramref name="path"/>, with what it compares in <paramref name="compared"/>.</summary>
+    private GitPatch DiffPatch(string path, string command, params string[] compared)
+    {
+        string[] arguments = [command, .. GitPatches.Options, .. compared, "--", Literal + path];
+        var run = calls.Run(command + " " + path, DiffBudget, "could not diff " + path, arguments);
+        return GitPatches.Read(path, run.Output);
     }
 
     /// <summary>An untracked file as a patch: every line added.</summary>
@@ -140,8 +158,8 @@ internal sealed partial class WorkspaceGit
     public GitRemote Remote()
     {
         Refuse(string.Empty);
-        var ahead = Call("log @{upstream}..HEAD", StatusBudget, "could not read the commits to push", "log", "-n", "100", "--format=%h%x00%s", "@{upstream}..HEAD");
-        var behind = Call("log HEAD..@{upstream}", StatusBudget, "could not read the commits behind", "log", "-n", "100", "--format=%h%x00%s", "HEAD..@{upstream}");
+        var ahead = calls.Run("log @{upstream}..HEAD", StatusBudget, "could not read the commits to push", "log", "-n", "100", "--format=%h%x00%s", "@{upstream}..HEAD");
+        var behind = calls.Run("log HEAD..@{upstream}", StatusBudget, "could not read the commits behind", "log", "-n", "100", "--format=%h%x00%s", "HEAD..@{upstream}");
         return new GitRemote(ReadCommits(ahead.Output), ReadCommits(behind.Output));
     }
 
@@ -149,14 +167,14 @@ internal sealed partial class WorkspaceGit
     public void Stage(string path)
     {
         Refuse(path);
-        Call("add " + path, null, "could not stage " + path, "add", "-A", "--", Literal + path);
+        calls.Run("add " + path, null, "could not stage " + path, "add", "-A", "--", Literal + path);
     }
 
     /// <summary>Unstages the whole file at <paramref name="path"/>, leaving its changes on disk.</summary>
     public void Unstage(string path)
     {
         Refuse(path);
-        Call("reset " + path, null, "could not unstage " + path, "reset", "-q", "--", Literal + path);
+        calls.Run("reset " + path, null, "could not unstage " + path, "reset", "-q", "--", Literal + path);
     }
 
     /// <summary>
@@ -174,14 +192,14 @@ internal sealed partial class WorkspaceGit
 
         if (prefix!.Length == 0)
         {
-            Call("commit", null, "did not commit", "commit", "-q", "-m", message);
+            calls.Run("commit", null, "did not commit", "commit", "-q", "-m", message);
         }
         else
         {
             CommitRoot(message);
         }
 
-        var head = Call("log -1", null, "could not read HEAD", "log", "-1", "--format=%h %s");
+        var head = calls.Run("log -1", null, "could not read HEAD", "log", "-1", "--format=%h %s");
         return new GitDone("Committed " + head.Output.Trim());
     }
 
@@ -200,8 +218,8 @@ internal sealed partial class WorkspaceGit
                 File.Copy(own, index);
             }
 
-            CallOn(index, "reset outside " + prefix, null, "could not leave out what is staged outside " + prefix, "reset", "-q", "--", ":(top)", ":(top,exclude,literal)" + prefix);
-            CallOn(index, "commit " + prefix, null, "did not commit", "commit", "-q", "-m", message);
+            calls.RunOn(index, "reset outside " + prefix, null, "could not leave out what is staged outside " + prefix, "reset", "-q", "--", ":(top)", ":(top,exclude,literal)" + prefix);
+            calls.RunOn(index, "commit " + prefix, null, "did not commit", "commit", "-q", "-m", message);
         }
         finally
         {
@@ -213,14 +231,14 @@ internal sealed partial class WorkspaceGit
     public GitDone Push()
     {
         Refuse(string.Empty);
-        var head = records.Time("git", "symbolic-ref HEAD", null, () => Git.Run(files.Root, "symbolic-ref", "-q", "--short", "HEAD"));
+        var head = calls.Try("symbolic-ref HEAD", "symbolic-ref", "-q", "--short", "HEAD");
         if (!head.Ok)
         {
             throw new BrainException("HEAD is detached: a push sends the current branch, and there is none");
         }
 
         var branch = head.Output.Trim();
-        var upstream = Call("for-each-ref " + branch, null, "could not read the upstream of " + branch, "for-each-ref", "--format=%(upstream:remotename)%00%(upstream:remoteref)", "refs/heads/" + branch);
+        var upstream = calls.Run("for-each-ref " + branch, null, "could not read the upstream of " + branch, "for-each-ref", "--format=%(upstream:remotename)%00%(upstream:remoteref)", "refs/heads/" + branch);
         var parts = upstream.Output.Trim().Split('\0');
         if (parts.Length != 2 || parts[0].Length == 0 || parts[1].Length == 0)
         {
@@ -229,30 +247,9 @@ internal sealed partial class WorkspaceGit
 
         var remote = parts[0];
         var target = parts[1];
-        Call("push " + remote + " " + branch, null, $"did not push {branch} to {remote}", "push", "--porcelain", remote, $"refs/heads/{branch}:{target}");
+        calls.Run("push " + remote + " " + branch, null, $"did not push {branch} to {remote}", "push", "--porcelain", remote, $"refs/heads/{branch}:{target}");
         return new GitDone($"Pushed {branch} to {remote} {target.Replace("refs/heads/", string.Empty, StringComparison.Ordinal)}");
     }
-
-    /// <summary>
-    /// Runs git in the root as a record named git with <paramref name="args"/>. A git that says no is a refusal saying it
-    /// <paramref name="failed"/>, with what git said.
-    /// </summary>
-    private Git.GitRun Call(string args, double? budget, string failed, params string[] arguments) =>
-        CallOn(null, args, budget, failed, arguments);
-
-    /// <summary>As <see cref="Call"/>, on the index at <paramref name="index"/>, or the repo's own when it is null.</summary>
-    private Git.GitRun CallOn(string? index, string args, double? budget, string failed, params string[] arguments) =>
-        records.Time("git", args, budget, () =>
-        {
-            var run = Git.RunWith(files.Root, index, arguments);
-            if (!run.Ok)
-            {
-                var said = (run.Errors.Trim() + "\n" + run.Output.Trim()).Trim();
-                throw new BrainException($"git {failed}: {said}");
-            }
-
-            return run;
-        });
 
     /// <summary>Refuses outside a repo, and a path that leads out of the root.</summary>
     private void Refuse(string path)
@@ -302,7 +299,7 @@ internal sealed partial class WorkspaceGit
     {
         if (entry.StartsWith("? ", StringComparison.Ordinal))
         {
-            return new GitFile(FromRoot(entry[2..]), Untracked, false, true);
+            return UntrackedFile(entry[2..]);
         }
 
         if (entry.StartsWith("u ", StringComparison.Ordinal))
@@ -319,6 +316,20 @@ internal sealed partial class WorkspaceGit
         var staged = fields[1][0];
         var unstaged = fields[1][1];
         return new GitFile(FromRoot(fields[8]), State(staged, unstaged), staged != '.', unstaged != '.');
+    }
+
+    /// <summary>
+    /// The untracked file at <paramref name="path"/>; null for a checkout inside this one, as a worktree under
+    /// <c>.claude/worktrees</c>, which git lists by its folder: it is no file to stage.
+    /// </summary>
+    private GitFile? UntrackedFile(string path)
+    {
+        if (path.EndsWith('/'))
+        {
+            return null;
+        }
+
+        return new GitFile(FromRoot(path), Untracked, false, true);
     }
 
     /// <summary>What a file is against HEAD, from what its index and its working tree say.</summary>
@@ -353,44 +364,6 @@ internal sealed partial class WorkspaceGit
         }
 
         return hunks;
-    }
-
-    /// <summary>The lines of a patch made with the whole file as context: those after its hunk head, each same, added or removed.</summary>
-    private static GitPatch ReadPatch(string path, string output)
-    {
-        if (output.Length > ProjectFiles.MaxText)
-        {
-            return new GitPatch(path, ProjectFiles.TooLarge, []);
-        }
-
-        var lines = new List<GitPatchLine>();
-        var inHunk = false;
-        foreach (var line in output.Split('\n'))
-        {
-            if (line.StartsWith("Binary files ", StringComparison.Ordinal))
-            {
-                return new GitPatch(path, ProjectFiles.Binary, []);
-            }
-
-            if (HunkHead().IsMatch(line))
-            {
-                inHunk = true;
-            }
-            else if (inHunk && line.StartsWith('+'))
-            {
-                lines.Add(new GitPatchLine("added", line[1..]));
-            }
-            else if (inHunk && line.StartsWith('-'))
-            {
-                lines.Add(new GitPatchLine("removed", line[1..]));
-            }
-            else if (inHunk && line.StartsWith(' '))
-            {
-                lines.Add(new GitPatchLine("same", line[1..]));
-            }
-        }
-
-        return new GitPatch(path, null, lines);
     }
 
     private static List<GitCommit> ReadCommits(string output)

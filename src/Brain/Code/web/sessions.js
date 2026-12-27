@@ -1,7 +1,7 @@
 // What the user does with the sessions of the list: picks one into view, renames it, starts one, says his words to it,
 // closes it, and reloads every session onto a newer build. Close asks first, in a modal that names the session; Keep,
 // Esc or a click outside leaves it running.
-import { state, draw, viewsShown } from '/state.js';
+import { state, draw, workspaceShown } from '/state.js';
 import { act, READ_BUDGET_MS } from '/records.js';
 import { ask, readSessions, readShown } from '/server.js';
 import { pin } from '/viewport.js';
@@ -18,7 +18,7 @@ export async function pick(id) {
     await readShown();
     pin('#conversation');
     pin('.code-agents');
-    if (viewsShown()?.code) await openWorkspace();
+    if (workspaceShown()) await openWorkspace();
   });
 }
 

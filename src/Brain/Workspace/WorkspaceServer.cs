@@ -14,12 +14,12 @@ namespace Brain.Workspace;
 /// A workspace's own server, one per project folder: a <see cref="WindowServer"/> that serves only its root, through
 /// <see cref="ProjectFiles"/>, and ends once its window is gone. It opens no window of its own: brain code's server,
 /// with the key, asks it for a launch through <c>/api/key/launch</c>, naming its own origin, and shows the page in a
-/// frame of its window, which only that origin may frame. It asks git through <see cref="WorkspaceGit"/> what is
-/// uncommitted, and stages, unstages, commits and pushes when the window asks; a POST that writes must come from the
-/// window's origin. Its window hears on its event stream what changed on disk and whether git moved, which
-/// <see cref="RootWatch"/> sees. It hands the calls about the project's <see cref="Terminals"/> to them, and ends them as
-/// it ends. It sends the window's records and its own to the <see cref="WindowLog"/> of
-/// <c>perf/workspace</c>.
+/// frame of its window, which only that origin may frame. It hands the calls about what is uncommitted, and those that
+/// stage, commit and push, to <see cref="StagingCalls"/>; a POST that writes must come from the window's origin. Those
+/// that read the repo's railroad go to <see cref="RailroadCalls"/>. Its window hears on its event stream what changed
+/// on disk and whether git moved, which <see cref="RootWatch"/> sees. It hands the calls about the project's
+/// <see cref="Terminals"/> to them, and ends them as it ends. It sends the window's records and its own to the
+/// <see cref="WindowLog"/> of <c>perf/workspace</c>.
 /// </summary>
 // navarone: 0000164
 internal sealed class WorkspaceServer
@@ -37,6 +37,8 @@ internal sealed class WorkspaceServer
         ("/bar.js", "workspace/bar.js", WebAssets.Script),
         ("/help.js", "workspace/help.js", WebAssets.Script),
         ("/records.js", "workspace/records.js", WebAssets.Script),
+        ("/railroad.js", "workspace/railroad.js", WebAssets.Script),
+        ("/change.js", "workspace/change.js", WebAssets.Script),
         ("/git.js", "workspace/git.js", WebAssets.Script),
         ("/viewer.js", "workspace/viewer.js", WebAssets.Script),
         ("/terminal.js", "workspace/terminal.js", WebAssets.Script),
@@ -49,6 +51,9 @@ internal sealed class WorkspaceServer
     private readonly Records records;
     private readonly ProjectFiles project;
     private readonly WorkspaceGit git;
+    private readonly StagingCalls staging;
+    private readonly RailroadCalls? railroad;
+    private readonly RepoRecord? repo;
     private readonly Terminals terminals;
     private readonly WindowServer window;
     private readonly TimeProvider time;
@@ -60,6 +65,13 @@ internal sealed class WorkspaceServer
         records = new Records(log, time);
         project = new ProjectFiles(root, records);
         git = new WorkspaceGit(project, records);
+        staging = new StagingCalls(git);
+        if (git.CommonDir is { } shared)
+        {
+            repo = new RepoRecord(home, shared);
+            railroad = new RailroadCalls(project.Root, git.Prefix, repo, records);
+        }
+
         terminals = new Terminals(project.Root, records);
         var kind = new WindowKind(App, "brain workspace", Folder(id), project.Root, Name(root), Title(project.Root, userHome), Assets);
         window = new WindowServer(home, kind, err, openWindow: null, time, theme, records, Keyed, Api);
@@ -99,7 +111,7 @@ internal sealed class WorkspaceServer
     public async Task Serve(CancellationToken stop)
     {
         log.Prune();
-        using var watch = new RootWatch(project, git.Watched, records, time, Changed);
+        using var watch = new RootWatch(project, git.Watched, repo, records, time, Changed);
         try
         {
             await window.Serve(stop).ConfigureAwait(false);
@@ -156,7 +168,6 @@ internal sealed class WorkspaceServer
         window.Publish("event: changed\ndata: " + JsonSerializer.Serialize(changes, WorkspaceJson.Default.Changes) + "\n\n");
 
     // navarone: 0000158
-    // navarone: 0000161
     private void Api(HttpListenerRequest request, HttpListenerResponse response, string path)
     {
         var at = request.QueryString["path"] ?? string.Empty;
@@ -164,6 +175,12 @@ internal sealed class WorkspaceServer
         {
             case (_, _) when path.StartsWith(Terminals.Calls, StringComparison.Ordinal):
                 terminals.Answer(request, response, path);
+                break;
+            case (_, _) when path.StartsWith(StagingCalls.Calls, StringComparison.Ordinal):
+                staging.Answer(request, response, path);
+                break;
+            case (Get, _) when railroad is not null && path.StartsWith(RailroadCalls.Calls, StringComparison.Ordinal):
+                railroad.Answer(request, response, path);
                 break;
             case (Get, "/api/tree"):
                 Reading(response, () => project.List(at), WorkspaceJson.Default.TreeListing);
@@ -174,56 +191,9 @@ internal sealed class WorkspaceServer
             case (Get, "/api/files"):
                 Send(response, project.All(), WorkspaceJson.Default.FileList);
                 break;
-            case (Get, "/api/git/status"):
-                Send(response, git.Status(), WorkspaceJson.Default.GitStatus);
-                break;
-            case (Get, "/api/git/diff"):
-                Reading(response, () => git.Diff(at), WorkspaceJson.Default.FileDiff);
-                break;
-            case (Get, "/api/git/patch"):
-                Reading(response, () => git.Patch(at, request.QueryString["staged"] == "1"), WorkspaceJson.Default.GitPatch);
-                break;
-            case (Get, "/api/git/remote"):
-                Reading(response, git.Remote, WorkspaceJson.Default.GitRemote);
-                break;
-            case (Post, "/api/git/stage") when request.Headers["Origin"] is not null:
-                Acting(response, () => git.Stage(Read(request, WorkspaceJson.Default.GitPath)?.Path ?? string.Empty));
-                break;
-            case (Post, "/api/git/unstage") when request.Headers["Origin"] is not null:
-                Acting(response, () => git.Unstage(Read(request, WorkspaceJson.Default.GitPath)?.Path ?? string.Empty));
-                break;
-            case (Post, "/api/git/commit") when request.Headers["Origin"] is not null:
-                Acting(response, () => git.Commit(Read(request, WorkspaceJson.Default.GitMessage)?.Message));
-                break;
-            case (Post, "/api/git/push") when request.Headers["Origin"] is not null:
-                Acting(response, git.Push);
-                break;
             default:
                 Refuse(response, HttpStatusCode.NotFound, "no such call");
                 break;
         }
     }
-
-    /// <summary>
-    /// Does what the window asked of git and says what it did, or answers 409 with why git said no, which the window shows
-    /// in its git pane. A failure is no refusal: it goes on to <see cref="WebCalls.Answer"/>.
-    /// </summary>
-    private static void Acting(HttpListenerResponse response, Func<GitDone> act)
-    {
-        try
-        {
-            Send(response, act(), WorkspaceJson.Default.GitDone);
-        }
-        catch (BrainException refusal) when (!refusal.IsFailure)
-        {
-            Refuse(response, HttpStatusCode.Conflict, refusal.Message);
-        }
-    }
-
-    private static void Acting(HttpListenerResponse response, Action act) =>
-        Acting(response, () =>
-        {
-            act();
-            return new GitDone(string.Empty);
-        });
 }

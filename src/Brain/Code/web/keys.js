@@ -1,10 +1,10 @@
 // The window's keys. What is in front of the user takes them first: the image viewer, then the file explorer, whose box
-// is modal and takes every key, then the history, then the close confirm, which hold them too; else Alt+C, Alt+W and
-// Alt+V pick what the strip shows, Alt+T opens a terminal in the project, Alt+P opens the explorer and Alt+Q quotes the
-// selection, and while the running processes are folded out, Esc folds them away. They take keys before the box the
+// is modal and takes every key, then the history, then the close confirm, which hold them too; else Alt+C, Alt+W, Alt+G
+// and Alt+V pick what the strip shows, Alt+T opens a terminal in the project, Alt+P opens the explorer and Alt+Q quotes
+// the selection, and while the running processes are folded out, Esc folds them away. They take keys before the box the
 // keys are in, so Enter never sends the words under them. Ctrl+C interrupts the turn of the session in view, as in a
-// terminal, unless text is selected, which it then copies. Esc in the composer interrupts too, as in a terminal; it keeps
-// the agents running while the stop confirm asks, and elsewhere closes the information panel.
+// terminal, unless text is selected, which it then copies. Esc in the composer interrupts too, as in a terminal; it
+// keeps the agents running while the stop confirm asks, and elsewhere closes the information panel.
 import { state } from '/state.js';
 import { viewerKeyed, explorerKeyed, openExplorer } from '/images.js';
 import { historyKeyed } from '/past.js';

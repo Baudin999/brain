@@ -1,10 +1,11 @@
-// A workspace: one project folder, its file tree beside the buffers open in it, live as files change on disk, and all of
-// it reachable from the keys. It opens in a frame of brain code's window, its host, which shows a session's folder so;
-// it has no window of its own. Its keys work while the frame has the focus, and the panes show the focus line only
+// A workspace: one project folder, its file tree beside the buffers open in it, live as files change on disk, and all
+// of it reachable from the keys. It opens in a frame of brain code's window, its host, which shows a session's folder
+// so; it has no window of its own. Its keys work while the frame has the focus, and the panes show the focus line only
 // then. A key with Alt that no binding takes is the host's, such as the one that shows the conversation again, and goes
-// to it; so does word that the workspace ended, and that it is ready for the host's commands. The host may execute only
-// the commands a plugin lets it, and only from the window that frames the workspace, at its own origin, which only the
-// origin the host's keyed launch named may be.
+// to it; so does word that the workspace ended, that it is ready for the host's commands, and that the user moved it to
+// a plugin's screen or back, since the host shows each as a tab of its own. The host may execute only the commands a
+// plugin lets it, and only from the window that frames the workspace, at its own origin, which only the origin the
+// host's keyed launch named may be.
 //
 // The core is five things, and everything else is a plugin on them. The workspace holds all state: the root, the file
 // open, the focus, the layout and each plugin's own part. A command has a name, a title, a budget and a run against the
@@ -166,6 +167,7 @@ async function execute(name, args = {}, source = FROM.key, at = performance.now(
     record({ name, args, source, ms: 0, outcome: 'refused', budget: null });
     return;
   }
+  const screen = workspace.screen;
   let outcome = 'ok';
   try {
     workspace.problem = null;
@@ -175,6 +177,7 @@ async function execute(name, args = {}, source = FROM.key, at = performance.now(
     if (error instanceof Refusal) outcome = 'refused';
     workspace.problem = error.message;
   }
+  if (workspace.screen !== screen && source !== FROM.host) tellHost({ workspace: 'screen', screen: workspace.screen });
   draw();
   const shown = await frame();
   record({ name, args, source, ms: shown - at, outcome, budget: command.budget ?? FRAME_MS });

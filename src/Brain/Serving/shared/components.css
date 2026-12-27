@@ -309,13 +309,38 @@ button.chip:is(:hover, [data-hover]):not(:disabled) { background: var(--select);
 .row.git-file { align-items: baseline; gap: var(--sp-2); padding: 1px var(--sp-2); font: 400 var(--text-2)/1.5 var(--sans); color: var(--ink-soft); white-space: nowrap; }
 .row.git-file[aria-selected="true"] { color: var(--ink); font-weight: 600; }
 .git-file-state { flex: none; width: var(--sp-3); font: 600 var(--text-1)/1.5 var(--mono); color: var(--change); }
-.git-file-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.git-file-path { display: flex; min-width: 0; }
+.git-file-folder { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.git-file-name { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 
 /* The git commit: a commit in a workspace's remote area, its short hash in the monospace font and its subject after it. */
 
 .git-commit { display: flex; align-items: baseline; gap: var(--sp-2); padding: 1px var(--sp-1); font: 400 var(--text-2)/1.5 var(--sans); color: var(--ink-soft); }
 .git-commit-hash { flex: none; color: var(--muted); font: 400 var(--text-1)/1.5 var(--mono); }
 .git-commit-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The railroad of a workspace's git view: a row for a commit or for a lane's head, and the tracks beside the rows. A lane
+   has its tone on its name, its track and its marks. A commit is a dot, a landing a ring, an open end a filled mark, and
+   a lane deleted without landing a cross on a dashed track. */
+
+[data-tone="0"] { --tone: var(--rail-0); }
+[data-tone="1"] { --tone: var(--rail-1); }
+[data-tone="2"] { --tone: var(--rail-2); }
+[data-tone="3"] { --tone: var(--rail-3); }
+[data-tone="4"] { --tone: var(--rail-4); }
+[data-tone="5"] { --tone: var(--rail-5); }
+.row.rail { align-items: center; gap: var(--sp-2); min-width: 0; padding: 0 var(--sp-2); font: 400 var(--text-2)/1.4 var(--sans); color: var(--ink-soft); white-space: nowrap; }
+.row.rail[aria-selected="true"] { color: var(--ink); }
+.rail-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--tone); font-weight: 600; }
+.row.rail[data-kind="deleted"] .rail-name { color: var(--rail-gone); }
+.rail-note { flex: 1 2 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: var(--text-1); }
+.rail-subject { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rail-time { flex: none; margin-left: auto; color: var(--muted); font: 400 var(--text-1)/1.4 var(--mono); }
+.rail-track { fill: none; stroke: var(--tone); stroke-width: 2; }
+.rail-track[data-kind="deleted"] { stroke: var(--rail-gone); stroke-dasharray: 3 3; }
+.rail-node { fill: var(--tone); stroke: var(--canvas); stroke-width: 1.5; }
+.rail-node[data-kind="landing"] { fill: var(--canvas); stroke: var(--tone); stroke-width: 2; }
+.rail-node[data-kind="deleted"] { fill: none; stroke: var(--rail-gone); stroke-width: 2; }
 
 /* The pane head: the head over a pane, or over a view's panes, ruled off from what scrolls under it. Its title leads in
    the serif and its small print follows in the muted sans, both at the pane's inset. A compact head is one line over a

@@ -15,9 +15,9 @@
 }
 
 .code[data-panel="shown"] { --panel-column: var(--panel-width); }
-.code[data-view="code"] { --main-column: 0px; --workspace-column: minmax(0, 1fr); }
+.code[data-view="workspace"] { --main-column: 0px; --workspace-column: minmax(0, 1fr); }
 .code[data-view="beside"] { --workspace-column: minmax(0, 1fr); }
-.code[data-view="code"] .code-main, .code[data-view="conversation"] .code-workspace { visibility: hidden; overflow: hidden; }
+.code[data-view="workspace"] .code-main, .code[data-view="conversation"] .code-workspace { visibility: hidden; overflow: hidden; }
 
 .code-workspace { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--paper); }
 .code[data-view="beside"] .code-workspace { border-left: 1px solid var(--rule); }

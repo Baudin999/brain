@@ -1,5 +1,5 @@
 {
-  "granted": 321,
+  "granted": 339,
   "problems": [
     {
       "id": "0000001",
@@ -267,14 +267,6 @@
       "symbol": "brain::Brain.Stats.NavaroneEvidence.Read(string, DateOnly?, DateOnly?)",
       "fingerprint": "aef9ca05e778464a328963bd9591c66c334234f3e2429cc528b5f96ffcd64176",
       "value": 13,
-      "resolution": null
-    },
-    {
-      "id": "0000037",
-      "check": "cyclomatic",
-      "symbol": "brain::Brain.Workspace.WorkspaceGit.ReadPatch(string, string)",
-      "fingerprint": "210d9322954673625b2fd037e10ed99a353fa44cca2bcbd781ec40ba08ad04b5",
-      "value": 11,
       "resolution": null
     },
     {
@@ -886,20 +878,16 @@
       "resolution": null
     },
     {
-      "id": "0000118",
-      "check": "split-complexity",
-      "symbol": "brain::Brain.Workspace.RootWatch.RootWatch(ProjectFiles, IReadOnlyList\u003Cstring\u003E, Records, TimeProvider, Action\u003CChanges\u003E)",
-      "fingerprint": "b1ba46e6e3e4603c4efadb80f63188df1da48d7ba1de20d1adf37a71753037cb",
-      "value": 19,
-      "resolution": null
-    },
-    {
       "id": "0000119",
       "check": "split-complexity",
       "symbol": "brain::Brain.Workspace.WorkspaceGit.Status()",
-      "fingerprint": "14dcecc12f0919b214f66a9faac10b9407b97453837d6d2740d5716a591a4655",
-      "value": 14,
-      "resolution": null
+      "fingerprint": "f9c19acea715abaddbf132c42d702691ac5dc5710f611bd4635a5ac7db2923df",
+      "value": 15,
+      "resolution": {
+        "reason": "Status asks git once and reads its answer. ReadStatus walks the porcelain records, one arm per kind of record git prints; Entry parses one record; State names one pair of status letters; UntrackedFile drops a checkout inside this one, which git lists by its folder. Each is one step of one parse; inlined they would be one loop doing four jobs.",
+        "fingerprint": "f9c19acea715abaddbf132c42d702691ac5dc5710f611bd4635a5ac7db2923df",
+        "value": 15
+      }
     },
     {
       "id": "0000121",
@@ -1102,14 +1090,6 @@
       "resolution": null
     },
     {
-      "id": "0000146",
-      "check": "control-coupling",
-      "symbol": "brain::Brain.Workspace.WorkspaceGit.Patch(string, bool)",
-      "fingerprint": "332367245201ffe0fa9e331b76553df91c5a0d502ed7e597ab3b33f715c0a359",
-      "value": 1,
-      "resolution": null
-    },
-    {
       "id": "0000147",
       "check": "control-coupling",
       "symbol": "brain::Brain.Workspace.WorkspaceGit.State(char, char)",
@@ -1209,12 +1189,12 @@
       "id": "0000158",
       "check": "cyclomatic",
       "symbol": "brain::Brain.Workspace.WorkspaceServer.Api(HttpListenerRequest, HttpListenerResponse, string)",
-      "fingerprint": "51821ac1b224a1a0d28513baf443b78019920ed5abc58504d6db0012e8b06cef",
-      "value": 46,
+      "fingerprint": "753758b11b9cdd3e823e6798e847e2420390494ca77585f4c594af44c86c5468",
+      "value": 19,
       "resolution": {
-        "reason": "Api is the workspace\u0027s route table: one arm per call, each one line that hands to ProjectFiles, WorkspaceGit or now Terminals, and the when guards that keep a write to the window\u0027s origin. The terminals add one arm that hands every call under /api/terminal/ to Terminals, which answers them itself; splitting the table would hide it, not simplify it.",
-        "fingerprint": "51821ac1b224a1a0d28513baf443b78019920ed5abc58504d6db0012e8b06cef",
-        "value": 46
+        "reason": "Api is the workspace\u0027s route table: one arm per group of calls or per read of the project\u0027s files, each one line. The git calls moved out to StagingCalls, as the terminals\u0027 and the railroad\u0027s have their own class, so what is left is the list of who answers what.",
+        "fingerprint": "753758b11b9cdd3e823e6798e847e2420390494ca77585f4c594af44c86c5468",
+        "value": 19
       }
     },
     {
@@ -1237,8 +1217,8 @@
       "id": "0000161",
       "check": "cognitive",
       "symbol": "brain::Brain.Workspace.WorkspaceServer.Api(HttpListenerRequest, HttpListenerResponse, string)",
-      "fingerprint": "51821ac1b224a1a0d28513baf443b78019920ed5abc58504d6db0012e8b06cef",
-      "value": 28,
+      "fingerprint": "3ec818c6779caf6c094ad6209931eb1bd68d5bdeed6df49547f8797fd51b8622",
+      "value": 31,
       "resolution": {
         "reason": "Api is the workspace\u0027s route table: one arm per call, each one line that hands to ProjectFiles, WorkspaceGit or Terminals. It reads top to bottom as a list of calls; its cognitive weight is the arms\u0027 count, and the terminals add one arm, not one per call, since Terminals answers its own calls.",
         "fingerprint": "51821ac1b224a1a0d28513baf443b78019920ed5abc58504d6db0012e8b06cef",
@@ -1265,11 +1245,11 @@
       "id": "0000164",
       "check": "lcom4",
       "symbol": "brain::Brain.Workspace.WorkspaceServer",
-      "fingerprint": "144dbf12c4ea603907da39d11c18dadbea48ed506e9d7641654ca3047f29ca15",
+      "fingerprint": "46a2352033f082cb8c8f23969d174690cd5fd2546de69b3d795ec29d8883605d",
       "value": 2,
       "resolution": {
-        "reason": "Name and Title are pure functions of the root, by which the constructor names the workspace, its log and its WindowKind. They use no field because the fields are built from them; they belong with the workspace that names itself. The terminals join the first piece through one field, handed every terminal call and ended as the server ends.",
-        "fingerprint": "144dbf12c4ea603907da39d11c18dadbea48ed506e9d7641654ca3047f29ca15",
+        "reason": "Name and Title are pure functions of the root, by which the constructor names the workspace, its log and its WindowKind. They use no field because the fields are built from them; they belong with the workspace that names itself.",
+        "fingerprint": "46a2352033f082cb8c8f23969d174690cd5fd2546de69b3d795ec29d8883605d",
         "value": 2
       }
     },
@@ -1721,12 +1701,12 @@
       "id": "0000231",
       "check": "split-complexity",
       "symbol": "brain::Brain.Code.Landings.Of(string, DateTimeOffset?, DateTimeOffset?)",
-      "fingerprint": "85bfd6d3b129091f40360aaa32253d5b65ee475e96f4390f7e5766d4229d3182",
-      "value": 35,
+      "fingerprint": "470e6b19c49293499602f8caf0231bf5154736281818290cb16d1787144fddee",
+      "value": 25,
       "resolution": {
-        "reason": "Of asks git whether a work landed and when. FirstFastForward picks the first fast-forward of the branch in the work\u0027s window; Moves serves the reflog last read while git\u0027s ref files are unchanged and reads it again otherwise; CommonDir and AskCommonDir find the repo\u0027s common git dir once, from any folder of the repo; Stamp and FileStamp read the size and time of the files git writes with each move; DefaultBranch asks git for the primary\u0027s branch; ReadMoves parses git\u0027s reflog; When reads a selector\u0027s time; Commits lists a range once per process. Each is one question to git, to the disk, or one parse of an answer; inlined they would be one method doing ten jobs.",
-        "fingerprint": "85bfd6d3b129091f40360aaa32253d5b65ee475e96f4390f7e5766d4229d3182",
-        "value": 35
+        "reason": "Of asks git whether a work landed and when. FirstFastForward picks the first fast-forward of the branch in the work\u0027s window; Moves serves the reflog last read while git\u0027s ref files are unchanged and reads it again otherwise; CommonDir and AskCommonDir find the repo\u0027s common git dir once; Stamp and FileStamp read the size and time of the files git writes with each move; DefaultBranch and ReadMoves ask WorktreeList and Reflog, which now parse for the railroad too; Commits lists a range once per process. Each is one question to git or to the disk; inlined they would be one method doing eight jobs.",
+        "fingerprint": "470e6b19c49293499602f8caf0231bf5154736281818290cb16d1787144fddee",
+        "value": 25
       }
     },
     {
@@ -2580,6 +2560,154 @@
       "fingerprint": "d52f5e7feeb55326853b34138063ad902738987a04ddfc7a64afe9ba91877305",
       "value": 2,
       "resolution": null
+    },
+    {
+      "id": "0000322",
+      "check": "cyclomatic",
+      "symbol": "brain::Brain.Workspace.GitPatches.Read(string, string)",
+      "fingerprint": "e453642202bad23951dee8b5e77aa848051dba8c89ef0776076564b0dc6652ba",
+      "value": 12,
+      "resolution": null
+    },
+    {
+      "id": "0000326",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Workspace.RailPlan.Draw()",
+      "fingerprint": "2c78affd413b3b26a0c24a0de64f5f2aecf3fd184e889151069a7bf313a386cf",
+      "value": 39,
+      "resolution": {
+        "reason": "Draw lays out in the order the railroad is read: DrawLine walks the default branch with AddLanding, AddCommit and AddMerged, one per kind of row, and MergedName reads a merge\u0027s subject; DrawBeside gives each lane beside it its commits with Walk, what it left with LeftAt, and its place with Place and PlaceOf; DrawMainEnd and HeadKind name the heads. Which lanes stand beside is RailBeside\u0027s and the columns are RailColumns\u0027s. What is left is one job, the order of rows, whose cases are the kinds of row there are.",
+        "fingerprint": "2c78affd413b3b26a0c24a0de64f5f2aecf3fd184e889151069a7bf313a386cf",
+        "value": 39
+      }
+    },
+    {
+      "id": "0000327",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Workspace.Railroad.Read(int)",
+      "fingerprint": "ec79ffc1cf1bbc972e1717206c2c475126075f136a4f847d371c9f74a8883ad6",
+      "value": 21,
+      "resolution": {
+        "reason": "Read gathers the facts one git call at a time: Branches lists the branches with their upstreams, Commits parses a log, ByHash indexes it, Merged reads what the merges brought in, Landings and Merges read the default branch\u0027s moves, with Count for how far a landing reaches and Named for the branch a move names, and OwnCheckout finds the checkout the workspace is in. Each is one question and its parse, and RailPlan decides nothing here.",
+        "fingerprint": "ec79ffc1cf1bbc972e1717206c2c475126075f136a4f847d371c9f74a8883ad6",
+        "value": 21
+      }
+    },
+    {
+      "id": "0000328",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Workspace.RailroadCalls.Answer(HttpListenerRequest, HttpListenerResponse, string)",
+      "fingerprint": "ea70fece0851e24a281da9f3b9049dd8605d14c9e1115dc7a7e358df567ec968",
+      "value": 13,
+      "resolution": {
+        "reason": "Answer is a route table of five GETs, one line each. Count refuses a count that is no number and Worktree refuses a folder that is no worktree of this repo: both are checks at the boundary, before anything is read.",
+        "fingerprint": "ea70fece0851e24a281da9f3b9049dd8605d14c9e1115dc7a7e358df567ec968",
+        "value": 13
+      }
+    },
+    {
+      "id": "0000329",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Workspace.RepoRecorder.Start(string, string, Records, TimeProvider)",
+      "fingerprint": "39e94367d40e5420e5279a14cd7dc782b99f91a88fc4e8120ac58671f454eebe",
+      "value": 36,
+      "resolution": {
+        "reason": "Start makes the recorder, and the rest runs on git\u0027s moves: Moved and Soon turn a burst of file events into one look, Look records it and survives a failure, See asks git what stands, Branches and Worktrees bring each list of lives up to that, one case per thing that can have happened to a life, Life reads a branch\u0027s reflog and Base asks where a lane left. They share only the timer that calls them; inlined they would be one method from a file event to a merge base.",
+        "fingerprint": "39e94367d40e5420e5279a14cd7dc782b99f91a88fc4e8120ac58671f454eebe",
+        "value": 36
+      }
+    },
+    {
+      "id": "0000330",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Workspace.RootWatch.RootWatch(ProjectFiles, IReadOnlyList\u003Cstring\u003E, RepoRecord, Records, TimeProvider, Action\u003CChanges\u003E)",
+      "fingerprint": "977d668c0cd70c71c02ac56ec693fa74c8eb1b96d0db41e5ac7efbccaca3cc8d",
+      "value": 17,
+      "resolution": {
+        "reason": "The constructor starts the watches; the rest runs on the events they raise. Note sorts a path into the record\u0027s, git\u0027s or the project\u0027s, NoteRecord and NoteGit decide whether that file means git moved, Inside is the one test of place, Schedule starts the 50 ms and Flush sends the batch. The record is one more folder watched the same way.",
+        "fingerprint": "977d668c0cd70c71c02ac56ec693fa74c8eb1b96d0db41e5ac7efbccaca3cc8d",
+        "value": 17
+      }
+    },
+    {
+      "id": "0000331",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Workspace.WorktreeList.Read(string, Records)",
+      "fingerprint": "2f4e5431c8cbd13bac3f84cf5de5c40f1206719d0b0a63a9fa38375ca1d9b44f",
+      "value": 14,
+      "resolution": {
+        "reason": "Read parses git\u0027s list of worktrees: One reads a block of it, Value a line, and only a block without a branch goes on to RebasedBranch, which reads from GitDir and Text the branch a rebase under way holds, since git says none then. Each is one lookup that may find nothing; inlined they would nest five deep.",
+        "fingerprint": "2f4e5431c8cbd13bac3f84cf5de5c40f1206719d0b0a63a9fa38375ca1d9b44f",
+        "value": 14
+      }
+    },
+    {
+      "id": "0000332",
+      "check": "control-coupling",
+      "symbol": "brain::Brain.Workspace.GitHistory.State(string)",
+      "fingerprint": "4406f0db8ab0846f0e1194a044d08f9835ffde99522f5034bcc25d625af19784",
+      "value": 1,
+      "resolution": null
+    },
+    {
+      "id": "0000335",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Workspace.RailBeside.All()",
+      "fingerprint": "9b7e64dd237da85563add0a56cf7ccbe55f5d7551f42e22b373e4aae6db8d3e0",
+      "value": 17,
+      "resolution": {
+        "reason": "All lists the four things that can stand beside the line, one method each: OpenBranches, DetachedWorktrees, GoneBranches and GoneWorktrees, with one loop and its skips. HasLanded is the one question two of them ask and TimeOf the one lookup three of them make.",
+        "fingerprint": "9b7e64dd237da85563add0a56cf7ccbe55f5d7551f42e22b373e4aae6db8d3e0",
+        "value": 17
+      }
+    },
+    {
+      "id": "0000336",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Workspace.RailColumns.Draw(IReadOnlyDictionary\u003Cstring, RowDraft\u003E)",
+      "fingerprint": "2a2a427995d62cba0654ab2df34565ad1976f46c287816cfce81a468af4c858b",
+      "value": 20,
+      "resolution": {
+        "reason": "Draw numbers the lanes and rows, ties each lane to the row it left, and maps both to what the window reads. Columns gives each lane the first column free; EndOf, ColumnOf and the two Drawn only say what is null for a lane that joined or left nothing. The passes run in order because each needs the numbers of the one before.",
+        "fingerprint": "2a2a427995d62cba0654ab2df34565ad1976f46c287816cfce81a468af4c858b",
+        "value": 20
+      }
+    },
+    {
+      "id": "0000337",
+      "check": "split-complexity",
+      "symbol": "brain::Brain.Workspace.StagingCalls.Answer(HttpListenerRequest, HttpListenerResponse, string)",
+      "fingerprint": "ddc482a12e883363551ab0493d0269fd5011ba635a9505d20d08c743fe3d2029",
+      "value": 19,
+      "resolution": {
+        "reason": "Answer sorts a call by its method: AnswerRead and AnswerWrite are the two route tables, one line an arm, and only a page\u0027s origin reaches the second. FileOf reads the posted path and Acting turns git\u0027s no into a 409. The decisions are the number of routes.",
+        "fingerprint": "ddc482a12e883363551ab0493d0269fd5011ba635a9505d20d08c743fe3d2029",
+        "value": 19
+      }
+    },
+    {
+      "id": "0000338",
+      "check": "control-coupling",
+      "symbol": "brain::Brain.Workspace.StagingCalls.AnswerRead(HttpListenerResponse, string, string)",
+      "fingerprint": "8dcf2fb5df8740a4ebae9102e19759816beecbfa0136e1dd6434dc348770c4dc",
+      "value": 1,
+      "resolution": {
+        "reason": "The parameter is the route the window asked for, a string from the request, not a flag a caller of ours sets. The switch is the table that says which method of WorkspaceGit answers it.",
+        "fingerprint": "8dcf2fb5df8740a4ebae9102e19759816beecbfa0136e1dd6434dc348770c4dc",
+        "value": 1
+      }
+    },
+    {
+      "id": "0000339",
+      "check": "control-coupling",
+      "symbol": "brain::Brain.Workspace.StagingCalls.AnswerWrite(HttpListenerRequest, HttpListenerResponse, string)",
+      "fingerprint": "9a4f2779241bf1211d706f43d163f218ce113de73d2f642bce92f15dda329605",
+      "value": 1,
+      "resolution": {
+        "reason": "The parameter is the route the window asked for, a string from the request, not a flag a caller of ours sets. The switch is the table that says which method of WorkspaceGit does it.",
+        "fingerprint": "9a4f2779241bf1211d706f43d163f218ce113de73d2f642bce92f15dda329605",
+        "value": 1
+      }
     }
   ]
 }

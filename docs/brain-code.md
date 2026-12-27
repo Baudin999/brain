@@ -126,26 +126,32 @@ the same figures (see [costs.md](costs.md#the-record-of-sessions)).
 
 ## A session's folder, its workspace
 
-Each session's folder has its [workspace](workspace.md): the folder's tree, the reader, git's changes and the git pane,
+Each session's folder has its [workspace](workspace.md): the folder's tree, the reader, git's changes and the git view,
 as the workspace's own server serves them. Sessions in the same folder share one workspace. brain code's window only
 shows it, in a frame, and reimplements none of it: its server starts the folder's workspace server the first time it
 shows the folder, and that server ends as it does, a few seconds after nothing shows it. Its frame stays while a
 session runs in the folder, so the file open and the tree stay as you left them.
 
-A strip down the window's left edge, the strip of brain's window's inboxes (see [window.md](window.md#the-inbox-strip)),
-holds the views of the session in view, each label turned to read upward: the Conversation tab, `Alt+C`, shows its
-conversation, and the Code tab, `Alt+W`, its folder's workspace in the conversation's place. Side by side, at the
-strip's far end, `Alt+V`, shows the two at once, the conversation on the left, and turns off again. The Terminal button,
-`Alt+T`, shows the code and opens a new terminal in the folder. The server keeps the toggle's state in the data repo's
-`cache`, as it keeps the settings, so it survives a reload and a restart.
+A strip down the window's left edge, the strip of brain's window's inboxes (see
+[window.md](window.md#the-inbox-strip)), holds the views of the session in view, each label turned to read upward: the
+Conversation tab, `Alt+C`, shows its conversation; the Code tab, `Alt+W`, its folder's workspace in the conversation's
+place; and the Git tab, `Alt+G`, the workspace's [git view](workspace.md#the-git-view), with the railroad, staging,
+commit and push. The code and git are two views in one frame, and the tabs follow when the workspace moves from one to
+the other. Side by side, at the strip's far end, `Alt+V`, shows the conversation on the left with the code or git
+beside it, whichever tab you picked last, and turns off again. The Terminal button, `Alt+T`, shows the code and opens a
+new terminal in the folder. The server keeps the toggle's state in the data repo's `cache`, as it keeps the settings,
+so it survives a reload and a restart.
 
-Each tab gives the keys to what it shows, side by side as well: `Alt+C` to the conversation's composer, `Alt+W` to the
-workspace. The workspace's keys work while it has the focus, and brain code's while the conversation has it. Side by
-side, the pane with the focus carries a line of the focus color along its top, and the workspace's own panes carry
-theirs only while it has the focus. The workspace hands brain code the Alt keys it does not bind, so `Alt+C`, `Alt+W`,
-`Alt+V` and `Alt+T` work from it too, but not while a terminal has the keys: a shell takes every key, and `Alt+Escape`
-leaves the terminal first (see [workspace.md](workspace.md#terminals)). Nothing an agent does switches a tab or opens a
-file.
+Each tab gives the keys to what it shows, side by side as well: `Alt+C` to the conversation's composer, `Alt+W` and
+`Alt+G` to the workspace. The workspace's keys work while it has the focus, and brain code's while the conversation has
+it. Side by side, the pane with the focus carries a line of the focus color along its top, and the workspace's own
+panes carry theirs only while it has the focus. The workspace hands brain code the Alt keys it does not bind, so
+`Alt+C`, `Alt+W`, `Alt+G`, `Alt+V` and `Alt+T` work from it too, but not while a terminal has the keys: a shell takes
+every key, and `Alt+Escape` leaves the terminal first (see [workspace.md](workspace.md#terminals)). Nothing an agent
+does switches a tab or opens a file.
+
+While brain code is open on a project, its server also records when the repo's branches and worktrees are created,
+rebased and deleted, which git does not keep, for the railroad to show (see [workspace.md](workspace.md#the-railroad)).
 
 ## Live text
 
@@ -313,12 +319,12 @@ succeed send nothing. Closing the terminal before they ended sends nothing eithe
 The end of a run you started again before it ended is not heard. A session that ended hears nothing, and its commands
 still run. Each command given, each run and how each ended is a record in `perf/code/`.
 
-brain code's window reaches the workspace only through the workspace's frame: it posts the run to the frame at the
+brain code's window reaches the workspace only through the workspace's frame: it posts a command to the frame at the
 frame's origin, and the workspace takes it only from the window that frames it, at the origin the browser says frames
 it, which the page's `frame-ancestors` lets only brain code's origin be, as its keyed launch named. It takes only the
-commands its plugins let the host run, `terminal.open` alone, so its terminal's calls still answer only its own page.
-The frame says it is ready once it has its session, and a run waits for that. It says how the run ended the same way,
-to its host's origin only.
+commands its plugins let the host run, `terminal.open`, `git.show` and `git.leave`, so its terminal's calls still
+answer only its own page. The frame says it is ready once it has its session, and a command waits for that. It says how
+a run ended, and that it moved to git or back to the code, the same way, to its host's origin only.
 
 ## The agents a session sent
 
@@ -428,7 +434,8 @@ with a [workspace's](workspace.md#keys).
 |---|---|---|
 | a session | `Alt+C` | show its conversation, and give it the keys |
 | a session | `Alt+W` | show its folder's workspace, and give it the keys |
-| a session | `Alt+V` | show the conversation and the workspace side by side, and back |
+| a session | `Alt+G` | show its folder's git view, and give it the keys |
+| a session | `Alt+V` | show the conversation beside the code or git, and back |
 | a session | `Alt+T` | show its folder's workspace and open a new terminal in it |
 | a session | `Ctrl+C` | stop the agent's turn, or copy the text selected |
 | anywhere | `Esc` | close what is in front: the information panel, a confirm, the explorer, the viewer, the fold |

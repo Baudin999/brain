@@ -20,7 +20,8 @@ namespace Brain.Code;
 /// attached. Its file explorer lists a folder's folders and images through <see cref="ImageFolders"/>, reads an image
 /// file, and says which folder images were attached from; the server reads nothing else of the disk for it. Each
 /// session's folder has its workspace, which <see cref="CodeWorkspaces"/> starts and the window shows in a frame; brain
-/// code reads nothing of it. A session's permission hook, <c>brain code --permission</c>, hands each request in through
+/// code reads nothing of it. While it serves, a <see cref="RepoRecorder"/> records the branches and worktrees of the
+/// project's repo as they come and go, whether a workspace shows or not. A session's permission hook, <c>brain code --permission</c>, hands each request in through
 /// the keyed <c>/api/key/permission</c>, which answers once the user did, or deny once the session ended or a week went
 /// by. A session's <c>brain ask</c> hands its questions in through the keyed <c>/api/key/ask</c>, which answers at once
 /// for an agent that goes on, and once the user answered, or the session ended, for one that waits. Its
@@ -75,6 +76,7 @@ internal sealed class CodeServer : IDisposable
     private readonly Lock gate = new();
     private readonly HashSet<string> pending = new(StringComparer.Ordinal);
     private readonly HashSet<string> streaming = new(StringComparer.Ordinal);
+    private readonly string home;
     private readonly string userHome;
     private readonly string project;
     private readonly string title;
@@ -109,6 +111,7 @@ internal sealed class CodeServer : IDisposable
     public CodeServer(string home, string userHome, string project, string program, ClaudeFiles claude, TextWriter err, Func<string, bool> openWindow, Func<string, bool> raise, TimeProvider time, OmarchyTheme theme, CodeBuild build, Action successor, Func<string, string> startWorkspace)
     {
         this.raise = raise;
+        this.home = home;
         this.userHome = userHome;
         this.project = project;
         title = Command + " · " + WorkspaceServer.Title(project, userHome);
@@ -147,6 +150,7 @@ internal sealed class CodeServer : IDisposable
         }
 
         using var stopping = CancellationTokenSource.CreateLinkedTokenSource(stop, reloaded.Token);
+        using var recorder = RepoRecorder.Start(home, project, records, time);
         using var watching = build.Watch(() => window.Publish("event: build\ndata: published\n\n"));
         try
         {

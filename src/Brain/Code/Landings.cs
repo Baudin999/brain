@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Brain.Windows;
+using Brain.Workspace;
 
 namespace Brain.Code;
 
@@ -18,14 +19,13 @@ internal sealed class Landings(string repo, Records records)
 {
     private const string FastForward = ": Fast-forward";
     private const string Merge = "merge ";
-    private const string BranchLine = "branch refs/heads/";
 
     private static readonly ConcurrentDictionary<(string Repo, string Range), IReadOnlyList<CodeCommit>> Known = new();
 
     /// <summary>The common git dir of each repo, asked of git once; null for a folder git says is in no repo.</summary>
     private static readonly ConcurrentDictionary<string, string?> CommonDirs = new();
 
-    private static readonly ConcurrentDictionary<string, Reflog> Reflogs = new();
+    private static readonly ConcurrentDictionary<string, Kept> Reflogs = new();
 
     /// <summary>
     /// The landing of a work on <paramref name="branch"/> whose builder started at <paramref name="since"/>: the first
@@ -46,17 +46,18 @@ internal sealed class Landings(string repo, Records records)
             return null;
         }
 
+        var range = move.Before + ".." + move.After;
         var at = DateTimeOffset.FromUnixTimeSeconds(move.At);
-        return new Landing(move.Range, at, Commits(move.Range));
+        return new Landing(range, at, Commits(range));
     }
 
     /// <summary>The first fast-forward of the default branch with <paramref name="branch"/> from <paramref name="since"/> to <paramref name="until"/>; with no time, either end is open.</summary>
-    private Move? FirstFastForward(string branch, DateTimeOffset? since, DateTimeOffset? until)
+    private BranchMove? FirstFastForward(string branch, DateTimeOffset? since, DateTimeOffset? until)
     {
         var said = Merge + branch + FastForward;
         var from = since?.ToUnixTimeSeconds() ?? long.MinValue;
         var to = until?.ToUnixTimeSeconds() ?? long.MaxValue;
-        Move? first = null;
+        BranchMove? first = null;
         foreach (var move in Moves())
         {
             if (move.Said != said)
@@ -80,7 +81,7 @@ internal sealed class Landings(string repo, Records records)
     /// Every move of the default branch, the newest first, with none when git cannot tell: the reflog last read while
     /// the files git writes with each move are as they were then, and else read anew.
     /// </summary>
-    private IReadOnlyList<Move> Moves()
+    private IReadOnlyList<BranchMove> Moves()
     {
         if (CommonDir() is not { } common)
         {
@@ -98,7 +99,7 @@ internal sealed class Landings(string repo, Records records)
         var branch = DefaultBranch();
         var read = Stamp(common, branch);
         var moves = ReadMoves(branch);
-        Reflogs[repo] = new Reflog(read, branch, moves);
+        Reflogs[repo] = new Kept(read, branch, moves);
         return moves;
     }
 
@@ -155,82 +156,25 @@ internal sealed class Landings(string repo, Records records)
         return $"{file.Length}@{file.LastWriteTimeUtc.Ticks}";
     }
 
-    private List<Move> ReadMoves(string? branch)
+    private IReadOnlyList<BranchMove> ReadMoves(string? branch)
     {
         if (branch is null)
         {
             return [];
         }
 
-        var run = records.Time("git", "reflog " + branch, null, () => Git.Run(repo, "log", "-g", "--date=unix", "--format=%h%x09%gd%x09%gs", "refs/heads/" + branch));
-        if (!run.Ok)
-        {
-            return [];
-        }
-
-        var lines = run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        var read = new List<Move>();
-        for (var at = 0; at + 1 < lines.Length; at++)
-        {
-            var entry = lines[at].Split('\t', 3);
-            if (entry.Length != 3)
-            {
-                continue;
-            }
-
-            var when = When(entry[1]);
-            if (when is null)
-            {
-                continue;
-            }
-
-            var before = lines[at + 1].Split('\t', 2)[0];
-            read.Add(new Move(before + ".." + entry[0], when.Value, entry[2]));
-        }
-
-        return read;
+        return Reflog.Moves(Reflog.Entries(repo, branch, Reflog.Short, records));
     }
 
-    /// <summary>The branch the primary checkout of the repo is on, the default branch; null when it is on none.</summary>
+    /// <summary>The default branch of the repo; null when it has none, or git cannot tell.</summary>
     private string? DefaultBranch()
     {
-        var run = records.Time("git", "worktree list", null, () => Git.Run(repo, "worktree", "list", "--porcelain"));
-        if (!run.Ok)
+        if (WorktreeList.Read(repo, records) is not { } checkouts)
         {
             return null;
         }
 
-        foreach (var line in run.Output.Split('\n'))
-        {
-            if (line.Length == 0)
-            {
-                return null;
-            }
-
-            if (line.StartsWith(BranchLine, StringComparison.Ordinal))
-            {
-                return line[BranchLine.Length..];
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>The time of a reflog selector as git prints it with unix dates, <c>main@{1794556489}</c>; null for any other.</summary>
-    private static long? When(string selector)
-    {
-        var open = selector.LastIndexOf('{');
-        if (open < 0 || !selector.EndsWith('}'))
-        {
-            return null;
-        }
-
-        if (!long.TryParse(selector[(open + 1)..^1], System.Globalization.CultureInfo.InvariantCulture, out var seconds))
-        {
-            return null;
-        }
-
-        return seconds;
+        return Reflog.DefaultBranch(repo, checkouts, records);
     }
 
     /// <summary>The commits of <paramref name="range"/>, the oldest first; none when git cannot list them.</summary>
@@ -262,11 +206,8 @@ internal sealed class Landings(string repo, Records records)
     }
 
     /// <summary>The moves of the default branch <paramref name="Branch"/>, read while git's files said <paramref name="Stamp"/>.</summary>
-    private sealed record Reflog(string Stamp, string? Branch, IReadOnlyList<Move> Moves);
+    private sealed record Kept(string Stamp, string? Branch, IReadOnlyList<BranchMove> Moves);
 
     /// <summary>A work's landing: the range it moved the default branch by, <c>a..b</c>, when, and its commits, the oldest first.</summary>
     internal sealed record Landing(string Range, DateTimeOffset At, IReadOnlyList<CodeCommit> Commits);
-
-    /// <summary>One move of the default branch: the range it moved by, when, in unix seconds, and what git said of it.</summary>
-    private sealed record Move(string Range, long At, string Said);
 }

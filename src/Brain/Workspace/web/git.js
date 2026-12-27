@@ -4,14 +4,16 @@
 // marked: a run of code in its state's wash with a bar in the margin, a block of markdown whole, and a mark where lines
 // were removed.
 //
-// Git is also a screen of its own that fills the window, and Ctrl+g or Esc gives the tree and the reader back as they
-// were. Its files are two lists side by side, unstaged on the left and staged on the right, and staging a file is moving
-// it across with a button or a key; the diff of the file selected reads in the middle, the file in place with its removed
-// lines red and its added lines green and the lines around them as they are; the commit's message and button sit under
-// the lists, a textarea where Enter makes a new line and Ctrl+Enter commits; and the remote area on the right says the
-// branch and its upstream, the commits a push would send and the ones behind it, and pushes the current branch to its
-// upstream, never forced. What git said no to shows beside the button that asked. All of it follows the disk and the
-// index through the watch, never by polling.
+// Git is also a view of its own, which brain code shows as a tab beside the workspace: a screen that fills the frame.
+// The railroad, in railroad.js, stands on its left with the remote area under it, and what is picked from the railroad
+// shows beside. The open end of the workspace's own checkout is staging: its files are two lists side by side, unstaged
+// on the left and staged on the right, and staging a file is moving it across with a button or a key, always the whole
+// file; the commit's message and button sit under the lists, a textarea where Enter makes a new line and Ctrl+Enter
+// commits; and the diff of the file selected reads beside them, the file in place with its removed lines red and its
+// added lines green. Every other row shows what change.js reads. The remote area says the branch and its upstream, the
+// commits a push would send and the ones behind it, and pushes the current branch to its upstream, never forced. What
+// git said no to shows beside the button that asked. All of it follows the disk and git through the watch, never by
+// polling.
 'use strict';
 
 const GIT_SIDES = ['unstaged', 'staged'];
@@ -120,13 +122,12 @@ async function gitPatch(ws, fresh) {
     ws.git.patch = null;
     return;
   }
-  const staged = chosen.side === 'staged';
   const kept = ws.git.patch;
-  if (!fresh && kept?.path === chosen.path && kept.staged === staged) return;
-  const patch = await ask(`/api/git/patch?path=${encodeURIComponent(chosen.path)}&staged=${staged ? 1 : 0}`);
+  if (!fresh && kept?.path === chosen.path && kept.side === chosen.side) return;
+  const patch = await ask(`/api/git/patch/${chosen.side}?path=${encodeURIComponent(chosen.path)}`);
   const now = gitSelected(ws);
   if (now?.path !== chosen.path || now.side !== chosen.side) return;
-  ws.git.patch = { ...patch, staged };
+  ws.git.patch = { ...patch, side: chosen.side };
 }
 
 // The commits a push would send and those behind, when the branch has an upstream.
@@ -144,6 +145,8 @@ async function gitRemote(ws) {
 // What the git screen shows, read again.
 async function gitReload(ws) {
   await gitStatus(ws);
+  if (!ws.git.repo) return;
+  await railRead(ws);
   await gitPatch(ws, true);
   await gitRemote(ws);
 }
@@ -157,7 +160,11 @@ async function gitRefresh(ws, { all, paths, git }) {
   if (!gitShown(ws)) return;
   const chosen = gitSelected(ws);
   await gitPatch(ws, all || git || paths.includes(chosen?.path));
-  if (all || git) await gitRemote(ws);
+  if (all || git) {
+    await railRead(ws);
+    await gitRemote(ws);
+  }
+  if (all || git || changeTouched(ws, paths)) await changeRead(ws, true);
 }
 
 function gitTone(ws, path) {
@@ -187,26 +194,28 @@ function gitFileMarks(ws, file) {
 
 // ---- The screen ----
 
-// Shows the git screen over the tree and the reader, or gives them back as they were.
-async function gitScreen(ws) {
-  if (gitShown(ws)) {
-    gitLeave(ws);
-    return;
-  }
-  if (!ws.git.repo) throw new Refusal('the workspace is in no git repo');
-  await gitEnter(ws);
-}
-
-async function gitEnter(ws) {
+// Shows the git view in place of the tree and the reader, its keys in the railroad; shown already, it stays as it is.
+async function gitShow(ws) {
+  if (gitShown(ws)) return;
   ws.git.before = ws.focus === 'bar' ? 'tree' : ws.focus;
   keepScroll(ws);
   ws.git.scrolled = document.querySelector('.ws-tree')?.scrollTop ?? 0;
   ws.screen = 'git';
-  ws.focus = 'git';
+  ws.focus = 'rail';
   await gitReload(ws);
+  await changeRead(ws, true);
 }
 
+// Shows staging, on the open end of the workspace's own checkout, wherever the user was.
+async function gitStaging(ws) {
+  await gitShow(ws);
+  if (!ws.git.repo) throw new Refusal('the workspace is in no git repo');
+  railToOwn(ws);
+}
+
+// Gives the tree and the reader back as they were.
 function gitLeave(ws) {
+  if (!gitShown(ws)) return;
   ws.screen = null;
   ws.focus = ws.git.before;
   ws.git.restore = ws.git.scrolled;
@@ -232,10 +241,19 @@ async function gitSide(ws, { side, path }) {
   await gitPatch(ws, false);
 }
 
+// The keys go left: from the staged list to the unstaged one, and from there to the railroad.
+async function gitLeft(ws) {
+  if (ws.git.side === 'staged' && ws.git.cursor.unstaged !== null) {
+    await gitSide(ws, { side: 'unstaged' });
+    return;
+  }
+  railBack(ws);
+}
+
 // Moves the file selected across, from unstaged to staged or back; outside the git screen, stages the file open when it
 // has changes not staged, or unstages it when all its changes are staged. The cursor stays on the place the file left.
 async function gitStage(ws, args) {
-  const here = gitShown(ws) && !args.path;
+  const here = gitShown(ws) && railOnOwn(ws) && !args.path;
   let path = args.path ?? ws.current?.path ?? null;
   if (here) path = gitSelected(ws)?.path ?? null;
   const file = ws.git.byPath.get(path);
@@ -279,12 +297,9 @@ async function gitDiff(ws) {
   const side = file.unstaged ? 'unstaged' : 'staged';
   ws.git.side = side;
   ws.git.cursor[side] = file.path;
-  if (gitShown(ws)) {
-    ws.focus = 'git';
-    await gitPatch(ws, false);
-    return;
-  }
-  await gitEnter(ws);
+  await gitStaging(ws);
+  ws.focus = 'git';
+  await gitPatch(ws, false);
 }
 
 function gitScroll(ws, direction) {
@@ -300,7 +315,7 @@ async function gitMessage(ws, { message }) {
     ws.git.message = message;
     return;
   }
-  if (!gitShown(ws)) await gitScreen(ws);
+  await gitStaging(ws);
   ws.focus = 'message';
 }
 
@@ -325,14 +340,14 @@ async function gitCommit(ws) {
     await gitMessage(ws, {});
     throw new Refusal('a commit needs a message');
   }
-  if (!gitShown(ws)) await gitScreen(ws);
+  await gitStaging(ws);
   await gitSay(ws, 'commit', () => ask('/api/git/commit', { message: ws.git.message }));
   ws.git.message = '';
   ws.focus = 'git';
 }
 
 async function gitPush(ws) {
-  if (!gitShown(ws)) await gitScreen(ws);
+  await gitShow(ws);
   await gitSay(ws, 'push', () => ask('/api/git/push', {}));
 }
 
@@ -375,35 +390,38 @@ function gitProblem(problem) {
   return 'This file is gone from disk.';
 }
 
-function gitDiffBody(ws) {
-  const patch = ws.git.patch;
-  if (!gitSelected(ws)) return html`<p class="ws-empty">Nothing is uncommitted.</p>`;
+// A patch's lines as the diff draws them, or why it has none; nothing while there is no patch yet.
+function gitPatchBody(patch) {
   if (!patch) return nothing;
   if (patch.problem) return html`<p class="ws-empty">${gitProblem(patch.problem)}</p>`;
   if (patch.lines.length === 0) return html`<p class="ws-empty">No line of this file changed.</p>`;
   return readerCode(gitRuns(patch), readerIsMarkdown(patch.path));
 }
 
-function gitDiffArea(ws) {
-  const chosen = gitSelected(ws);
-  let title = 'Diff';
-  let where = '';
-  if (chosen) {
-    title = chosen.path;
-    where = chosen.side;
-  }
+// The diff's pane, the same for staging and for a change picked from the railroad.
+function gitDiffArea(title, where, body) {
   return html`
     <section class="ws-git-diff" aria-label="Diff">
       <header class="pane-head compact"><h2 class="pane-title">${title}</h2><span class="ws-git-meta">${where}</span></header>
-      <div class="ws-reader" id="git-diff">${gitDiffBody(ws)}</div>
+      <div class="ws-reader" id="git-diff">${body}</div>
     </section>
   `;
 }
 
+function gitStagingDiff(ws) {
+  const chosen = gitSelected(ws);
+  if (!chosen) return gitDiffArea('Diff', '', html`<p class="ws-empty">Nothing is uncommitted.</p>`);
+  return gitDiffArea(chosen.path, chosen.side, gitPatchBody(ws.git.patch));
+}
+
 // ---- The lists, the commit and the remote ----
 
-function gitRow(ws, side, file) {
-  const selected = ws.git.side === side && file.path === ws.git.cursor[side];
+// A file with its state's letter, in any of the view's lists; a click runs pick on it. A path too long for its row is
+// cut in its folder, so the name stays.
+function gitFileRow(file, selected, pick) {
+  const at = file.path.lastIndexOf('/') + 1;
+  let folder = nothing;
+  if (at > 0) folder = html`<span class="git-file-folder">${file.path.slice(0, at)}</span>`;
   return html`
     <li role="none">
       <button
@@ -411,16 +429,19 @@ function gitRow(ws, side, file) {
         type="button"
         role="option"
         tabindex="-1"
+        title=${file.path}
         data-change=${file.state}
         aria-selected=${String(selected)}
-        @click=${() => execute('git.side', { side, path: file.path }, FROM.click)}
-      ><span class="git-file-state">${file.state[0].toUpperCase()}</span><span class="git-file-path">${file.path}</span></button>
+        @click=${() => pick(file)}
+      ><span class="git-file-state">${file.state[0].toUpperCase()}</span><span class="git-file-path">${folder}<span class="git-file-name">${file.path.slice(at)}</span></span></button>
     </li>
   `;
 }
 
 function gitListView(ws, side, title, none) {
   const files = gitFiles(ws, side);
+  const selected = (file) => ws.git.side === side && file.path === ws.git.cursor[side];
+  const pick = (file) => execute('git.side', { side, path: file.path }, FROM.click);
   let cut = nothing;
   if (side === 'unstaged' && ws.git.cut) {
     cut = html`<p class="ws-git-none" role="status">The list stops at its first ${ws.git.files.length} files; the tree colours only these.</p>`;
@@ -428,7 +449,7 @@ function gitListView(ws, side, title, none) {
   return html`
     <section class="ws-git-list" data-side=${side} aria-label=${title} ?data-focus=${!ws.away && ws.git.side === side && ws.focus === 'git'}>
       <header class="pane-head compact"><h2 class="pane-title">${title}</h2><span class="ws-git-meta">${files.length}</span></header>
-      <ol class="ws-git-files" role="listbox" aria-label=${`${title} files`}>${files.map((file) => gitRow(ws, side, file))}</ol>
+      <ol class="ws-git-files" role="listbox" aria-label=${`${title} files`}>${files.map((file) => gitFileRow(file, selected(file), pick))}</ol>
       ${files.length === 0 ? html`<p class="ws-git-none">${none}</p>` : nothing}
       ${cut}
     </section>
@@ -487,10 +508,11 @@ function gitCommitRow(commit) {
   return html`<li class="git-commit"><span class="git-commit-hash">${commit.hash}</span><span class="git-commit-subject">${commit.subject}</span></li>`;
 }
 
-function gitCommits(title, commits, none) {
+// The commits of one side of the upstream; the server lists at most the first of them, and count says how many there are.
+function gitCommits(title, commits, count, none) {
   let body = html`<p class="ws-git-none">${none}</p>`;
   if (commits.length > 0) body = html`<ul class="ws-git-commits">${commits.map(gitCommitRow)}</ul>`;
-  return html`<h3 class="ws-git-heading">${title} <span class="ws-git-meta">${commits.length}</span></h3>${body}`;
+  return html`<h3 class="ws-git-heading">${title} <span class="ws-git-meta">${count}</span></h3>${body}`;
 }
 
 function gitBranch(ws) {
@@ -503,42 +525,70 @@ function gitRemoteView(ws) {
   const { ahead, behind } = ws.git.remote;
   return html`
     <section class="ws-git-remote" aria-label="Remote">
-      <header class="pane-head compact"><h2 class="pane-title">Remote</h2></header>
+      <header class="pane-head compact">
+        <h2 class="pane-title">Remote</h2>
+        <button class="button" type="button" tabindex="-1" @click=${() => execute('git.push', {}, FROM.click)}>Push</button>
+      </header>
       <div class="ws-git-remote-body">
-        <p class="ws-git-branch">${gitBranch(ws)}</p>
-        ${gitCommits('To push', ahead, 'Nothing to push.')}
-        ${behind.length > 0 ? gitCommits('Behind upstream', behind, '') : nothing}
-        <div class="ws-git-push">
-          <button class="button" type="button" tabindex="-1" @click=${() => execute('git.push', {}, FROM.click)}>Push</button>
-        </div>
         ${gitSaid(ws, 'push')}
+        <p class="ws-git-branch">${gitBranch(ws)}</p>
+        ${gitCommits('To push', ahead, ws.git.ahead, 'Nothing to push.')}
+        ${behind.length > 0 ? gitCommits('Behind upstream', behind, ws.git.behind, '') : nothing}
       </div>
     </section>
   `;
 }
 
-function gitScreenView(ws) {
+function gitStagingView(ws) {
   return html`
-    <div class="ws-git-view">
+    <div class="ws-git-staging">
       ${gitListView(ws, 'unstaged', 'Unstaged', 'Nothing to stage.')}
       ${gitToggleView(ws)}
       ${gitListView(ws, 'staged', 'Staged', 'Nothing is staged.')}
       ${gitCommitView(ws)}
-      ${gitDiffArea(ws)}
-      ${gitRemoteView(ws)}
+      ${gitStagingDiff(ws)}
     </div>
   `;
 }
 
-// The keys type into the message while it has them and leave it once they go; the cursor's row stays in view; a diff
-// newly shown starts at its first change; and the tree comes back where it was scrolled.
+function gitScreenView(ws) {
+  if (!ws.git.repo) return html`<p class="ws-empty">This folder is in no git repo.</p>`;
+  return html`
+    <div class="ws-git-view">
+      ${railView(ws)}
+      ${gitRemoteView(ws)}
+      ${railOnOwn(ws) ? gitStagingView(ws) : changeView(ws)}
+    </div>
+  `;
+}
+
+// The keys type into the message while it has them and leave it once they go; the row the cursor moved to comes into
+// view; a diff newly shown starts at its first change; and the tree comes back where it was scrolled.
 function gitPainted(host) {
   const input = host.querySelector('#git-message');
   if (input && workspace.focus === 'message' && document.activeElement !== input) input.focus();
   if (input && workspace.focus !== 'message' && document.activeElement === input) input.blur();
-  host.querySelector('.row.git-file[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  railPainted(host);
+  gitPaintedFile(host);
   gitPaintedDiff(host);
   gitPaintedBack(host);
+}
+
+// The file last brought into view: only a move of the cursor scrolls, never files that changed around it.
+let gitFileSeen = null;
+
+function gitPaintedFile(host) {
+  const row = host.querySelector('.row.git-file[aria-selected="true"]');
+  const seen = row?.title ?? null;
+  if (seen === gitFileSeen) return;
+  gitFileSeen = seen;
+  row?.scrollIntoView({ block: 'nearest' });
+}
+
+// The patch the diff shows, and what it is of.
+function gitPatchShown(ws) {
+  if (railOnOwn(ws)) return { patch: ws.git.patch, of: ws.git.patch?.side };
+  return { patch: ws.change.patch, of: ws.change.key };
 }
 
 // What the diff area showed last, so a diff newly shown starts at its first change, and a refresh leaves its place.
@@ -546,12 +596,12 @@ let gitDiffShown = null;
 
 function gitPaintedDiff(host) {
   const diff = host.querySelector('#git-diff');
-  const patch = workspace.git.patch;
+  const { patch, of } = gitPatchShown(workspace);
   if (!diff || !patch) {
     gitDiffShown = null;
     return;
   }
-  const key = `${patch.path} ${patch.staged}`;
+  const key = `${of} ${patch.path}`;
   if (key === gitDiffShown) return;
   gitDiffShown = key;
   const first = diff.querySelector('.ws-text [data-change]');
@@ -567,8 +617,12 @@ function gitPaintedBack(host) {
   if (tree) tree.scrollTop = back;
 }
 
+// A key that works wherever the keys are in the view, but in the message.
+const gitKeys = (key, command) => ['git', 'rail', 'files'].map((focus) => ({ key, focus, command }));
+
 plugin({
   name: 'git',
+  hosted: ['git.show', 'git.leave'],
   state: {
     repo: false,
     branch: null,
@@ -593,10 +647,12 @@ plugin({
     restore: null,
   },
   commands: [
-    { name: 'git.screen', title: 'Git: show or leave the view', budget: 200, run: gitScreen },
+    { name: 'git.show', title: 'Git: show the view', budget: 200, run: gitShow },
+    { name: 'git.leave', title: 'Git: back to the code', run: gitLeave },
     { name: 'git.down', title: 'Git: next file', budget: 100, run: (ws) => gitMove(ws, 1) },
     { name: 'git.up', title: 'Git: file before', budget: 100, run: (ws) => gitMove(ws, -1) },
     { name: 'git.side', title: 'Git: select a file, or move to the unstaged or the staged list', budget: 100, run: gitSide },
+    { name: 'git.left', title: 'Git: to the list on the left, or the railroad', budget: 100, run: gitLeft },
     { name: 'git.stage', title: 'Git: stage or unstage the file', budget: 200, run: gitStage },
     { name: 'git.open', title: 'Git: read the file selected', budget: 100, run: gitOpenFile },
     { name: 'git.scroll.down', title: 'Git: a page of the diff down', run: (ws) => gitScroll(ws, 1) },
@@ -608,15 +664,15 @@ plugin({
     { name: 'git.diff', title: 'Git: the diff of the file open', budget: 200, run: gitDiff },
   ],
   keys: [
-    { key: 'Ctrl+g', focus: '*', command: 'git.screen' },
-    { key: 'Ctrl+g', focus: 'message', command: 'git.screen' },
-    { key: 'Escape', focus: 'git', command: 'git.screen' },
+    { key: 'Ctrl+g', focus: '*', command: 'git.show', when: (ws) => !gitShown(ws) },
+    { key: 'Ctrl+g', focus: '*', command: 'git.leave', when: gitShown },
+    { key: 'Ctrl+g', focus: 'message', command: 'git.leave' },
     { key: 'j', focus: 'git', command: 'git.down' },
     { key: 'ArrowDown', focus: 'git', command: 'git.down' },
     { key: 'k', focus: 'git', command: 'git.up' },
     { key: 'ArrowUp', focus: 'git', command: 'git.up' },
-    { key: 'h', focus: 'git', command: 'git.side', args: () => ({ side: 'unstaged' }) },
-    { key: 'ArrowLeft', focus: 'git', command: 'git.side', args: () => ({ side: 'unstaged' }) },
+    { key: 'h', focus: 'git', command: 'git.left' },
+    { key: 'ArrowLeft', focus: 'git', command: 'git.left' },
     { key: 'l', focus: 'git', command: 'git.side', args: () => ({ side: 'staged' }) },
     { key: 'ArrowRight', focus: 'git', command: 'git.side', args: () => ({ side: 'staged' }) },
     { key: 's', focus: 'git', command: 'git.stage' },
@@ -624,16 +680,16 @@ plugin({
     { key: 'Enter', focus: 'git', command: 'git.stage' },
     { key: 'Alt+s', focus: '*', command: 'git.stage' },
     { key: 'o', focus: 'git', command: 'git.open' },
-    { key: 'd', focus: 'git', command: 'git.scroll.down' },
-    { key: 'u', focus: 'git', command: 'git.scroll.up' },
+    ...gitKeys('d', 'git.scroll.down'),
+    ...gitKeys('u', 'git.scroll.up'),
     { key: 'Tab', focus: 'git', command: 'git.message' },
-    { key: 'c', focus: 'git', command: 'git.message' },
+    ...gitKeys('c', 'git.message'),
     { key: 'Ctrl+u', focus: 'message', command: 'git.message', args: () => ({ message: '' }) },
     { key: 'Escape', focus: 'message', command: 'git.list' },
-    { key: 'Tab', focus: 'message', command: 'git.list' },
+    { key: 'Tab', focus: 'message', command: 'rail.back' },
     { key: 'Ctrl+Enter', focus: 'message', command: 'git.commit' },
-    { key: 'C', focus: 'git', command: 'git.commit' },
-    { key: 'P', focus: 'git', command: 'git.push' },
+    ...gitKeys('C', 'git.commit'),
+    ...gitKeys('P', 'git.push'),
     { key: 'Alt+d', focus: '*', command: 'git.diff' },
   ],
   views: [{ slot: 'screen', name: 'git', draw: gitScreenView, painted: gitPainted }],

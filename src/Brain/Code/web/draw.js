@@ -18,7 +18,7 @@ import { settingsPage } from '/pages/settings.js';
 import { toolPanelView } from '/components/tool-calls.js';
 import { viewStripView } from '/components/view-strip.js';
 import { workspaceFramesPaint, workspacePaneView } from '/components/workspace-pane.js';
-import { state, draw, conversationOf, selectedSession, sessionInView, viewsShown } from '/state.js';
+import { state, draw, conversationOf, selectedSession, sessionInView, viewsShown, workspaceShown } from '/state.js';
 import { dismissProblem } from '/records.js';
 import { awayNow, keepPanes, toEnd } from '/viewport.js';
 import { framesWanted, layoutOf, showView, toggleBeside } from '/views.js';
@@ -172,9 +172,10 @@ function page() {
   const shown = viewsShown();
   const layout = layoutOf(shown);
   let panel = nothing;
-  if (layout !== 'code') panel = panelView();
+  if (layout !== 'workspace') panel = panelView();
   const beside = layout === 'beside';
-  const folder = shown?.code ? sessionInView().cwd : null;
+  const folder = workspaceShown() ? sessionInView().cwd : null;
+  const pane = state.pane === 'git' ? 'Git' : 'Code';
   return html`
     <div class="code" data-panel=${panel === nothing ? 'none' : 'shown'} data-view=${layout}>
       ${viewStripView(shown, state.settings, { onShow: showView, onBeside: toggleBeside, onStats: toggleStats, onTerminal: openTerminal })}
@@ -191,7 +192,7 @@ function page() {
         ${problemView()}
       </nav>
       <main class="code-main" ?data-focus=${beside && state.focus === 'conversation'}>${mainView()}</main>
-      ${workspacePaneView(folder, state.workspaces.get(folder) ?? null, beside && state.focus === 'workspace')}
+      ${workspacePaneView(pane, folder, state.workspaces.get(folder) ?? null, beside && state.focus === 'workspace')}
       ${panel}
     </div>
     ${explorerView()}

@@ -1,6 +1,6 @@
-// The workspace pane: the folder's code of the session in view, its workspace, which the workspace's own server serves
-// and draws in a frame. brain code draws none of the tree, the reader or git; it only shows the frame, and says why
-// when there is none: the workspace starts, or it could not, or its server stopped.
+// The workspace pane: the folder's code or git of the session in view, its workspace, which the workspace's own server
+// serves and draws in a frame. brain code draws none of the tree, the reader or git; it only shows the frame, and says
+// why when there is none: the workspace starts, or it could not, or its server stopped.
 //
 // Each folder whose workspace was shown keeps its frame while a session runs in it, hidden while another shows, so the
 // file open, the tree and the git pane stay as the user left them, and sessions in the same folder share one. The
@@ -8,13 +8,13 @@
 // place in the page changed: workspaceFramesPaint keeps them in the pane once it is drawn.
 import { html, nothing } from '/lit-html.js';
 
-// What the pane says for the folder in view while its frame does not show: workspace is { url } or { problem }, or
-// null before the workspace was asked for.
-export function workspacePaneView(folder, workspace, focused) {
+// The pane by its name, Code or Git, and what it says for the folder in view while its frame does not show: workspace
+// is { url } or { problem }, or null before the workspace was asked for.
+export function workspacePaneView(name, folder, workspace, focused) {
   let said = nothing;
   if (folder && !workspace) said = html`<div class="quiet"><h2>The workspace starts</h2><p>${folder}</p></div>`;
   if (workspace?.problem) said = html`<div class="quiet"><h2>No workspace</h2><p>${workspace.problem}</p></div>`;
-  return html`<section class="code-workspace" aria-label="Code" ?data-focus=${focused}>${said}</section>`;
+  return html`<section class="code-workspace" aria-label=${name} ?data-focus=${focused}>${said}</section>`;
 }
 
 // Keeps a frame in the pane for each of frames, { folder, url, shown }, and no other: a new folder's frame opens on its

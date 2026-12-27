@@ -426,7 +426,8 @@ public sealed partial class WorkspaceServerTests : IDisposable
     /// The workspace's page over a changed file, in a real browser: the tree colours it and the folder that holds it, the
     /// reader marks its changed line and the place of its removed one, and Alt+d opens the git view on its diff, the file in
     /// place with the removed lines and the added ones, and the tree and the reader out of sight. Ctrl+g gives them back,
-    /// the view stages the file and commits it from the keys, and a markdown file changed on disk then joins the list, its
+    /// and shows the view again with the keys in the railroad, from which Enter takes them to the files; the view stages
+    /// the file and commits it from the keys, and a markdown file changed on disk then joins the list, its
     /// changed paragraph coloured whole in the reader and its heading not. A file deleted from disk stays in the tree and
     /// its diff is its removed lines.
     /// </summary>
@@ -460,6 +461,9 @@ public sealed partial class WorkspaceServerTests : IDisposable
             await window.Until("(!!document.querySelector('#reader')) + ' ' + workspace.focus", "true tree").ConfigureAwait(false);
             await window.Eval("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', ctrlKey: true }))").ConfigureAwait(false);
             await window.Until("document.querySelector('[data-side=\"unstaged\"] .row.git-file[aria-selected=\"true\"] .git-file-path')?.textContent", "src/Fold.cs").ConfigureAwait(false);
+            await window.Until("workspace.focus", "rail").ConfigureAwait(false);
+            await window.Press("Enter", "Enter").ConfigureAwait(false);
+            await window.Until("workspace.focus", "git").ConfigureAwait(false);
             await window.Press("s", "KeyS").ConfigureAwait(false);
             await window.Until("document.querySelector('[data-side=\"staged\"] .row.git-file .git-file-path')?.textContent", "src/Fold.cs").ConfigureAwait(false);
             await window.Until("document.querySelectorAll('[data-side=\"unstaged\"] .row.git-file').length", "0").ConfigureAwait(false);
@@ -474,7 +478,7 @@ public sealed partial class WorkspaceServerTests : IDisposable
             await File.WriteAllTextAsync(Path.Combine(project, "README.md"), "# Lens\n\nRead the code.\n").ConfigureAwait(false);
             await window.Until("document.querySelector('.row.git-file .git-file-path')?.textContent", "README.md").ConfigureAwait(false);
             await window.Press("Escape", "Escape").ConfigureAwait(false);
-            await window.Until("(!!document.querySelector('#reader')) + ' ' + workspace.focus", "true tree").ConfigureAwait(false);
+            await window.Until("workspace.focus", "rail").ConfigureAwait(false);
             await window.Eval("execute('file.open', { path: 'README.md' })").ConfigureAwait(false);
             await window.Until("document.querySelector('#reader .prose p.git-change[data-change=\"changed\"]')?.textContent", "Read the code.").ConfigureAwait(false);
             Assert.Equal("False", await window.Eval("document.querySelector('#reader .prose h3').classList.contains('git-change')").ConfigureAwait(false));
@@ -517,10 +521,10 @@ public sealed partial class WorkspaceServerTests : IDisposable
             await window.Eval("execute('bar.open'); execute('bar.query', { query: 'git' })").ConfigureAwait(false);
             var found = "[...document.querySelectorAll('.ws-bar-item')].find((item) => item.querySelector('.ws-bar-label').textContent === '%s')";
             await window.Until("[...document.querySelectorAll('.ws-bar-label')].map((label) => label.textContent).filter((label) => label === 'git.js' || label === '.gitignore').length", "2").ConfigureAwait(false);
-            Assert.Equal("Git: show or leave the view", await window.Eval("document.querySelector('.ws-bar-label').textContent").ConfigureAwait(false));
+            Assert.Equal("Git: show the view", await window.Eval("document.querySelector('.ws-bar-label').textContent").ConfigureAwait(false));
             Assert.Equal("True", await window.Eval("(() => { const labels = [...document.querySelectorAll('.ws-bar-label')].map((label) => label.textContent); const last = labels.findLastIndex((label) => label.startsWith('Git:')); return last >= 3 && labels.indexOf('git.js') > last && labels.indexOf('.gitignore') > last; })()").ConfigureAwait(false));
-            await window.Until(found.Replace("%s", "Git: show or leave the view") + "?.querySelector('kbd').textContent", "Ctrl+g").ConfigureAwait(false);
-            await window.Eval(found.Replace("%s", "Git: show or leave the view") + ".click()").ConfigureAwait(false);
+            await window.Until(found.Replace("%s", "Git: show the view") + "?.querySelector('kbd').textContent", "Ctrl+g").ConfigureAwait(false);
+            await window.Eval(found.Replace("%s", "Git: show the view") + ".click()").ConfigureAwait(false);
             await window.Until("workspace.screen", "git").ConfigureAwait(false);
             await window.Eval("(async () => { await execute('file.open', { path: 'README.md' }); await execute('git.diff'); })()").ConfigureAwait(false);
             await window.Until("document.querySelector('#git-diff .ws-text [data-change=\"added\"]')?.textContent.length > 100", "true").ConfigureAwait(false);

@@ -74,7 +74,7 @@ public sealed class WorkspaceGitTests : IDisposable
     {
         File.WriteAllText(Path.Combine(repo, "src", "Fold.cs"), "one\nTWO\nfour\nfive\n");
 
-        var patch = Git(repo).Patch("src/Fold.cs", false);
+        var patch = Git(repo).UnstagedPatch("src/Fold.cs");
 
         Assert.Null(patch.Problem);
         Assert.Equal(["same one", "removed two", "removed three", "added TWO", "same four", "added five"], Lines(patch));
@@ -88,8 +88,33 @@ public sealed class WorkspaceGitTests : IDisposable
         git.Stage("src/Fold.cs");
         File.WriteAllText(Path.Combine(repo, "src", "Fold.cs"), "one\nTWO\nthree\nFOUR\n");
 
-        Assert.Equal(["same one", "removed two", "added TWO", "same three", "same four"], Lines(git.Patch("src/Fold.cs", true)));
-        Assert.Equal(["same one", "same TWO", "same three", "removed four", "added FOUR"], Lines(git.Patch("src/Fold.cs", false)));
+        Assert.Equal(["same one", "removed two", "added TWO", "same three", "same four"], Lines(git.StagedPatch("src/Fold.cs")));
+        Assert.Equal(["same one", "same TWO", "same three", "removed four", "added FOUR"], Lines(git.UnstagedPatch("src/Fold.cs")));
+    }
+
+    [Fact]
+    public void TheUncommittedPatchIsWhatIsStagedAndWhatIsNotAsOne()
+    {
+        var git = Git(repo);
+        File.WriteAllText(Path.Combine(repo, "src", "Fold.cs"), "one\nTWO\nthree\nfour\n");
+        git.Stage("src/Fold.cs");
+        File.WriteAllText(Path.Combine(repo, "src", "Fold.cs"), "one\nTWO\nthree\nFOUR\n");
+
+        Assert.Equal(
+            ["same one", "removed two", "added TWO", "same three", "removed four", "added FOUR"],
+            Lines(git.UncommittedPatch("src/Fold.cs")));
+    }
+
+    /// <summary>A worktree inside the checkout is no file of it, so the view offers nothing of it to stage.</summary>
+    [Fact]
+    public void AWorktreeInsideTheCheckoutIsNoFileToStage()
+    {
+        TempBrain.Git(repo, "worktree", "add", "-q", "-b", "inside", Path.Combine(repo, "trees", "inside"));
+        File.WriteAllText(Path.Combine(repo, "notes.txt"), "loose\n");
+
+        var file = Assert.Single(Git(repo).Status().Files);
+
+        Assert.Equal("notes.txt", file.Path);
     }
 
     [Fact]
@@ -99,8 +124,8 @@ public sealed class WorkspaceGitTests : IDisposable
         File.Delete(Path.Combine(repo, "src", "Old.cs"));
         var git = Git(repo);
 
-        Assert.Equal(["added loose", "added ends"], Lines(git.Patch("notes.txt", false)));
-        Assert.Equal(["removed gone"], Lines(git.Patch("src/Old.cs", false)));
+        Assert.Equal(["added loose", "added ends"], Lines(git.UnstagedPatch("notes.txt")));
+        Assert.Equal(["removed gone"], Lines(git.UnstagedPatch("src/Old.cs")));
     }
 
     [Fact]
@@ -108,7 +133,7 @@ public sealed class WorkspaceGitTests : IDisposable
     {
         File.WriteAllBytes(Path.Combine(repo, "pic.png"), [0, 1, 2, 0, 255]);
 
-        var patch = Git(repo).Patch("pic.png", false);
+        var patch = Git(repo).UnstagedPatch("pic.png");
 
         Assert.Equal("binary", patch.Problem);
         Assert.Empty(patch.Lines);
@@ -121,8 +146,8 @@ public sealed class WorkspaceGitTests : IDisposable
         File.WriteAllText(Path.Combine(repo, "big.txt"), new string('y', 2 * 1024 * 1024 + 1) + "\n");
         var git = Git(repo);
 
-        var tracked = git.Patch("src/Fold.cs", false);
-        var untracked = git.Patch("big.txt", false);
+        var tracked = git.UnstagedPatch("src/Fold.cs");
+        var untracked = git.UnstagedPatch("big.txt");
 
         Assert.Equal(("too large", 0), (tracked.Problem, tracked.Lines.Count));
         Assert.Equal(("too large", 0), (untracked.Problem, untracked.Lines.Count));
@@ -281,8 +306,8 @@ public sealed class WorkspaceGitTests : IDisposable
         var git = Git(repo);
 
         Assert.Single(git.Diff("src/Fold.cs").Hunks);
-        git.Patch("src/Fold.cs", false);
-        git.Patch("src/Fold.cs", true);
+        git.UnstagedPatch("src/Fold.cs");
+        git.StagedPatch("src/Fold.cs");
         git.Status();
 
         Assert.Equal(written, File.GetLastWriteTimeUtc(index));

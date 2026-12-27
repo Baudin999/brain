@@ -28,16 +28,19 @@ export const state = {
   // The page in view: a session's, the page of every open question, or the settings.
   page: 'session',
   // Which kinds of the second flow the conversation draws, how the agents panel draws, and whether the conversation and
-  // the code show side by side, whether the statistics panel shows and whether it sums the session, 'together', or breaks it
-  // up by agent, 'apart', as the server keeps them.
+  // the workspace show side by side, whether the statistics panel shows and whether it sums the session, 'together', or
+  // breaks it up by agent, 'apart', as the server keeps them.
   settings: { tools: true, brain: true, agents: 'flow', beside: false, stats: false, totals: 'together' },
-  // The tab in view while the two are not side by side: 'conversation' or 'code', the workspace of the session's folder.
+  // The tab in view while the two are not side by side: 'conversation', or 'code' or 'git', the two views the workspace
+  // of the session's folder draws in its frame.
   view: 'conversation',
+  // Which of the workspace's two views its frame draws, 'code' or 'git': what stands beside the conversation.
+  pane: 'code',
   // The workspace of each folder that showed one, by the folder: { url } its frame opens on, with ready once its frame
   // said it takes runs, or { problem }.
   workspaces: new Map(),
-  // The runs of commands the user started that wait for their folder's frame to be ready: each { folder, command, args }.
-  runs: [],
+  // The commands that wait for their folder's frame to be ready: each { folder, command, args }.
+  waiting: [],
   // The commands whose run the user started and the server has not numbered yet, each as its session's id and its own.
   starting: new Set(),
   // Where the keys are: 'conversation', brain code's own, or 'workspace', the frame of the workspace in view.
@@ -105,12 +108,19 @@ export function sessionInView() {
   return selectedSession();
 }
 
-// What shows of the session in view, { conversation, code }, or null with none in view: both side by side, else the
-// tab's.
+// What shows of the session in view, { conversation, code, git }, or null with none in view: side by side the
+// conversation and one of the workspace's two views, else the tab's.
 export function viewsShown() {
   if (!sessionInView()) return null;
-  if (state.settings.beside) return { conversation: true, code: true };
-  return { conversation: state.view === 'conversation', code: state.view === 'code' };
+  const { view, pane } = state;
+  if (state.settings.beside) return { conversation: true, code: pane === 'code', git: pane === 'git' };
+  return { conversation: view === 'conversation', code: view === 'code', git: view === 'git' };
+}
+
+// Whether the frame of the session's workspace shows, with its code or with git.
+export function workspaceShown() {
+  const shown = viewsShown();
+  return shown !== null && (shown.code || shown.git);
 }
 
 // The key of the conversation in view, or null when the open agent shows the view of its kind.

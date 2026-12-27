@@ -53,15 +53,15 @@ public sealed partial class CodeServerTests
         {
             await window.Until("document.querySelector('.code-new') !== null", "true").ConfigureAwait(false);
             await Send(HttpMethod.Post, "/api/key/start", Json(new { agent = "brain", cwd = project }), key: Key()).ConfigureAwait(false);
-            await window.Until("document.querySelectorAll('.strip .tab.vertical').length", "5").ConfigureAwait(false);
+            await window.Until("document.querySelectorAll('.strip .tab.vertical').length", "6").ConfigureAwait(false);
 
             await window.Eval(AltKey("w", "KeyW")).ConfigureAwait(false);
-            await window.Until("document.querySelector('.code').dataset.view", "code").ConfigureAwait(false);
+            await window.Until("document.querySelector('.code').dataset.view", "workspace").ConfigureAwait(false);
             await window.Until("document.querySelector('.code-workspace iframe')?.dataset.folder", project).ConfigureAwait(false);
             var origin = Assert.Single(workspaces).Server.Origin;
             await window.Until($"document.querySelector('.code-workspace iframe').src.startsWith('{origin}/')", "true").ConfigureAwait(false);
             Assert.True(await WorkspaceListed().ConfigureAwait(false), "the workspace in the frame listed no folder");
-            await window.Until("[...document.querySelectorAll('.strip .tab.vertical')].map((tab) => tab.getAttribute('aria-current')).join()", "false,true,,,").ConfigureAwait(false);
+            await window.Until("[...document.querySelectorAll('.strip .tab.vertical')].map((tab) => tab.getAttribute('aria-current')).join()", "false,true,false,,,").ConfigureAwait(false);
 
             await window.Eval(AltKey("v", "KeyV")).ConfigureAwait(false);
             await window.Until("document.querySelector('.code').dataset.view", "beside").ConfigureAwait(false);
@@ -80,6 +80,73 @@ public sealed partial class CodeServerTests
         {
             await window.DisposeAsync().ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Git in a real browser: Alt+G shows it in a tab of its own, drawn by the same frame as the code, and side by side
+    /// shows it beside the conversation in place of the code. Ctrl+G inside the frame goes back to the code, and the tabs
+    /// follow it.
+    /// </summary>
+    [WindowFact]
+    public async Task GitIsATabOfItsOwnInTheSameFrameAndTheTabsFollowCtrlG()
+    {
+        TempBrain.CommitAll(project);
+        const string Current = "[...document.querySelectorAll('.strip .tab.vertical')].slice(0, 3).map((tab) => tab.getAttribute('aria-current')).join()";
+        var window = await Headless.Open(windows[0], Path.Combine(brain.Root, "chromium")).ConfigureAwait(false);
+        try
+        {
+            await window.Until("document.querySelector('.code-new') !== null", "true").ConfigureAwait(false);
+            await StartSession().ConfigureAwait(false);
+            await window.Until("document.querySelectorAll('.strip .tab.vertical').length", "6").ConfigureAwait(false);
+
+            await window.Eval(AltKey("g", "KeyG")).ConfigureAwait(false);
+            await window.Until("document.querySelector('.code').dataset.view + ' ' + document.querySelector('.code-workspace').getAttribute('aria-label')", "workspace Git").ConfigureAwait(false);
+            await window.Until(Current, "false,false,true").ConfigureAwait(false);
+            Assert.True(await WorkspaceLogged("git.show").ConfigureAwait(false), "the frame was not told to show git");
+            Assert.Equal("1", await window.Eval("document.querySelectorAll('.code-workspace iframe').length").ConfigureAwait(false));
+
+            await window.Press("g", "KeyG", modifiers: 2).ConfigureAwait(false);
+            await window.Until(Current, "false,true,false").ConfigureAwait(false);
+            await window.Press("g", "KeyG", modifiers: 2).ConfigureAwait(false);
+            await window.Until(Current, "false,false,true").ConfigureAwait(false);
+
+            await window.Eval(AltKey("v", "KeyV")).ConfigureAwait(false);
+            await window.Until("document.querySelector('.code').dataset.view", "beside").ConfigureAwait(false);
+            await window.Until(Current, "true,false,true").ConfigureAwait(false);
+            await window.Eval(AltKey("w", "KeyW")).ConfigureAwait(false);
+            await window.Until(Current, "true,true,false").ConfigureAwait(false);
+
+            Assert.Single(workspaces);
+            Assert.True(window.Exceptions.Count == 0, string.Join('\n', window.Exceptions));
+        }
+        finally
+        {
+            await window.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// brain code's server records the branches of its project while it serves: one deleted then has the time it was seen
+    /// to go, in the record its workspaces read.
+    /// </summary>
+    [Fact]
+    public async Task TheServerRecordsABranchDeletedWhileItServes()
+    {
+        var repo = Path.Combine(brain.Root, "repo");
+        Directory.CreateDirectory(repo);
+        TempBrain.CommitAll(repo);
+        TempBrain.Git(repo, "branch", "spike");
+        using var serves = Server(repo);
+        using var ends = new CancellationTokenSource();
+        var served = serves.Serve(ends.Token);
+        var record = new RepoRecord(brain.Home, Path.Combine(repo, ".git"));
+        Assert.True(SpinWait.SpinUntil(() => record.Read().Branches.Any((one) => one.Name == "spike"), Wait), "the branch was not recorded");
+
+        TempBrain.Git(repo, "branch", "-q", "-D", "spike");
+
+        Assert.True(SpinWait.SpinUntil(() => record.Read().Branches.Any((one) => one is { Name: "spike", DeletedAt: not null }), Wait), "the deletion was not recorded");
+        await ends.CancelAsync().ConfigureAwait(true);
+        await served.ConfigureAwait(true);
     }
 
     /// <summary>
