@@ -31,6 +31,8 @@ tests/Brain.Tests/   xUnit tests; temp dirs only, never the real graph
 tests/run.sh         the gate
 tests/drill.sh       the wipe drill: clones this repo, installs it into temp dirs, checks the result
 tests/hooks.sh       the hooks' tests
+tests/smoke.sh       runs a published binary on a machine without .NET; model.sh downloads the model it ranks with
+.github/workflows/   the runners: brain and each connector as Native AOT on Linux and macOS
 install.sh           the bootstrap of a checkout: checks what building needs, builds the installer and opens it
 scripts/             dotnet-guard.sh: every dotnet call, through ~/.config/brain/guard when a machine has one;
                      build.sh: the JIT build of the CLI into cache/publish, for development and the gate;

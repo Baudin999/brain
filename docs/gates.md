@@ -39,6 +39,27 @@ outlives the command. When `${XDG_CONFIG_HOME:-~/.config}/brain/guard` is execut
 `guard dotnet <args>` instead, so a machine can pin or lock its builds without this repo knowing. The install links
 that file from `BRAIN_HOME/harness/guard` (see [install.md](install.md)).
 
+## The runners
+
+GitHub Actions builds brain and each connector on the public mirror, https://github.com/Baudin999/brain, for Linux x64
+and macOS arm64, since Native AOT cannot compile for another operating system. Every push that a workflow covers runs
+it:
+
+- `brain.yml` runs on every push: the gate above, then the CLI.
+- `gmail.yml` and `slack.yml` each run when their connector, its tests or what it builds on changes: the connector's
+  tests, then its binary.
+
+All three call `build.yml`, which holds the steps they share. It runs the check, publishes the program as Native AOT and
+uploads it as the artifact `<name>-linux-x64` or `<name>-osx-arm64`, a tar.gz. A second job deletes .NET from a fresh
+runner and runs that binary with `tests/smoke.sh`, which fails when .NET is still there. For brain it ranks by meaning
+and by words, so ONNX Runtime and SQLite load, stages a write that leaves the graph as it was, and starts `brain serve`.
+For a connector it lists its tools as an MCP client does. `tests/model.sh` downloads the embedding model first, at the
+hashes brain pins.
+
+A new connector needs a workflow of its own: copy `slack.yml` and change its name, its paths, its project and its tests.
+
+The workflows run nowhere but on GitHub: Forgejo reads the same folder, and there each job's condition skips it.
+
 ## How work lands
 
 A builder builds in its own worktree under `.claude/worktrees/<name>`, on a branch from the default branch. It commits

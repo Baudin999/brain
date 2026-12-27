@@ -1,0 +1,89 @@
+# The steps every program of this repo shares: on Linux x64 and macOS arm64 it runs the program's check, publishes the
+# program as Native AOT, uploads it as an artifact, and runs it in a second job that has no .NET. brain.yml and one
+# workflow per connector call it, and nothing else starts it.
+name: build
+
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: The published binary's name, which its artifacts carry too
+        type: string
+        required: true
+      project:
+        description: The project to publish
+        type: string
+        required: true
+      check:
+        description: The commands that must pass before the publish
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix: &platforms
+        include:
+          - { platform: linux-x64, runner: ubuntu-24.04 }
+          - { platform: osx-arm64, runner: macos-26 }
+    name: build ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # In a folder of its own, since a newer SDK the runner has would build in its place.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          dotnet-version: 10.0.x
+      - name: check
+        run: ${{ inputs.check }}
+      - name: publish Native AOT
+        run: |
+          scripts/dotnet-guard.sh publish "${{ inputs.project }}" -c Release -o cache/aot --use-current-runtime --self-contained true -p:PublishAot=true --nologo
+          rm -rf cache/aot/*.dbg cache/aot/*.dSYM
+          ls -l cache/aot
+          # A tar keeps the binary executable, which an artifact of loose files does not.
+          tar -C cache/aot -czf "$RUNNER_TEMP/${{ inputs.name }}-${{ matrix.platform }}.tar.gz" .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.name }}-${{ matrix.platform }}
+          path: ${{ runner.temp }}/${{ inputs.name }}-${{ matrix.platform }}.tar.gz
+          if-no-files-found: error
+
+  smoke:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix: *platforms
+    name: smoke ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.name }}-${{ matrix.platform }}
+          path: ${{ runner.temp }}
+      - name: take .NET off the runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/lib/dotnet /usr/local/share/dotnet /etc/dotnet "$HOME/.dotnet"
+          sudo rm -f /usr/bin/dotnet /usr/local/bin/dotnet
+      - name: smoke
+        run: |
+          mkdir "$RUNNER_TEMP/publish"
+          tar -C "$RUNNER_TEMP/publish" -xzf "$RUNNER_TEMP/${{ inputs.name }}-${{ matrix.platform }}.tar.gz"
+          env -u DOTNET_ROOT tests/smoke.sh "$RUNNER_TEMP/publish/${{ inputs.name }}"

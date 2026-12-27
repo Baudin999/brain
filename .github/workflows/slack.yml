@@ -1,0 +1,32 @@
+# The Slack connector: its own tests, then its binary. It runs when the connector or what it builds on changes.
+name: slack
+
+on:
+  push:
+    paths:
+      - src/plugins/slack/**
+      - tests/Slack.Tests/**
+      - src/PluginKit/**
+      - Directory.Build.*
+      - scripts/dotnet-guard.sh
+      - tests/smoke.sh
+      - .github/workflows/build.yml
+      - .github/workflows/slack.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  slack:
+    # Only on GitHub: Forgejo, which mirrors to it, reads this folder too.
+    if: github.server_url == 'https://github.com'
+    uses: ./.github/workflows/build.yml
+    with:
+      name: brain-slack
+      project: src/plugins/slack/Slack.csproj
+      check: scripts/dotnet-guard.sh test tests/Slack.Tests/Slack.Tests.csproj --nologo

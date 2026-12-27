@@ -1,0 +1,27 @@
+# brain: the whole gate, then the CLI. The gate covers the installer, the connectors and the harness as well, so every
+# push runs it.
+name: brain
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  brain:
+    # Only on GitHub: Forgejo, which mirrors to it, reads this folder too.
+    if: github.server_url == 'https://github.com'
+    uses: ./.github/workflows/build.yml
+    with:
+      name: brain
+      project: src/Brain/Brain.csproj
+      check: |
+        command -v shellcheck || brew install shellcheck
+        tests/model.sh cache/model
+        tests/run.sh

@@ -1,0 +1,32 @@
+# The Gmail connector: its own tests, then its binary. It runs when the connector or what it builds on changes.
+name: gmail
+
+on:
+  push:
+    paths:
+      - src/plugins/gmail/**
+      - tests/Gmail.Tests/**
+      - src/PluginKit/**
+      - Directory.Build.*
+      - scripts/dotnet-guard.sh
+      - tests/smoke.sh
+      - .github/workflows/build.yml
+      - .github/workflows/gmail.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gmail:
+    # Only on GitHub: Forgejo, which mirrors to it, reads this folder too.
+    if: github.server_url == 'https://github.com'
+    uses: ./.github/workflows/build.yml
+    with:
+      name: brain-gmail
+      project: src/plugins/gmail/Gmail.csproj
+      check: scripts/dotnet-guard.sh test tests/Gmail.Tests/Gmail.Tests.csproj --nologo

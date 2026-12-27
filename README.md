@@ -25,8 +25,9 @@ reads each node you add or rewrite.
 `brain stats` counts what brain spent and what it gave back.
 
 **Platforms.** Linux, and WSL with or without systemd. On Windows, clone and install inside WSL and run claude from
-there; the installers stop on Windows itself. macOS is a work in progress: brain is built and tested on Linux and no
-part of it has run on a Mac.
+there; the installers stop on Windows itself. macOS is a work in progress. On every push, [GitHub's
+runners](docs/gates.md#the-runners) run brain's whole gate on Apple silicon as on Linux, an install into temp dirs
+included, and then run the native binary on a Mac without .NET. Nobody has used brain on a Mac day to day yet.
 
 **Prerequisites.** bash, git, jq, the claude CLI, the [.NET 10 SDK](https://dotnet.microsoft.com/download) to build the
 CLI, and a Chromium-family browser for brain's window. The installers check for them first and name each one missing.
