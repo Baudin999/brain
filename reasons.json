@@ -2133,11 +2133,11 @@
       "id": "0000279",
       "check": "lcom4",
       "symbol": "brain::Brain.Workspace.Pty",
-      "fingerprint": "41ddfa5325b74a144a85b791a19e39cb803572fb0b67c6af642f1de098228578",
+      "fingerprint": "276094a639cb81a27c1fa9d81919fde5d78e3754d8d52795070ef3012b467c13",
       "value": 5,
       "resolution": {
-        "reason": "Pty is the few libc calls .NET lacks for a pseudo-terminal, each a static wrapper over one master fd or one pid, with no state, so lcom4 counts each call that shares no private helper as a job; they are one job, the terminal\u0027s system interface. This change lets Wait give the exit code waitpid already reads, which the chain needs when its shell ends.",
-        "fingerprint": "41ddfa5325b74a144a85b791a19e39cb803572fb0b67c6af642f1de098228578",
+        "reason": "Pty is the few libc calls .NET lacks for a pseudo-terminal, each a static wrapper over one master fd or one pid, with no state, so lcom4 counts each call that shares no private helper as a job; they are one job, the terminal\u0027s system interface. This change adds macOS\u0027s values of the same calls.",
+        "fingerprint": "276094a639cb81a27c1fa9d81919fde5d78e3754d8d52795070ef3012b467c13",
         "value": 5
       }
     },

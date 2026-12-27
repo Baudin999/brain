@@ -4,7 +4,7 @@ using Microsoft.Win32.SafeHandles;
 namespace Brain.Workspace;
 
 /// <summary>
-/// A pseudo-terminal from libc, Linux only, since .NET offers none: its master, which the server reads and writes, and a
+/// A pseudo-terminal from libc, on Linux and macOS, since .NET offers none: its master, which the server reads and writes, and a
 /// program started on its other side as the leader of a session of its own, with that side as its controlling terminal
 /// and as its stdin, stdout and stderr. The master closes on exec, so no other child of the server holds it. The program
 /// starts with every signal at its default, as a terminal emulator starts its shell, since .NET ignores SIGPIPE. The
@@ -15,18 +15,29 @@ internal static unsafe partial class Pty
 {
     private const string Libc = "libc";
     private const int ReadWrite = 0x2;
-    private const int NoControllingTerminal = 0x100;
-    private const int CloseOnExec = 0x80000;
-    private const nuint SetWindowSize = 0x5414;
     private const short SignalDefaults = 0x04;
     private const short SignalMask = 0x08;
-    private const short NewSession = 0x80;
     private const int Hangup = 1;
     private const int Kill = 9;
     private const int Interrupted = 4;
 
-    /// <summary>Room for glibc's posix_spawnattr_t, 336 bytes on x86-64, its file actions, 80, and a sigset_t, 128.</summary>
+    /// <summary>
+    /// Room for glibc's posix_spawnattr_t, 336 bytes on x86-64, its file actions, 80, and a sigset_t, 128. macOS needs
+    /// less: a pointer for each of the first two, and 4 bytes.
+    /// </summary>
     private const int Room = 1024;
+
+    // The flags whose values the two systems' headers give apart.
+    private static readonly int NoControllingTerminal = OperatingSystem.IsMacOS() ? 0x20000 : 0x100;
+    private static readonly int CloseOnExec = OperatingSystem.IsMacOS() ? 0x1000000 : 0x80000;
+    private static readonly nuint SetWindowSize = OperatingSystem.IsMacOS() ? 0x80087467 : 0x5414u;
+    private static readonly short NewSession = OperatingSystem.IsMacOS() ? (short)0x400 : (short)0x80;
+
+    /// <summary>
+    /// ioctl takes its third argument as a variadic one. Everywhere but on an Apple silicon Mac that is passed as any
+    /// other; there it goes on the stack, never in a register.
+    /// </summary>
+    private static readonly bool VariadicOnStack = OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
 
     /// <summary>
     /// Starts <paramref name="argv"/>, found on PATH, in <paramref name="folder"/> with <paramref name="environment"/> on
@@ -34,9 +45,9 @@ internal static unsafe partial class Pty
     /// </summary>
     public static (SafeFileHandle Master, int Pid) Start(IReadOnlyList<string> argv, string folder, IReadOnlyList<string> environment, int columns, int rows)
     {
-        if (!OperatingSystem.IsLinux())
+        if (!OperatingSystem.IsLinux() && !OperatingSystem.IsMacOS())
         {
-            throw new BrainException("a terminal needs Linux for now");
+            throw new BrainException("a terminal needs Linux or macOS");
         }
 
         var master = new SafeFileHandle(Opened(OpenMaster(ReadWrite | NoControllingTerminal | CloseOnExec), "posix_openpt"), ownsHandle: true);
@@ -44,8 +55,11 @@ internal static unsafe partial class Pty
         {
             Check(GrantPt(master), "grantpt");
             Check(UnlockPt(master), "unlockpt");
+            // macOS gives the terminal a size only while its other side is open, so it stays open here until the program has it.
+            var side = SideOf(master);
+            using var held = new SafeFileHandle(Opened(Open(side, ReadWrite | NoControllingTerminal | CloseOnExec), "open " + side), ownsHandle: true);
             Resize(master, columns, rows);
-            var pid = Spawn(argv, folder, environment, SideOf(master));
+            var pid = Spawn(argv, folder, environment, side);
             return (master, pid);
         }
         catch
@@ -59,12 +73,18 @@ internal static unsafe partial class Pty
     public static void Resize(SafeFileHandle master, int columns, int rows)
     {
         var size = new WindowSize((ushort)rows, (ushort)columns, 0, 0);
+        if (VariadicOnStack)
+        {
+            Check(SetSizeOnStack(master, SetWindowSize, 0, 0, 0, 0, 0, 0, ref size), "ioctl TIOCSWINSZ");
+            return;
+        }
+
         Check(SetSize(master, SetWindowSize, ref size), "ioctl TIOCSWINSZ");
     }
 
     /// <summary>
     /// Reads what the program wrote into <paramref name="buffer"/>: how much, or 0 once the program's side closed, which
-    /// Linux reads as EIO.
+    /// Linux reads as EIO and macOS as the end.
     /// </summary>
     public static int Read(SafeFileHandle master, Span<byte> buffer)
     {
@@ -139,7 +159,7 @@ internal static unsafe partial class Pty
         return (status >> 8) & 0xff;
     }
 
-    /// <summary>The path of the terminal's other side, as /dev/pts/3.</summary>
+    /// <summary>The path of the terminal's other side, as /dev/pts/3, or /dev/ttys003 on macOS.</summary>
     private static string SideOf(SafeFileHandle master)
     {
         var name = stackalloc byte[256];
@@ -166,7 +186,7 @@ internal static unsafe partial class Pty
             Spawned(SetDefaults(attributes, signals), "posix_spawnattr_setsigdefault");
             _ = EmptySet(signals);
             Spawned(SetMask(attributes, signals), "posix_spawnattr_setsigmask");
-            Spawned(SetFlags(attributes, NewSession | SignalDefaults | SignalMask), "posix_spawnattr_setflags");
+            Spawned(SetFlags(attributes, (short)(NewSession | SignalDefaults | SignalMask)), "posix_spawnattr_setflags");
             Spawned(AddChdir(actions, folder), "posix_spawn_file_actions_addchdir_np");
             Spawned(AddOpen(actions, 0, side, ReadWrite, 0), "posix_spawn_file_actions_addopen");
             Spawned(AddDup(actions, 0, 1), "posix_spawn_file_actions_adddup2");
@@ -243,6 +263,10 @@ internal static unsafe partial class Pty
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
     private static partial int OpenMaster(int flags);
 
+    [LibraryImport(Libc, EntryPoint = "open", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
+    private static partial int Open(string path, int flags);
+
     [LibraryImport(Libc, EntryPoint = "grantpt", SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
     private static partial int GrantPt(SafeFileHandle master);
@@ -258,6 +282,11 @@ internal static unsafe partial class Pty
     [LibraryImport(Libc, EntryPoint = "ioctl", SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
     private static partial int SetSize(SafeFileHandle master, nuint request, ref WindowSize size);
+
+    /// <summary>The same ioctl with the six registers left after its two named arguments filled, so <paramref name="size"/> goes on the stack.</summary>
+    [LibraryImport(Libc, EntryPoint = "ioctl", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
+    private static partial int SetSizeOnStack(SafeFileHandle master, nuint request, nint x2, nint x3, nint x4, nint x5, nint x6, nint x7, ref WindowSize size);
 
     [LibraryImport(Libc, EntryPoint = "read", SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
