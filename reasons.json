@@ -1385,11 +1385,11 @@
       "id": "0000182",
       "check": "lcom4",
       "symbol": "brain::Brain.Serving.WebCalls",
-      "fingerprint": "ce3a315aed66aa0fc270909dca2c515b1aaf45fdc6772b979ebe1df358c577d6",
+      "fingerprint": "1d045415e238d9cefba282178d504274336c817a461080004ce36ccd6eedf737",
       "value": 2,
       "resolution": {
-        "reason": "WebCalls is the HTTP every server of brain speaks, as one boundary: answering a request with its headers and refusals, and reading its body. Read and Body share no field with the senders because the class has none; splitting the reading from the answering would give each server two imports for one wire. This change adds Sending, the one sender that answers a view or refuses it with a status, which Reading now calls.",
-        "fingerprint": "ce3a315aed66aa0fc270909dca2c515b1aaf45fdc6772b979ebe1df358c577d6",
+        "reason": "WebCalls is the HTTP every server of brain speaks, as one boundary: answering a request with its headers and refusals, and reading its body. Read and Body share no field with the senders because the class has none; splitting the reading from the answering would give each server two imports for one wire. Prune added Sending, the one sender that answers a view or refuses it with a status, which Reading calls. The code is as it was when this was last answered; only the wrap of Sending\u0027s summary moved.",
+        "fingerprint": "1d045415e238d9cefba282178d504274336c817a461080004ce36ccd6eedf737",
         "value": 2
       }
     },

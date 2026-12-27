@@ -7,10 +7,10 @@ using Brain.Serving;
 namespace Brain.Tests;
 
 /// <summary>
-/// The Prune tab's calls: one scope's queue, which runs the first time the window asks for it, the user's keeps, and the
-/// talk with the open agent about each candidate. Only an armed window changes anything. The talk keeps what was said
-/// per candidate, so a new agent on the same candidate starts from the earlier talk, and starting an agent on another
-/// candidate stops the idle one.
+/// The Prune tab's calls: one scope's queue, which runs the first time the window asks for it, the user's keeps, and
+/// the talk with the open agent about each candidate. Only an armed window changes anything. The talk keeps what was
+/// said per candidate, so a new agent on the same candidate starts from the earlier talk, and starting an agent on
+/// another candidate stops the idle one.
 /// </summary>
 public sealed partial class ReviewServerTests
 {
@@ -102,9 +102,9 @@ public sealed partial class ReviewServerTests
 
     /// <summary>
     /// The page in a real headless Chromium: on All it asks for one scope; focused on one, the queue lists each
-    /// candidate with its algorithm as a chip, and the main pane holds the candidate with its reason above its title and
-    /// the talk beside it. / opens the reading pane in the talk's place, Esc brings the talk back, a node opened from
-    /// the search reads beside the candidate, and the next Esc closes it.
+    /// candidate with its algorithm as a chip, and the main pane holds the candidate with its reason above its title
+    /// and the talk beside it. / opens the reading pane in the talk's place, Esc brings the talk back, a node opened
+    /// from the search reads beside the candidate, and the next Esc closes it.
     /// </summary>
     [WindowFact]
     public async Task PrunesPageHoldsTheCandidateAndItsTalkAndTheSearchTakesTheTalksPlace()
@@ -143,6 +143,165 @@ public sealed partial class ReviewServerTests
             Assert.Empty(window.Exceptions);
         }).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// The focus moves from global to personal before a keep in global is answered. The keep happened and the toast says
+    /// so, but personal keeps its own queue, and where the user stopped in it stays its own candidate.
+    /// </summary>
+    [WindowFact]
+    public async Task AKeepAnsweredAfterTheFocusMovedLeavesTheNewScopesQueueAlone()
+    {
+        TempBrain.CommitAll(brain.Home);
+        brain.WriteNode("global", "tea", "kind: information\nsubjects: [test]\nborn: 2026-10-01\n", "Tea is brewed hot");
+        brain.WriteNode("personal", "chair", "kind: information\nsubjects: [test]\nborn: 2026-10-01\n", "The chair is low");
+        new PruneQueue(brain.Env(TextReader.Null, TextWriter.Null, TextWriter.Null), "personal", Algorithms.All).Run(time.GetUtcNow());
+        await InWindow(async window =>
+        {
+            time.Advance(WindowKeys.Arming);
+            await window.Eval(HoldAnswers("/api/prune/keep", "global")).ConfigureAwait(false);
+            await window.Eval("showInbox(':prune')").ConfigureAwait(false);
+            await window.Eval("setFocus('global')").ConfigureAwait(false);
+            await window.Until(PruneTitle, "Tea is brewed hot").ConfigureAwait(false);
+            await window.Eval("new Promise((done) => setTimeout(done, SETTLE_MS + 100))").ConfigureAwait(false);
+            await window.Eval("document.getElementById('main').focus()").ConfigureAwait(false);
+            await window.Eval(Press("f", "KeyF")).ConfigureAwait(false);
+            await window.Until("window.heldAnswers.length", "1").ConfigureAwait(false);
+
+            await window.Eval("setFocus('personal')").ConfigureAwait(false);
+            await window.Until(PruneTitle, "The chair is low").ConfigureAwait(false);
+            await window.Eval("window.heldAnswers.forEach((answer) => answer())").ConfigureAwait(false);
+            await window.Until("document.getElementById('toast').textContent", "Kept Tea is brewed hot until prune runs again.").ConfigureAwait(false);
+
+            Assert.Equal("The chair is low", await window.Eval(PruneQueueTitles).ConfigureAwait(false));
+            Assert.Equal("The chair is low", await window.Eval(PruneTitle).ConfigureAwait(false));
+            Assert.Equal("chair", await window.Eval("localStorage.getItem('brain.prune.at.personal')").ConfigureAwait(false));
+            await window.Eval("setFocus('global')").ConfigureAwait(false);
+            await window.Until(PruneQueueTitles, "Ground cover").ConfigureAwait(false);
+            Assert.Empty(window.Exceptions);
+        }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The focus moves to a scope prune never ran for while global's run is still unanswered: the new scope runs at once
+    /// and lists its own candidate, and global's late answer changes nothing in it.
+    /// </summary>
+    [WindowFact]
+    public async Task AScopeRunsWhileAnotherScopesRunIsUnanswered()
+    {
+        brain.WriteNode("personal", "chair", "kind: information\nsubjects: [test]\nborn: 2026-10-01\n", "The chair is low");
+        await InWindow(async window =>
+        {
+            time.Advance(WindowKeys.Arming);
+            await window.Eval(HoldAnswers("/api/prune/run", "global")).ConfigureAwait(false);
+            await window.Eval("showInbox(':prune')").ConfigureAwait(false);
+            await window.Eval("setFocus('global')").ConfigureAwait(false);
+            await window.Until("window.heldAnswers.length", "1").ConfigureAwait(false);
+
+            await window.Eval("setFocus('personal')").ConfigureAwait(false);
+            await window.Until(PruneTitle, "The chair is low").ConfigureAwait(false);
+            await window.Eval("window.heldAnswers.forEach((answer) => answer())").ConfigureAwait(false);
+            await window.Eval("new Promise((done) => setTimeout(done, 300))").ConfigureAwait(false);
+
+            Assert.Equal("The chair is low", await window.Eval(PruneQueueTitles).ConfigureAwait(false));
+            await window.Eval("setFocus('global')").ConfigureAwait(false);
+            await window.Until(PruneQueueTitles, "Ground cover").ConfigureAwait(false);
+            Assert.Empty(window.Exceptions);
+        }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// A window still arming refuses global's run, and the focus moves to personal, which already ran, before the run is
+    /// asked again. No run is asked for personal, so its keep for now holds.
+    /// </summary>
+    [WindowFact]
+    public async Task ARunAWindowRefusedWhileArmingIsNeverAskedForTheScopeTheFocusMovedTo()
+    {
+        brain.WriteNode("personal", "chair", "kind: information\nsubjects: [test]\nborn: 2026-10-01\n", "The chair is low");
+        var personal = new PruneQueue(brain.Env(TextReader.Null, TextWriter.Null, TextWriter.Null), "personal", Algorithms.All);
+        personal.Run(time.GetUtcNow());
+        personal.Keep("chair", PruneKeep.ForNow);
+        await InWindow(async window =>
+        {
+            await window.Eval(HoldAnswers("/api/prune/run", "nowhere")).ConfigureAwait(false);
+            await window.Eval("showInbox(':prune')").ConfigureAwait(false);
+            await window.Eval("setFocus('global')").ConfigureAwait(false);
+            await window.Until("window.answered.join()", "global 425").ConfigureAwait(false);
+
+            await window.Eval("setFocus('personal')").ConfigureAwait(false);
+            time.Advance(WindowKeys.Arming);
+            await window.Until("document.querySelector('#main h2').textContent", "Nothing to prune in personal").ConfigureAwait(false);
+            await window.Eval("new Promise((done) => setTimeout(done, 3000))").ConfigureAwait(false);
+
+            Assert.Equal("global 425", await window.Eval("window.answered.join()").ConfigureAwait(false));
+            Assert.Equal(1, personal.Now().KeptForNow);
+            await window.Eval("setFocus('global')").ConfigureAwait(false);
+            await window.Until(PruneQueueTitles, "Ground cover").ConfigureAwait(false);
+            Assert.Empty(window.Exceptions);
+        }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Personal and global each hold a candidate named tea, and global's is still being read when the focus moves to
+    /// personal. Its late answer never takes the place of personal's.
+    /// </summary>
+    [WindowFact]
+    public async Task ACandidateReadLateNeverShowsUnderAnotherScopesCandidateOfTheSameName()
+    {
+        brain.WriteNode("global", "tea", "kind: information\nsubjects: [test]\nborn: 2026-10-01\n", "Tea is brewed hot");
+        brain.WriteNode("personal", "tea", "kind: information\nsubjects: [test]\nborn: 2026-10-01\n", "The user drinks tea");
+        await InWindow(async window =>
+        {
+            time.Advance(WindowKeys.Arming);
+            await window.Eval("""
+                (() => {
+                  const real = window.fetch;
+                  window.heldAnswers = [];
+                  window.fetch = async (url, options) => {
+                    const answer = await real(url, options);
+                    if (url === '/api/node?ref=global%3Atea') await new Promise((done) => window.heldAnswers.push(done));
+                    return answer;
+                  };
+                })()
+                """).ConfigureAwait(false);
+            await window.Eval("showInbox(':prune')").ConfigureAwait(false);
+            await window.Eval("setFocus('global')").ConfigureAwait(false);
+            await window.Until("window.heldAnswers.length > 0", "true").ConfigureAwait(false);
+
+            await window.Eval("setFocus('personal')").ConfigureAwait(false);
+            await window.Until(PruneTitle, "The user drinks tea").ConfigureAwait(false);
+            await window.Eval("window.heldAnswers.forEach((answer) => answer())").ConfigureAwait(false);
+            await window.Eval("new Promise((done) => setTimeout(done, 300))").ConfigureAwait(false);
+
+            Assert.Equal("The user drinks tea", await window.Eval(PruneTitle).ConfigureAwait(false));
+            Assert.Empty(window.Exceptions);
+        }).ConfigureAwait(false);
+    }
+
+    /// <summary>The title of the candidate in view.</summary>
+    private const string PruneTitle = "document.querySelector('.prune-read .doc-title')?.textContent ?? ''";
+
+    /// <summary>The titles the queue lists, in order.</summary>
+    private const string PruneQueueTitles = "[...document.querySelectorAll('#queue .queue-title')].map((row) => row.textContent).join('|')";
+
+    /// <summary>
+    /// Has the page note each answer to a post to <paramref name="path"/> in answered, as its scope and status, and hold
+    /// those for <paramref name="scope"/> back in heldAnswers until the test calls them. brain serve has done the work.
+    /// </summary>
+    private static string HoldAnswers(string path, string scope) => $$"""
+        (() => {
+          const real = window.fetch;
+          window.answered = [];
+          window.heldAnswers = [];
+          window.fetch = async (url, options) => {
+            const answer = await real(url, options);
+            if (url !== '{{path}}') return answer;
+            const asked = JSON.parse(options.body).scope;
+            window.answered.push(`${asked} ${answer.status}`);
+            if (asked === '{{scope}}') await new Promise((done) => window.heldAnswers.push(done));
+            return answer;
+          };
+        })()
+        """;
 
     /// <summary>How the talk beside the candidate is displayed: flex while it is open, none while the search holds its place.</summary>
     private const string TalkDisplay = "getComputedStyle(document.querySelector('.prune-talk')).display";

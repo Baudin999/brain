@@ -1,9 +1,9 @@
 namespace Brain;
 
 /// <summary>
-/// Where one scope keeps one kind of its things outside <c>graph/</c>: its name, as a conversation's ref starts with it,
-/// its kind, the folder, the repo that holds the folder and that an agent for the scope works in, the project's or the
-/// data repo, and why it cannot hold them when it cannot.
+/// Where one scope keeps one kind of its things outside <c>graph/</c>: its name, as a conversation's ref starts with
+/// it, its kind, the folder, the repo that holds the folder and that an agent for the scope works in, the project's or
+/// the data repo, and why it cannot hold them when it cannot.
 /// </summary>
 internal sealed record ScopePlace(string Name, string Kind, string Dir, string Repo, string? Problem);
 

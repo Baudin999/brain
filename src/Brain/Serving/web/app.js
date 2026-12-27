@@ -160,9 +160,9 @@ function icon(svg) {
 // searchPath is the call the search box asks while the inbox is shown, /api/search when it names none, and onHits() runs
 // whenever the hits change while it is shown. openHit(ref) reads a hit the user opens beside the inbox's own work, in
 // place of the node's page, and focused() runs each time the project focus changes. view() returns the main pane as a
-// lit-html template, in place of
-// render(main): it renders into a host of the inbox's own that the main pane holds, so what lit-html drew stays on the
-// host while other views fill the main pane, and the next render only changes what changed.
+// lit-html template, in place of render(main): it renders into a host of the inbox's own that the main pane holds, so
+// what lit-html drew stays on the host while other views fill the main pane, and the next render only changes what
+// changed.
 const registered = [];
 
 function registerInbox(inbox) {

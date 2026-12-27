@@ -142,8 +142,8 @@ internal static class WebCalls
         Sending(response, HttpStatusCode.NotFound, view, type);
 
     /// <summary>
-    /// Sends what <paramref name="view"/> makes, or <paramref name="refused"/> with the refusal when it refuses. A failure
-    /// is no refusal: it goes on to <see cref="Answer"/>, which answers 500 and records it.
+    /// Sends what <paramref name="view"/> makes, or <paramref name="refused"/> with the refusal when it refuses. A
+    /// failure is no refusal: it goes on to <see cref="Answer"/>, which answers 500 and records it.
     /// </summary>
     public static void Sending<T>(HttpListenerResponse response, HttpStatusCode refused, Func<T> view, JsonTypeInfo<T> type)
     {

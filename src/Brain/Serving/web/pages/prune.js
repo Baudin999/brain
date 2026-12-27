@@ -13,8 +13,8 @@
 // Every write it stages waits for the user's yes in node review. The queue and where the user stopped stay too: brain
 // serve keeps the queue each run made, and the window keeps the candidate in view per scope.
 //
-// A keep is the user's decision, committed in the scope by brain serve. Keep for now takes the candidate out until prune
-// runs again for the scope; keep, don't nag, until the months the scope sets have passed. A keep waits until the
+// A keep is the user's decision, committed in the scope by brain serve. Keep for now takes the candidate out until
+// prune runs again for the scope; keep, don't nag, until the months the scope sets have passed. A keep waits until the
 // candidate was in view long enough to be read, as an answer does.
 //
 // Keys: j and k step through the queue, f keeps for now, d keeps and doesn't nag, i or Alt+A moves into the talk, where
@@ -39,7 +39,8 @@ const ARMED_MS = 2500;
 // { slug, view, drawn }, and beside a node read beside it from the search, { view, drawn }: each is drawn once, so a
 // redraw while the agent streams leaves what the user reads and selects in place. talks holds each candidate's talk by
 // slug: { view, draft, busy, following, atEnd, scrolled, drawn }, drawn holding each finished phase as it was drawn.
-// busy holds while a run or a keep is in flight.
+// busy holds each scope with a run or a keep in flight, so one scope never waits for another's. The focus can move
+// while a call is in flight, so an answer is taken only while its scope is still the one in view.
 const prune = {
   scope: null,
   queue: null,
@@ -49,7 +50,7 @@ const prune = {
   node: null,
   beside: null,
   talks: new Map(),
-  busy: false,
+  busy: new Set(),
 };
 
 // ---- The queue ----
@@ -67,6 +68,7 @@ async function loadScope() {
     prune.scope = scope;
     prune.queue = null;
     prune.error = null;
+    prune.at = null;
     prune.node = null;
     prune.beside = null;
     prune.talks = new Map();
@@ -92,15 +94,12 @@ async function loadScope() {
 // Runs prune again for the scope: every keep for now ends, and the queue is what the algorithms pick now.
 async function run() {
   const scope = prune.scope;
-  if (scope === null || prune.busy) return;
-  prune.busy = true;
+  if (scope === null || busy()) return;
+  prune.busy.add(scope);
   try {
-    const { ok, status, body } = await call('/api/prune/run', { method: 'POST', body: JSON.stringify({ scope }) });
-    if (prune.scope !== scope) return;
-    if (status === 425) {
-      setTimeout(run, ARMED_MS);
-      return;
-    }
+    const answer = await askRun(scope);
+    if (answer === null || prune.scope !== scope) return;
+    const { ok, body } = answer;
     if (!ok) {
       prune.error = body.error;
       return;
@@ -108,9 +107,24 @@ async function run() {
     if (body.notCommitted) toast(`The keeps are not committed: ${body.notCommitted}`);
     took(body);
   } finally {
-    prune.busy = false;
+    prune.busy.delete(scope);
     redraw();
   }
+}
+
+// Asks brain serve to run prune for the scope, and again while the window is still arming; null once the focus left the
+// scope, since a run nobody looks at would end its keeps for now.
+async function askRun(scope) {
+  while (prune.scope === scope) {
+    const answer = await call('/api/prune/run', { method: 'POST', body: JSON.stringify({ scope }) });
+    if (answer.status !== 425) return answer;
+    await new Promise((done) => setTimeout(done, ARMED_MS));
+  }
+  return null;
+}
+
+function busy() {
+  return prune.busy.has(prune.scope);
 }
 
 // Takes the queue brain serve sent, and keeps the candidate in view: the one the user stopped on, while it waits, else
@@ -160,10 +174,11 @@ function step(delta) {
 
 // Reads the candidate in full; the one already drawn stays in view until it comes.
 async function loadNode(slug) {
+  const scope = prune.scope;
   const one = candidates().find((candidate) => candidate.slug === slug);
   if (prune.node?.slug !== slug) prune.node = { slug, view: null, drawn: null };
   const { ok, body } = await call(`/api/node?ref=${encodeURIComponent(one.ref)}`);
-  if (prune.node?.slug !== slug) return;
+  if (prune.scope !== scope || prune.node?.slug !== slug) return;
   const view = ok ? body : { error: body.error };
   prune.node = { slug, view, drawn: view.error ? null : doc(view) };
   redraw();
@@ -190,24 +205,25 @@ function rememberAt(slug) {
 
 async function keep(mode) {
   const one = current();
-  if (!one || prune.busy || state.inbox !== PRUNE || state.view !== 'review') return;
+  if (!one || busy() || state.inbox !== PRUNE || state.view !== 'review') return;
   if (performance.now() - prune.shownAt < SETTLE_MS) {
     toast('This node just came into view. Read it, then keep it.');
     return;
   }
-  prune.busy = true;
+  const scope = prune.scope;
+  prune.busy.add(scope);
   redraw();
   try {
-    const { ok, body } = await call('/api/prune/keep', { method: 'POST', body: JSON.stringify({ scope: prune.scope, slug: one.slug, mode }) });
+    const { ok, body } = await call('/api/prune/keep', { method: 'POST', body: JSON.stringify({ scope, slug: one.slug, mode }) });
     if (!ok) {
       toast(body.error);
       return;
     }
     if (body.notCommitted) toast(`Kept, but not committed: ${body.notCommitted}`);
     else toast(mode === FOR_NOW ? `Kept ${title(one)} until prune runs again.` : `Kept ${title(one)}; it comes back in ${body.nagMonths} months.`);
-    took(body);
+    if (prune.scope === scope) took(body);
   } finally {
-    prune.busy = false;
+    prune.busy.delete(scope);
     redraw();
   }
 }
@@ -299,14 +315,14 @@ function intoTalk() {
 
 // A node opened from the search reads beside the candidate, as two documents; the candidate stays in view.
 async function openHit(ref) {
-  const slug = prune.at;
+  const { scope, at: slug } = prune;
   if (slug === null) return;
   const { ok, body } = await call(`/api/node?ref=${encodeURIComponent(ref)}`);
   if (!ok) {
     toast(body.error);
     return;
   }
-  if (prune.at !== slug) return;
+  if (prune.scope !== scope || prune.at !== slug) return;
   prune.beside = { view: body, drawn: doc(body, { ref: false }) };
   redraw();
 }
@@ -342,7 +358,7 @@ function pruneList() {
     ${head}
     <p class="queue-empty prune-ran">
       Ran ${ago(prune.queue.ran)}
-      <button class="link subtle" ?disabled=${prune.busy} title="Run prune again: every keep for now ends, and the queue is what needs a look now" @click=${run}>Run again</button>
+      <button class="link subtle" ?disabled=${busy()} title="Run prune again: every keep for now ends, and the queue is what needs a look now" @click=${run}>Run again</button>
     </p>
     ${list.length
       ? html`
@@ -437,8 +453,8 @@ function keepBar(one) {
   return html`
     <div class="answer">
       <div class="answer-bar">
-        <button class="button" ?disabled=${prune.busy} title="Out of the queue until prune runs again for ${prune.scope}" @click=${() => keep(FOR_NOW)}>Keep for now<kbd>F</kbd></button>
-        <button class="button" ?disabled=${prune.busy} title="Out of the queue for ${months} months" @click=${() => keep(DONT_NAG)}>Keep, don't nag for ${months} months<kbd>D</kbd></button>
+        <button class="button" ?disabled=${busy()} title="Out of the queue until prune runs again for ${prune.scope}" @click=${() => keep(FOR_NOW)}>Keep for now<kbd>F</kbd></button>
+        <button class="button" ?disabled=${busy()} title="Out of the queue for ${months} months" @click=${() => keep(DONT_NAG)}>Keep, don't nag for ${months} months<kbd>D</kbd></button>
         <span class="spacer"></span>
         ${list.length > 1 ? html`<span class="answer-note">${list.indexOf(one) + 1} of ${list.length}</span>` : nothing}
       </div>

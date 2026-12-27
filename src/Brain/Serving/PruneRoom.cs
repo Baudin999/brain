@@ -127,8 +127,8 @@ internal sealed class PruneRoom(BrainEnv env, TimeProvider time)
     }
 
     /// <summary>
-    /// What the agent reads before the user's first words about a candidate: what prune is, the scope and its truth, the
-    /// candidate's file with the reason it was picked, and what was said about it before.
+    /// What the agent reads before the user's first words about a candidate: what prune is, the scope and its truth,
+    /// the candidate's file with the reason it was picked, and what was said about it before.
     /// </summary>
     public static string Seed(ScopePlace place, string reference, string file, string reason, IReadOnlyList<Phase> before, string words)
     {
@@ -176,9 +176,9 @@ internal sealed class PruneRoom(BrainEnv env, TimeProvider time)
     }
 
     /// <summary>
-    /// Takes out every agent of another candidate than <paramref name="reference"/> that neither answers nor has anything
-    /// running under it, for the caller to stop outside the gate. One that ended answers nothing and runs nothing, so it
-    /// is taken out too.
+    /// Takes out every agent of another candidate than <paramref name="reference"/> that neither answers nor has
+    /// anything running under it, for the caller to stop outside the gate. One that ended answers nothing and runs
+    /// nothing, so it is taken out too.
     /// </summary>
     private List<OpenAgent> TakeIdle(string reference)
     {

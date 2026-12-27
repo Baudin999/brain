@@ -880,8 +880,8 @@ internal sealed class ReviewServer(
     }
 
     /// <summary>
-    /// The Prune tab's calls, after <c>/api/prune</c>: its queue and a candidate's talk to read, and from an armed window
-    /// of this origin a run, a keep, or the user's words to the agent.
+    /// The Prune tab's calls, after <c>/api/prune</c>: its queue and a candidate's talk to read, and from an armed
+    /// window of this origin a run, a keep, or the user's words to the agent.
     /// </summary>
     // navarone: 0000340
     private void Prune(HttpListenerRequest request, HttpListenerResponse response, string token, string call)

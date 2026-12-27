@@ -18,13 +18,13 @@ open before it.
 
 [`brain maintenance`](cli.md#brain-maintenance) opens brain maintenance's window, a second application on the same
 `brain serve`, titled "brain maintenance", for what is not daily work: Dreams, the Installer, Ask again, Evidence,
-Usage, Settings and the Stylebook. brain ui keeps Home, node review, conversations, Answered, Prune and the sources' inboxes,
-Navarone's included. There is one maintenance window: a new one closes the maintenance window open before it, and no
-window of brain ui or brain code, and opening brain ui closes no maintenance window. Ask again there has brain ui's
-window run every source again, over its event stream; with no brain window open, brain ui asks every source when it
-opens. The Installer starts the installer as `./install.sh` does from the checkout this brain was published from, in
-the background, its output in the data repo's `cache/installer.log`; a brain a package put on the machine has no
-checkout, and the page says so.
+Usage, Settings and the Stylebook. brain ui keeps Home, node review, conversations, Answered, Prune and the sources'
+inboxes, Navarone's included. There is one maintenance window: a new one closes the maintenance window open before it,
+and no window of brain ui or brain code, and opening brain ui closes no maintenance window. Ask again there has brain
+ui's window run every source again, over its event stream; with no brain window open, brain ui asks every source when it
+opens. The Installer starts the installer as `./install.sh` does from the checkout this brain was published from, in the
+background, its output in the data repo's `cache/installer.log`; a brain a package put on the machine has no checkout,
+and the page says so.
 
 `brain ui --restart` asks a running `brain serve` to restart, and the installer runs it. It treats brain maintenance's
 window as brain ui's, each on its own page. When a window is open, the old server hands it on: it writes a fresh launch
@@ -80,9 +80,9 @@ node a forget or a merge touches. A node's change wraps at 120 characters.
 ### The inbox strip
 
 The window filters on two axes, each picked in one place. The inbox is the first. A thin strip down the window's left
-edge lists Home, node review, conversations, Answered, Prune and one inbox per source in `sources.tsv`, and Chat at its far
-end, each label turned to read upward, each with how much waits in it. brain code's window draws its
-strip with the same component. `Ctrl+P` shows node review, and `H` and `L` step through the inboxes.
+edge lists Home, node review, conversations, Answered, Prune and one inbox per source in `sources.tsv`, and Chat at its
+far end, each label turned to read upward, each with how much waits in it. brain code's window draws its strip with the
+same component. `Ctrl+P` shows node review, and `H` and `L` step through the inboxes.
 
 The window opens on the last inbox you opened, kept across a reload and a restart like the focus, and on Home when none
 is remembered; a write or a question arriving never changes it. In brain maintenance's window Evidence, Usage, Settings
@@ -414,10 +414,11 @@ graph door refuses a session that names the chat calls or the registry, so a cha
 
 ## The registry and the keeper
 
-brain serve keeps a registry of every agent it runs, in its memory only and never on disk, by tab: each tab's chat,
-each conversation's live sitting, each prune candidate's agent and each model a running dream asks, with its model, effort and start, and what runs
-under it: the agents it sent, from Claude Code's task events, and the processes it started. The window asks for it
-every 3 seconds and marks each tab with a live agent `live` in the strip, as an inbox shows its count.
+brain serve keeps a registry of every agent it runs, in its memory only and never on disk, by tab: each tab's chat, each
+conversation's live sitting, each prune candidate's agent and each model a running dream asks, with its model, effort
+and start, and what runs under it: the agents it sent, from Claude Code's task events, and the processes it started. The
+window asks for it every 3 seconds and marks each tab with a live agent `live` in the strip, as an inbox shows its
+count.
 
 Every `claude` brain starts, an open agent or an ask such as the judge's or a dream's, goes through one door, which
 starts it under `brain keep-agent`, a keeper that brain runs and you never do. Once claude ends, once brain stops it,

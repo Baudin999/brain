@@ -4,17 +4,17 @@ namespace Brain.Pruning;
 
 /// <summary>
 /// One scope's prune as it stands: when it last ran, the candidates still waiting in the order that run put them, how
-/// many nodes the user's keeps hold out, how long a don't nag lasts in this scope, and why the last keep is not committed
-/// when it is not.
+/// many nodes the user's keeps hold out, how long a don't nag lasts in this scope, and why the last keep is not
+/// committed when it is not.
 /// </summary>
 internal sealed record PruneState(string Scope, DateTimeOffset? Ran, IReadOnlyList<Candidate> Candidates, int KeptForNow, int NotNagged, int NagMonths, string? NotCommitted = null);
 
 /// <summary>
 /// The queue of one scope's prune. A run asks every algorithm for the scope's candidates and keeps their order in the
 /// data repo's gitignored <c>cache/prune/&lt;scope&gt;/queue.txt</c>, so the user continues where he stopped; that is
-/// working state, not a decision, and a lost cache only means prune runs again. A run ends every keep for now. The queue
-/// shows each candidate of the last run that the algorithms still pick and no keep holds, so a node fixed since falls
-/// out. A keep is the user's decision and is committed in the scope through <see cref="Keeps"/>.
+/// working state, not a decision, and a lost cache only means prune runs again. A run ends every keep for now. The
+/// queue shows each candidate of the last run that the algorithms still pick and no keep holds, so a node fixed since
+/// falls out. A keep is the user's decision and is committed in the scope through <see cref="Keeps"/>.
 /// </summary>
 internal sealed class PruneQueue
 {

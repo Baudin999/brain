@@ -4,9 +4,10 @@ namespace Brain.Serving;
 
 /// <summary>
 /// The registry of every agent brain serve runs, in its memory only and never on disk, keyed by the window's tab: each
-/// tab's chat, each conversation's live sitting, each prune candidate's agent and each model a running dream asks, with what runs under each. The
-/// window marks every tab that has one. Everything in it is a descendant of brain serve, since every claude starts
-/// through <see cref="ClaudeRuns"/>, so after brain serve stops there is nothing left to list.
+/// tab's chat, each conversation's live sitting, each prune candidate's agent and each model a running dream asks, with
+/// what runs under each. The window marks every tab that has one. Everything in it is a descendant of brain serve,
+/// since every claude starts through <see cref="ClaudeRuns"/>, so after brain serve stops there is nothing left to
+/// list.
 /// </summary>
 internal static class AgentRegistry
 {

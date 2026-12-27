@@ -20,8 +20,8 @@ internal sealed record PruneKeep(string Slug, string Mode, DateOnly Kept, DateOn
 /// <summary>
 /// The keeps of one scope's prune: the user's decisions, so they are committed in the scope, in <c>keeps.tsv</c> of its
 /// prune folder, a project's in its <c>docs/brain/prune</c>, personal's and global's in the data repo's
-/// <c>prune/personal</c> and <c>prune/global</c>. A line is a slug, its mode, the day it was kept and, for don't nag, the
-/// day it comes back.
+/// <c>prune/personal</c> and <c>prune/global</c>. A line is a slug, its mode, the day it was kept and, for don't nag,
+/// the day it comes back.
 /// </summary>
 internal static class Keeps
 {
@@ -61,8 +61,8 @@ internal static class Keeps
     }
 
     /// <summary>
-    /// Writes the scope's keeps and commits the file alone in the scope's repo with <paramref name="message"/>. Returns why
-    /// it is not committed, or null when it is or nothing changed.
+    /// Writes the scope's keeps and commits the file alone in the scope's repo with <paramref name="message"/>. Returns
+    /// why it is not committed, or null when it is or nothing changed.
     /// </summary>
     public static string? Save(ScopePlace place, IReadOnlyList<PruneKeep> keeps, string message)
     {
