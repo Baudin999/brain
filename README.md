@@ -8,20 +8,23 @@ what you decided and the reasons, kept as plain markdown files in git, in a repo
 argue with it and correct it. Git keeps every old version.
 
 brain also changes how Claude Code works with you. Once installed, every session starts as brain's **open agent**. It
-talks with you, knows you from the graph and works in ideas and decisions. It never writes code itself. When you decide
-what to build, it sends **closed agents**: a builder that builds in its own git worktree, and a validator that reviews
-the work adversarially and lands it only when it is good.
+talks with you, knows you from the graph and works in ideas and decisions. Writing code is not its job, and a hook
+refuses [the ways it knows](#what-the-hooks-refuse). When you decide what to build, it sends **closed agents**: a
+builder that builds in its own git worktree, and a validator that reviews the work adversarially and lands it only when
+it is good.
 
-Nothing enters the graph behind your back. Every write waits for your yes in **brain's window**, where you read it in
-full, with every node it touches, and answer yes, no, or no with what to change.
+Every node write waits for your yes in **brain's window**, where you read it in full, with every node it touches, and
+answer yes, no, or no with what to change. `brain link`, `brain unlink` and a `brain update` of `--subjects` alone
+change existing nodes and land at once.
 
 **Status.** brain is a beta under active development. Expect rough edges and changes.
 
 **Cost.** brain costs Claude usage. The shipped settings default to Opus, and every graph write calls a Sonnet judge.
 `brain stats` counts what brain spent and what it gave back.
 
-**Platforms.** Linux, macOS with its stock bash 3.2, and WSL, with or without systemd. On Windows, clone and install
-inside WSL and run claude from there; the installers stop on Windows itself.
+**Platforms.** Linux, and WSL with or without systemd. On Windows, clone and install inside WSL and run claude from
+there; the installers stop on Windows itself. macOS is a work in progress: brain is built and tested on Linux and no
+part of it has run on a Mac.
 
 **Prerequisites.** bash, git, jq, the claude CLI, the [.NET 10 SDK](https://dotnet.microsoft.com/download) to build the
 CLI, and a Chromium-family browser for brain's window. The installers check for them first and name each one missing.
@@ -54,7 +57,7 @@ any file you edited since. It never touches your data repo.
 ### Install
 
 ```
-git clone <tool remote> ~/Projects/brain
+git clone https://github.com/Baudin999/brain.git ~/Projects/brain
 ~/Projects/brain/install.sh
 ```
 
@@ -132,11 +135,21 @@ Before you ever see a write, deterministic rules and a Sonnet judge have checked
 needs a why, and the judge refuses a duplicate or a contradiction of what the graph already holds. Whether it belongs in
 your memory is still your call. Every answer stays under Answered for 2 days, where it can be undone.
 
-Only the window can answer. A session cannot answer for you, cannot start the window server, and cannot write the graph
-files directly: a hook refuses it. [docs/the-yes.md](docs/the-yes.md) says exactly how this holds and where it stops.
+The answer is given in the window. [What the hooks refuse](#what-the-hooks-refuse) says how sessions are kept from it.
 
 The window's Home is the whole graph drawn as a sky of stars, one cluster per scope and project. Its settings page
 picks the model and effort of every agent, the judge and the dreamer.
+
+### What the hooks refuse
+
+Two hooks hold the line in a session. Both read the text of a tool call, so they stop what they recognise and no more.
+
+- The developer gate refuses the open agent's Edit and Write outside brain's data, `git add`, `commit`, `merge`,
+  `rebase`, `push` and `worktree add` in a project, except commits of the project's graph, and the build commands it
+  knows, such as `dotnet` and `cargo`. Other build tools and a shell redirect pass it.
+- The graph door refuses the direct writes to the graph that it recognises, and the commands that answer for you or
+  start the window server. A script can still write a node file or land a write.
+  [docs/the-yes.md](docs/the-yes.md#who-can-answer) says where this stops.
 
 ### Further reading
 
@@ -202,14 +215,14 @@ travels it and makes it heavier; `lookup` and `walk` record nothing. See [docs/s
 
 ### Writes go through the CLI and wait for the user's yes
 
-- Write the graph only through the `brain` CLI: `add`, `edit`, `update`, `merge`, `forget`. Never edit a node file;
-  `harness/hooks/graph-door.sh` refuses it.
+- Write the graph only through the `brain` CLI: `add`, `edit`, `update`, `merge`, `forget`. Never edit a node file.
+  `harness/hooks/graph-door.sh` refuses the direct writes it recognises, not every one.
 - Every node write passes the free rules and the judge, then is staged and prints a pending id. It has not landed.
 - Run `brain land <id>` alone, as its own command, in the background. It returns the user's answer from brain's
   window: yes, it landed, so commit it; no, let it go; or no with words, so rewrite the node from them and stage it
   again.
 - Never try to land a write another way, never touch brain's window or its server, and never ask for the yes in prose.
-- `brain link` between two existing nodes, and `update --subjects`, land at once.
+- `brain link`, `brain unlink` and an `update` of `--subjects` alone land at once.
 - Commit personal and global writes with `git -C <BRAIN_HOME>`, and a project's with `git -C <repo> add docs/brain` and
   `git -C <repo> commit` as two separate commands, with nothing else staged.
 
@@ -218,9 +231,9 @@ See [docs/the-yes.md](docs/the-yes.md) and [docs/cli.md](docs/cli.md).
 ### The agent modes
 
 - **Open**: the root session, `harness/agents/brain.md`. It talks with the user, holds the overview and never
-  implements; a hook refuses its edits, builds, tests and commits in a project. It sends closed agents, after the
-  `brain-ready` readiness check says READY on the exact brief, with the model and effort the `agents` line of
-  `brain context` names.
+  implements; a hook refuses the edits, builds and git writes [it recognises](#what-the-hooks-refuse). It sends closed
+  agents, after the `brain-ready` readiness check says READY on the exact brief, with the model and effort the `agents`
+  line of `brain context` names.
 - **Closed**: the `builder` and the `validator`, `harness/agents/builder.md` and `validator.md`. Each loads the
   `brain-developer` skill before its first edit, build, test or commit; a hook refuses edits until it is loaded. A
   builder builds in its own worktree and never merges. A validator reviews adversarially, fixes nothing, and lands the

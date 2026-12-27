@@ -25,12 +25,12 @@ public sealed class CliTests : IDisposable
     {
         slack.Answer("auth.test", """{"ok":true,"team":"Example","user":"kelk"}""");
 
-        var exit = await Run(TempWorkspaces.Token + "\n", "login", "mstr");
+        var exit = await Run(TempWorkspaces.Token + "\n", "login", "acme");
 
-        var path = temp.Store.PathOf(TempWorkspaces.Mstr);
+        var path = temp.Store.PathOf(TempWorkspaces.Acme);
         Assert.Equal(0, exit);
-        Assert.Equal($"brain-slack: workspace mstr is logged in to Example as kelk; its token is in {path}\n", err.ToString());
-        Assert.Equal(TempWorkspaces.Token, temp.Store.Load(TempWorkspaces.Mstr).Value);
+        Assert.Equal($"brain-slack: workspace acme is logged in to Example as kelk; its token is in {path}\n", err.ToString());
+        Assert.Equal(TempWorkspaces.Token, temp.Store.Load(TempWorkspaces.Acme).Value);
         Assert.Equal("Bearer " + TempWorkspaces.Token, Assert.Single(slack.Requests).Request.Headers.Authorization!.ToString());
         if (!OperatingSystem.IsWindows())
         {
@@ -54,7 +54,7 @@ public sealed class CliTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(config, "install.json"), "{}");
         slack.Answer("auth.test", """{"ok":true}""");
 
-        await Run(TempWorkspaces.Token, "login", "mstr");
+        await Run(TempWorkspaces.Token, "login", "acme");
 
         Assert.Equal(mode, File.GetUnixFileMode(config));
         Assert.Equal("{}", await File.ReadAllTextAsync(Path.Combine(config, "install.json")));
@@ -76,7 +76,7 @@ public sealed class CliTests : IDisposable
     [InlineData(null)]
     public async Task ALoginRefusesAnyTokenThatIsNotAUserTokenWithoutShowingIt(string? token)
     {
-        var exit = await Run(token, "login", "mstr");
+        var exit = await Run(token, "login", "acme");
 
         Assert.Equal(1, exit);
         Assert.Contains("stdin holds no Slack user token", err.ToString(), StringComparison.Ordinal);
@@ -88,7 +88,7 @@ public sealed class CliTests : IDisposable
     [Fact]
     public async Task ATokenGivenAsAnArgumentIsRefusedAndNotShown()
     {
-        var exit = await Run(null, "login", "mstr", TempWorkspaces.Token);
+        var exit = await Run(null, "login", "acme", TempWorkspaces.Token);
 
         Assert.Equal(2, exit);
         Assert.StartsWith("usage:", err.ToString(), StringComparison.Ordinal);
@@ -100,17 +100,17 @@ public sealed class CliTests : IDisposable
     {
         slack.Answer("auth.test", """{"ok":false,"error":"invalid_auth"}""");
 
-        var exit = await Run(TempWorkspaces.Token, "login", "mstr");
+        var exit = await Run(TempWorkspaces.Token, "login", "acme");
 
         Assert.Equal(PluginException.LoggedOutExit, exit);
-        Assert.Equal("brain-slack: Slack refused the token of workspace mstr (invalid_auth): run brain-slack login mstr again\n", err.ToString());
+        Assert.Equal("brain-slack: Slack refused the token of workspace acme (invalid_auth): run brain-slack login acme again\n", err.ToString());
         Assert.False(Directory.Exists(temp.Store.Directory));
     }
 
     [Theory]
-    [InlineData("Mstr")]
-    [InlineData("../mstr")]
-    [InlineData("mstr\n")]
+    [InlineData("Acme")]
+    [InlineData("../acme")]
+    [InlineData("acme\n")]
     [InlineData("")]
     public async Task AWorkspaceThatIsNotLowercaseHyphenatedIsRefused(string name)
     {
@@ -137,8 +137,8 @@ public sealed class CliTests : IDisposable
 
         Assert.Equal(1, await Run(null, "search", token, "hi", "5"));
         Assert.Equal(1, await Run(null, "fetch", token, "C1/1.2"));
-        Assert.Equal(1, await Run(null, "fetch", "mstr", token));
-        Assert.Equal(1, await Run(null, "search", "mstr", "hi", token));
+        Assert.Equal(1, await Run(null, "fetch", "acme", token));
+        Assert.Equal(1, await Run(null, "search", "acme", "hi", token));
         Assert.Contains("the workspace's name is a Slack token", err.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("madeup", err.ToString(), StringComparison.OrdinalIgnoreCase);
         Assert.Empty(slack.Requests);
@@ -150,13 +150,13 @@ public sealed class CliTests : IDisposable
     {
         temp.LoggedIn();
         slack.Answer("assistant.search.context", """
-            {"ok":true,"results":{"messages":[{"author_name":"Anna","channel_id":"C1","channel_name":"mstr","message_ts":"1765789200.000100","content":"Hi"}]}}
+            {"ok":true,"results":{"messages":[{"author_name":"Anna","channel_id":"C1","channel_name":"acme","message_ts":"1765789200.000100","content":"Hi"}]}}
             """);
 
-        var exit = await Run(null, "search", "mstr", "hi", "5");
+        var exit = await Run(null, "search", "acme", "hi", "5");
 
         Assert.Equal(0, exit);
-        Assert.Equal("""[{"thread":"C1/1765789200.000100","date":"2025-12-15 09:00 UTC","channel":"mstr","from":"Anna","text":"Hi"}]""", Printed);
+        Assert.Equal("""[{"thread":"C1/1765789200.000100","date":"2025-12-15 09:00 UTC","channel":"acme","from":"Anna","text":"Hi"}]""", Printed);
     }
 
     [Fact]
@@ -167,7 +167,7 @@ public sealed class CliTests : IDisposable
             .Answer("conversations.replies", """{"ok":true,"messages":[{"user":"U1","ts":"1765789200.000100","text":"Hi"}]}""")
             .Person("U1", "Anna");
 
-        var exit = await Run(null, "fetch", "mstr", "C1/1765789200.000100");
+        var exit = await Run(null, "fetch", "acme", "C1/1765789200.000100");
 
         Assert.Equal(0, exit);
         Assert.Equal("""{"id":"C1/1765789200.000100","messages":[{"date":"2025-12-15 09:00 UTC","from":"Anna","text":"Hi"}]}""", Printed);
@@ -178,10 +178,10 @@ public sealed class CliTests : IDisposable
     [InlineData("fetch", "C1/1.2")]
     public async Task AReadWithNoLoginExits3AndSaysHowToLogIn(string command, params string[] rest)
     {
-        var exit = await Run(null, [command, "mstr", .. rest]);
+        var exit = await Run(null, [command, "acme", .. rest]);
 
         Assert.Equal(PluginException.LoggedOutExit, exit);
-        Assert.Equal("brain-slack: workspace mstr has no token: run brain-slack login mstr\n", err.ToString());
+        Assert.Equal("brain-slack: workspace acme has no token: run brain-slack login acme\n", err.ToString());
         Assert.Empty(slack.Requests);
     }
 
@@ -193,9 +193,9 @@ public sealed class CliTests : IDisposable
     public async Task ATokenFileWithNoUserTokenIsNoLogin(string text)
     {
         Directory.CreateDirectory(temp.Store.Directory);
-        await File.WriteAllTextAsync(temp.Store.PathOf(TempWorkspaces.Mstr), text);
+        await File.WriteAllTextAsync(temp.Store.PathOf(TempWorkspaces.Acme), text);
 
-        var exit = await Run(null, "fetch", "mstr", "C1/1.2");
+        var exit = await Run(null, "fetch", "acme", "C1/1.2");
 
         Assert.Equal(PluginException.LoggedOutExit, exit);
         Assert.Contains("holds no user token", err.ToString(), StringComparison.Ordinal);
@@ -210,7 +210,7 @@ public sealed class CliTests : IDisposable
     {
         temp.LoggedIn();
 
-        var exit = await Run(null, "search", "mstr", "hi", limit);
+        var exit = await Run(null, "search", "acme", "hi", limit);
 
         Assert.Equal((1, "brain-slack: " + said + "\n"), (exit, err.ToString()));
         Assert.Empty(slack.Requests);

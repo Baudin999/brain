@@ -42,7 +42,7 @@ candidates.
 ## Reading the user's mail and Slack
 
 The graph holds what we decided; the user's connected accounts hold what happened at work. `brain connectors` lists
-the accounts, one scheme each, such as `gmail-work` for mail and `slack-mstr` for a Slack workspace. For a question about
+the accounts, one scheme each, such as `gmail-work` for mail and `slack-acme` for a Slack workspace. For a question about
 the user's work, people or projects, search Slack as well as mail, then read the thread that answers:
 
 ```

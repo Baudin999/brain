@@ -25,7 +25,7 @@ and installs nothing until they are there.
 ## A first install, and a restore after a wipe
 
 ```
-git clone <tool remote> ~/Projects/brain
+git clone https://github.com/Baudin999/brain.git ~/Projects/brain
 git clone <your private data remote> ~/.local/share/brain    # restore only; skip on a first install
 ~/Projects/brain/install.sh
 ```

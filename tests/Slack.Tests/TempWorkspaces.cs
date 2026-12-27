@@ -11,16 +11,16 @@ internal sealed class TempWorkspaces : IDisposable
         Store = new WorkspaceStore(Path.Combine(Root, "brain", "slack"));
     }
 
-    public static Workspace Mstr { get; } = Workspace.Parse("mstr");
+    public static Workspace Acme { get; } = Workspace.Parse("acme");
 
     public string Root { get; }
 
     public WorkspaceStore Store { get; }
 
-    /// <summary>The store with the workspace mstr logged in.</summary>
+    /// <summary>The store with the workspace acme logged in.</summary>
     public WorkspaceStore LoggedIn()
     {
-        Store.Save(Mstr, UserToken.Read(Token)!);
+        Store.Save(Acme, UserToken.Read(Token)!);
         return Store;
     }
 

@@ -50,14 +50,14 @@ public sealed class ThreadsTests : IDisposable
     public async Task ASearchPrintsEachMatchingThreadByItsLatestMessageAsJson()
     {
         google
-            .Answer(FakeGoogle.Gmail + "threads?q=MSTR&maxResults=3", """{"threads":[{"id":"t1","snippet":"Kick&#39;s off Monday"}]}""")
+            .Answer(FakeGoogle.Gmail + "threads?q=ACME&maxResults=3", """{"threads":[{"id":"t1","snippet":"Kick&#39;s off Monday"}]}""")
             .Answer(FakeGoogle.Gmail + "threads/t1?format=metadata", Mail.Metadata(
                 "t1",
                 Mail.Headers("Bob <bob@example.com>", "Project", "Mon, 14 Dec 2026 09:00:00 +0100"),
                 Mail.Headers("Anna <anna@example.com>", "Re: Project", "Tue, 15 Dec 2026 10:00:00 +0100")));
         using var output = new MemoryStream();
 
-        await ThreadsJson.WriteSummaries(output, await gmail.Search("MSTR", 3, CancellationToken.None), CancellationToken.None);
+        await ThreadsJson.WriteSummaries(output, await gmail.Search("ACME", 3, CancellationToken.None), CancellationToken.None);
 
         Assert.Equal(
             """[{"id":"t1","subject":"Re: Project","from":"Anna \u003Canna@example.com\u003E","date":"Tue, 15 Dec 2026 10:00:00 \u002B0100","snippet":"Kick\u0027s off Monday"}]""",
@@ -79,7 +79,7 @@ public sealed class ThreadsTests : IDisposable
     }
 
     [Theory]
-    [InlineData("search", "work", "MSTR", "10")]
+    [InlineData("search", "work", "ACME", "10")]
     [InlineData("fetch", "work", "t1")]
     [InlineData("threads", "work", "10")]
     public async Task AReadOfAnAccountWithNoTokenExits3(params string[] args)

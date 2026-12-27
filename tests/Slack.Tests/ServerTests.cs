@@ -15,12 +15,12 @@ public sealed class ServerTests
         using var slack = new FakeSlack();
         slack.Answer("conversations.replies", """{"ok":true,"messages":[{"username":"Anna","ts":"1.2","text":"Hello"}]}""");
 
-        await Talk(TempWorkspaces.Mstr, temp.LoggedIn(), slack, async client =>
+        await Talk(TempWorkspaces.Acme, temp.LoggedIn(), slack, async client =>
         {
             var tools = await client.ListToolsAsync().ConfigureAwait(false);
             var read = await client.CallToolAsync("fetch", new Dictionary<string, object?> { ["thread"] = "C1/1.2" }).ConfigureAwait(false);
 
-            Assert.Equal("brain-slack-mstr", client.ServerInfo?.Name);
+            Assert.Equal("brain-slack-acme", client.ServerInfo?.Name);
             Assert.Equal(["fetch", "search"], tools.Select(tool => tool.Name).Order());
             Assert.All(tools, tool => Assert.Equal(true, tool.ProtocolTool.Annotations?.ReadOnlyHint));
             Assert.All(tools, tool => Assert.Equal(false, tool.ProtocolTool.Annotations?.DestructiveHint));
@@ -36,7 +36,7 @@ public sealed class ServerTests
         using var slack = new FakeSlack();
         slack.Answer("assistant.search.context", """{"ok":true,"results":{"messages":[]}}""");
 
-        await Talk(TempWorkspaces.Mstr, temp.Store, slack, async client =>
+        await Talk(TempWorkspaces.Acme, temp.Store, slack, async client =>
         {
             var query = new Dictionary<string, object?> { ["query"] = "x" };
             var before = await client.CallToolAsync("search", query).ConfigureAwait(false);
@@ -44,7 +44,7 @@ public sealed class ServerTests
             var after = await client.CallToolAsync("search", query).ConfigureAwait(false);
 
             Assert.Equal(true, before.IsError);
-            Assert.Contains("workspace mstr has no token: run brain-slack login mstr", Assert.IsType<TextContentBlock>(Assert.Single(before.Content)).Text, StringComparison.Ordinal);
+            Assert.Contains("workspace acme has no token: run brain-slack login acme", Assert.IsType<TextContentBlock>(Assert.Single(before.Content)).Text, StringComparison.Ordinal);
             Assert.NotEqual(true, after.IsError);
         }).ConfigureAwait(true);
     }

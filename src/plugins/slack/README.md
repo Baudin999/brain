@@ -11,7 +11,7 @@ It has two tools:
   text, with people's names in place of their ids: from, date and text.
 
 The thread id is `<channel-id>/<thread-ts>`, Slack's own stable ids, and it is the id a brain edge carries, such as
-`slack-mstr:<channel-id>/<thread-ts>`.
+`slack-acme:<channel-id>/<thread-ts>`.
 
 For [`brain slack`](../../../docs/cli.md#brain-slack) it has the same two reads as commands: `brain-slack search
 <workspace> <query> <limit>` prints a JSON array of messages, each its `thread`, `date`, `channel`, `from` and `text`,
@@ -63,12 +63,12 @@ Run the login once for each workspace, with a name of your choosing in lowercase
 stdin: at a terminal it asks for it and does not show it, and it takes one line of a pipe or a file as well.
 
 ```
-brain-slack login mstr
+brain-slack login acme
 ```
 
 It takes no token as an argument, where the shell's history would keep it, and refuses one given as the name. It refuses
 any token but a user token, checks the token with Slack's `auth.test`, and stores it in
-`${XDG_CONFIG_HOME:-~/.config}/brain/slack/mstr.json`, outside every git repo. The file is mode 0600 in a directory of
+`${XDG_CONFIG_HOME:-~/.config}/brain/slack/acme.json`, outside every git repo. The file is mode 0600 in a directory of
 mode 0700, so only you can read it. No output, error or log shows the token.
 
 When a workspace has no token, or Slack refused it, every tool call fails with a message that says to run the login
@@ -77,18 +77,18 @@ again. A running server picks up a new login without a restart. To log out, dele
 Then register the scheme brain reads it by, `slack-<workspace>`, for the server `brain-slack-<workspace>`:
 
 ```
-brain connector add slack-mstr brain-slack-mstr
+brain connector add slack-acme brain-slack-acme
 ```
 
-`brain slack search slack-mstr <words>` now works. A node that rests on a thread carries an edge to
-`slack-mstr:<channel-id>/<thread-ts>`.
+`brain slack search slack-acme <words>` now works. A node that rests on a thread carries an edge to
+`slack-acme:<channel-id>/<thread-ts>`.
 
 ## Register it with an MCP client
 
 `brain slack` needs no MCP client. For the tools in Claude Code:
 
 ```
-claude mcp add --scope user brain-slack-mstr -- /path/to/brain/cache/plugins/slack/brain-slack serve mstr
+claude mcp add --scope user brain-slack-acme -- /path/to/brain/cache/plugins/slack/brain-slack serve acme
 ```
 
 Any other MCP client takes the same command and arguments.

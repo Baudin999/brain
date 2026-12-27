@@ -190,7 +190,7 @@ An edge is a line `- rel -> target` under a node's `## Edges`. Its targets:
   `project:`.
 - `session:`, `file:` and `url:` are typed refs to things that are not nodes.
 - `<scheme>:<id>` names a document of a connector registered in `connectors.tsv`, such as `gmail-work:<thread-id>` or
-  `slack-mstr:<channel-id>/<thread-ts>`.
+  `slack-acme:<channel-id>/<thread-ts>`.
 - A `commit:` target is refused.
 
 [`brain link`](cli.md#brain-link) adds an edge between two nodes that already exist and lands at once, with no yes.

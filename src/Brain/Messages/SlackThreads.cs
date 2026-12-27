@@ -20,7 +20,7 @@ internal sealed record SlackThread(string Id, IReadOnlyList<SlackMessage> Messag
 internal static class SlackThreads
 {
     /// <summary>
-    /// The workspace <c>mstr</c> is read through the scheme <c>slack-mstr</c>, whose server is <c>brain-slack-mstr</c>.
+    /// The workspace <c>acme</c> is read through the scheme <c>slack-acme</c>, whose server is <c>brain-slack-acme</c>.
     /// </summary>
     public static readonly PluginSource Source = new(
         "brain-slack",

@@ -4,7 +4,7 @@ using Brain.PluginKit;
 namespace Brain.Slack;
 
 /// <summary>
-/// One Slack workspace this server reads, by the name the user gave it at login, such as <c>mstr</c>. The name is
+/// One Slack workspace this server reads, by the name the user gave it at login, such as <c>acme</c>. The name is
 /// lowercase-hyphenated, so it is always one plain file name; a Workspace never holds any other.
 /// </summary>
 internal sealed partial class Workspace
