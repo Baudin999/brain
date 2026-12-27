@@ -79,7 +79,7 @@ internal sealed class RailColumns(RailFacts facts, IReadOnlyList<LaneDraft> lane
         lane.Name,
         lane.Worktree,
         lane.Own,
-        lane.From,
+        lane.Since ?? lane.From,
         lane.To,
         lane.Column,
         lane.Top ?? 0,

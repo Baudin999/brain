@@ -4,7 +4,7 @@
 //
 // A commit never changes, so it is read once while it stays picked. Another worktree's work is read again when git
 // moved or a file in it changed, which the workspace's watch sees for a worktree inside the folder; for one outside it,
-// F5 reads again.
+// r reads again what is picked, and F5 everything.
 'use strict';
 
 const CHANGE_DATE = { dateStyle: 'medium', timeStyle: 'short' };
@@ -34,7 +34,8 @@ function changeBetween(from, to) {
 }
 
 // Reads the change of what is picked, again when fresh says what it reads from may have moved. The keys can pass over
-// many rows in a row, so it waits a frame and reads only what the cursor still is on.
+// many rows in a row, so it waits a frame and reads only what the cursor still is on. A worktree's row then counts the
+// files listed here.
 async function changeRead(ws, fresh) {
   await frame();
   if (!gitShown(ws) || railOnOwn(ws)) return;
@@ -42,7 +43,8 @@ async function changeRead(ws, fresh) {
   const source = changeSource(ws, row);
   const same = ws.change.key === source.key;
   if (same && !(fresh && source.live)) return;
-  const picked = () => railPicked(ws) === row || railPicked(ws)?.key === row.key;
+  const worktree = source.live ? ws.rail.lanes[row.lane].worktree : null;
+  const counting = railCounting(ws);
   let read = { files: [] };
   let problem = null;
   try {
@@ -51,7 +53,8 @@ async function changeRead(ws, fresh) {
     if (!(error instanceof Refusal)) throw error;
     problem = error.message;
   }
-  if (!picked()) return;
+  if (worktree && !problem) railCounted(ws, counting, { worktree, files: read.files.length, cut: read.cut });
+  if (railPicked(ws)?.key !== row.key) return;
   let cursor = read.files[0]?.path ?? null;
   if (same && read.files.some((file) => file.path === ws.change.cursor)) cursor = ws.change.cursor;
   Object.assign(ws.change, { key: source.key, source, read, problem, cursor });
@@ -104,6 +107,7 @@ const CHANGE_EVENTS = {
   created: () => 'Created',
   rebased: (event) => `Rebased onto ${event.what.slice(0, 7)}`,
   landed: () => 'Landed',
+  merged: () => 'Merged',
   'branch deleted': () => 'Branch deleted',
   'worktree deleted': (event) => `Worktree ${railFolder(event.what)} deleted`,
 };

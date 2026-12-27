@@ -103,6 +103,7 @@ work from the workspace too (see [brain-code.md](brain-code.md#keys)).
 | the railroad | `Enter`, `l`, `Tab` | move to the files of what is picked |
 | the railroad | `m` | read older history |
 | the railroad | `r` | read what is picked again |
+| the railroad | `w` | count what is uncommitted in the worktrees again |
 | a change's files | `j`, `k` | move over the files |
 | a change's files | `Esc`, `h`, `Tab` | back to the railroad |
 | staging | `j`, `k`, `h`, `l` | move over the files, and between the lists |
@@ -143,11 +144,16 @@ has a row for each commit and for the head of each lane, the newest first, besid
 
 - The first track is the default branch, the branch the primary checkout is on.
 - A landing is a ring on that track, with the lane of the commits it brought under it and its branch's name. Landings
-  are fast-forwards, which leave no trace in the commits, so they are read from the default branch's reflog. A merge
-  commit's branch is a lane in the same way.
+  are fast-forwards, which leave no trace in the commits, so they are read from the default branch's reflog.
+- A branch merged with a merge commit is a lane under that commit, with its name at the head, a ring of its own.
 - A branch or a worktree that has not landed is an open lane, from its open end down to where it left the default
-  branch, with its worktree and what it was last rebased onto.
+  branch. A worktree's row says how many files are uncommitted in it, in the workspace's folder of it, then its folder
+  and what it was last rebased onto.
 - A branch or a worktree deleted without landing keeps its lane, dashed and ending in a cross.
+
+The counts are read apart from the railroad, so it never waits for them. They follow the files of a worktree inside
+the workspace's folder, and git's index and refs in every worktree. A file edited in a worktree outside the folder is
+not seen: `F5` or `w` counts it.
 
 The railroad reads the 200 latest commits of the default branch first, and older ones as you scroll to them. It grows
 as git moves, without a reload, and the row picked stays picked.
@@ -162,7 +168,7 @@ ignores there; it never leaves the machine.
 - A commit shows its message, its author and its time, the files it changed and the diff of the file selected.
 - A lane's head shows its story, when it was created, rebased, landed and deleted, and its commits as one change.
 - The open end of another worktree shows the files uncommitted there and their diff, read only. A worktree outside the
-  workspace's folder is not watched: `r` reads it again.
+  workspace's folder is not watched: `r` reads it again, and `F5` reads everything again.
 - The open end of the workspace's own checkout, picked first, is staging.
 
 Staging has the unstaged files on the left and the staged files on the right, the commit's message and its button under
@@ -174,9 +180,9 @@ The remote area says the branch and its upstream, the commits a push would send 
 sends only the current branch to its upstream and never forces. A commit or a push git refuses says why beside its
 button. Nothing here pulls or fetches.
 
-The colours, the git view and the open file's marks follow the disk, git's index and its refs through the same watch, never
-by polling: the watch takes a change to the index, HEAD or a ref as git moving, and watches a worktree's common git
-folder beside the root. The colours are the `--git-*` tokens of `tokens.css`, a mark and a wash for each state, and
+The colours, the git view and the open file's marks follow the disk, git's index and its refs through the same watch,
+never by polling: the watch takes a change to the index, HEAD or a ref as git moving, and watches a worktree's common
+git folder beside the root. The colours are the `--git-*` tokens of `tokens.css`, a mark and a wash for each state, and
 follow the Omarchy theme. The lanes take the `--rail-*` tokens in turn.
 
 ## How it is built
@@ -205,7 +211,7 @@ screen, its outcome, and whether it went over its budget.
 | a key | paints within one frame |
 | a file opens | within 100 ms |
 | the tree shows | within 200 ms |
-| git's status, the git view | within 200 ms |
+| git's status, the git view, the worktrees' counts | within 200 ms |
 | a file's diff | within 100 ms |
 | a commit, a push | none: they wait on hooks and the network |
 

@@ -1,9 +1,11 @@
 // The railroad: how the repo's work came together, in the git view, and what everything else in the view is picked
 // from. The server lays it out; here it is drawn: a row for each commit and for the head of each lane, the newest
 // first, and beside the rows their tracks. The first track is the default branch. A landing is a ring on it with the
-// lane it brought under it; a branch or worktree that has not landed is a lane that starts at its open end and runs
-// down to where it left; one that was deleted without landing ends in a cross on a dashed track. A row that was deleted
-// says when, or only that it was when nothing saw it go: a time is never guessed.
+// lane it brought under it, and a merged branch a lane under its merge commit with a ring at its head; a branch or
+// worktree that has not landed is a lane that starts at its open end and runs down to where it left; one that was
+// deleted without landing ends in a cross on a dashed track. A row that was deleted says when, or only that it was when
+// nothing saw it go: a time is never guessed. A worktree's row says how much is uncommitted in it, which is read apart,
+// so the railroad never waits for it.
 //
 // The keys move a cursor over the rows, and what is under it shows beside: the open end of the checkout the workspace
 // is in shows staging, and every other row its change, which change.js reads. The railroad reads again when git moves,
@@ -22,13 +24,31 @@ const RAIL_NEAR = 20;
 
 const RAIL_DELETED = ['branch deleted', 'worktree deleted'];
 
-// The name of a row that stays the same as the railroad grows around it.
-function railKey(rail, row) {
+// What a row is, which stays the same as the railroad grows around it. Two lanes may be deleted at one commit, so a
+// deleted one is told by its times and its worktree too.
+function railId(rail, row) {
   if (row.kind === 'commit') return row.hash;
   const lane = rail.lanes[row.lane];
   if (row.kind === 'end') return `end ${lane.worktree}`;
   if (row.kind === 'branch') return `branch ${lane.name}`;
-  return `${row.kind} ${lane.name} ${lane.to}`;
+  if (row.kind !== 'deleted') return `${row.kind} ${lane.name} ${lane.to}`;
+  const [made] = lane.events;
+  return `deleted ${railName(lane)} ${lane.to} ${made.at} ${row.at}`;
+}
+
+// The rows, each with a key of its own: what it is, numbered when nothing tells two of them apart.
+function railKeyed(rail) {
+  const seen = new Map();
+  const rows = [];
+  for (const row of rail.rows) {
+    const id = railId(rail, row);
+    const count = (seen.get(id) ?? 0) + 1;
+    seen.set(id, count);
+    let key = id;
+    if (count > 1) key = `${id} ${count}`;
+    rows.push({ ...row, key });
+  }
+  return rows;
 }
 
 // The row under the cursor; null when the railroad has none, as in a repo without a commit.
@@ -55,34 +75,66 @@ async function railRead(ws) {
   const read = ws.rail.reads;
   const rail = await ask(`/api/railroad?count=${ws.rail.count}`);
   if (read !== ws.rail.reads) return;
-  const rows = rail.rows.map((row) => ({ ...row, key: railKey(rail, row) }));
+  const rows = railKeyed(rail);
   Object.assign(ws.rail, { default: rail.default ?? null, lanes: rail.lanes, rows, columns: rail.columns, more: rail.more });
   if (!railPicked(ws)) ws.rail.at = railOwn(ws.rail)?.key ?? null;
 }
 
-async function railMore(ws) {
-  if (!ws.rail.more) throw new Refusal('all of the history is read');
+async function railOlder(ws) {
   ws.rail.count += RAIL_COUNT;
   await railRead(ws);
 }
 
+// Reads older history, which may say more of a lane already picked, so that is read again when it does.
+async function railMore(ws, args, source) {
+  if (!ws.rail.more) throw new Refusal('all of the history is read');
+  await railOlder(ws);
+  execute('change.read', {}, source);
+}
+
+// Counts what is uncommitted in the worktrees named, or in every one. Counts read later win over those read before them.
+async function railCount(ws, { worktrees = [] }) {
+  const read = railCounting(ws);
+  const named = worktrees.map((path) => `worktree=${encodeURIComponent(path)}`).join('&');
+  const counts = await ask(`/api/railroad/uncommitted?${named}`);
+  for (const count of counts) railCounted(ws, read, count);
+}
+
+// The number of a read of what is uncommitted, taken as it begins.
+function railCounting(ws) {
+  ws.rail.countings += 1;
+  return ws.rail.countings;
+}
+
+function railCounted(ws, read, { worktree, files, cut }) {
+  if (ws.rail.counts.get(worktree)?.read > read) return;
+  ws.rail.counts.set(worktree, { read, files, cut });
+}
+
+// The other worktrees that paths changed on disk lie in.
+function railTouched(ws, paths) {
+  const others = ws.rail.lanes.filter((lane) => lane.worktree && !lane.own).map((lane) => lane.worktree);
+  return others.filter((tree) => paths.some((path) => `${ws.root}/${path}`.startsWith(`${tree}/`)));
+}
+
 // Puts the cursor on the row at a place in the rows and has what it is on read, which draws once it came.
-function railTo(ws, place) {
+function railTo(ws, place, source) {
   const row = ws.rail.rows[place];
   if (!row) return;
   ws.rail.at = row.key;
   ws.focus = 'rail';
-  execute('change.read', {}, FROM.key);
+  execute('change.read', {}, source);
 }
 
-async function railMove(ws, delta) {
+async function railMove(ws, delta, source) {
   const at = ws.rail.rows.findIndex((row) => row.key === ws.rail.at);
-  if (at + delta >= ws.rail.rows.length && ws.rail.more) await railMore(ws);
-  railTo(ws, Math.max(0, Math.min(ws.rail.rows.length - 1, at + delta)));
+  if (at + delta >= ws.rail.rows.length && ws.rail.more) await railOlder(ws);
+  railTo(ws, Math.max(0, Math.min(ws.rail.rows.length - 1, at + delta)), source);
 }
 
-function railPick(ws, { key }) {
-  railTo(ws, ws.rail.rows.findIndex((row) => row.key === key));
+function railPick(ws, { key }, source) {
+  if (key === undefined) throw new Refusal('no row was picked');
+  railTo(ws, ws.rail.rows.findIndex((row) => row.key === key), source);
 }
 
 // Puts the cursor on the workspace's own open end, where staging and the message are.
@@ -203,24 +255,28 @@ function railEndNotes(lane) {
   return [...gone.slice(0, -1).map(railGoneNote), gone.at(-1).kind];
 }
 
-// How much of the workspace's own checkout is uncommitted.
-function railUncommitted(ws) {
-  const count = ws.git.files.length;
+// How much of a checkout is uncommitted.
+function railUncommitted(count, cut) {
+  if (cut) return `more than ${count} files uncommitted`;
   if (count === 0) return 'nothing uncommitted';
   if (count === 1) return '1 file uncommitted';
   return `${count} files uncommitted`;
 }
 
-// The small print of a lane's head: what it is, its worktree when its name does not say it, and what was deleted.
+// The small print of a lane's head: what it is, its worktree when its name does not say it, and what was deleted. How
+// much is uncommitted comes first, since the row's edge cuts what is last.
 function railNotes(ws, row, lane) {
   if (row.kind === 'deleted') return railEndNotes(lane);
   if (row.kind === 'landing') return ['landed', ...railGone(lane).map(railGoneNote)];
   if (row.kind === 'branch') return ['branch', ...railGone(lane).map(railGoneNote)];
-  if (lane.own) return [railUncommitted(ws)];
+  if (row.kind === 'merged') return ['merged', ...railGone(lane).map(railGoneNote)];
+  if (lane.own) return [railUncommitted(ws.git.files.length, ws.git.cut)];
   const rebased = lane.events.findLast((event) => event.kind === 'rebased');
   const notes = ['worktree'];
   if (lane.name && railFolder(lane.worktree) !== lane.name) notes[0] = `worktree ${railFolder(lane.worktree)}`;
   if (rebased) notes.push(`rebased onto ${rebased.what.slice(0, 7)}`);
+  const count = ws.rail.counts.get(lane.worktree);
+  if (count) notes.unshift(railUncommitted(count.files, count.cut));
   return notes;
 }
 
@@ -296,15 +352,15 @@ function railPainted(host) {
 
 plugin({
   name: 'rail',
-  // reads counts the reads asked for, so the last one wins; at is the key of the row under the cursor.
-  state: { default: null, lanes: [], rows: [], columns: 0, more: false, count: RAIL_COUNT, reads: 0, growing: false, at: null },
+  // reads and countings count the reads asked for, so the last one wins; at is the key of the row under the cursor, and
+  // counts what is uncommitted in each other worktree, by its path: { read, files, cut }.
+  state: { default: null, lanes: [], rows: [], columns: 0, more: false, count: RAIL_COUNT, reads: 0, growing: false, at: null, countings: 0, counts: new Map() },
   commands: [
-    { name: 'rail.down', title: 'Railroad: next row', run: (ws) => railMove(ws, 1) },
-    { name: 'rail.up', title: 'Railroad: row before', run: (ws) => railMove(ws, -1) },
-    { name: 'rail.top', title: 'Railroad: the first row', run: (ws) => railTo(ws, 0) },
-    { name: 'rail.bottom', title: 'Railroad: the last row read', run: (ws) => railTo(ws, ws.rail.rows.length - 1) },
-    { name: 'rail.pick', title: 'Railroad: pick the row', run: (ws, { key }) => railPick(ws, { key: key ?? ws.rail.at }) },
+    { name: 'rail.down', title: 'Railroad: next row', run: (ws, args, source) => railMove(ws, 1, source) },
+    { name: 'rail.up', title: 'Railroad: row before', run: (ws, args, source) => railMove(ws, -1, source) },
+    { name: 'rail.pick', title: 'Railroad: pick the first row, the last one read, or the one clicked', run: railPick },
     { name: 'rail.more', title: 'Railroad: read older history', budget: 200, run: railMore },
+    { name: 'rail.count', title: 'Railroad: count what is uncommitted in the worktrees', budget: 200, run: railCount },
     { name: 'rail.enter', title: 'Railroad: move to the files of what is picked', run: railEnter },
     { name: 'rail.back', title: 'Railroad: back to its rows', run: railBack },
   ],
@@ -313,10 +369,10 @@ plugin({
     { key: 'ArrowDown', focus: 'rail', command: 'rail.down' },
     { key: 'k', focus: 'rail', command: 'rail.up' },
     { key: 'ArrowUp', focus: 'rail', command: 'rail.up' },
-    { key: 'g', focus: 'rail', command: 'rail.top' },
-    { key: 'G', focus: 'rail', command: 'rail.bottom' },
-    { key: 'Space', focus: 'rail', command: 'rail.pick' },
+    { key: 'g', focus: 'rail', command: 'rail.pick', args: (ws) => ({ key: ws.rail.rows[0]?.key }) },
+    { key: 'G', focus: 'rail', command: 'rail.pick', args: (ws) => ({ key: ws.rail.rows.at(-1)?.key }) },
     { key: 'm', focus: 'rail', command: 'rail.more' },
+    { key: 'w', focus: 'rail', command: 'rail.count' },
     { key: 'l', focus: 'rail', command: 'rail.enter' },
     { key: 'ArrowRight', focus: 'rail', command: 'rail.enter' },
     { key: 'Enter', focus: 'rail', command: 'rail.enter' },

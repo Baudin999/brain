@@ -112,9 +112,10 @@ public sealed class RailroadTests : IDisposable
 
         var rail = Read();
 
-        Assert.Equal(["0 end main", "0 commit Merge branch 'side'", "1 commit Side", "0 commit On main", "0 commit start"], Rows(rail));
+        Assert.Equal(["0 end main", "0 commit Merge branch 'side'", "1 merged side", "1 commit Side", "0 commit On main", "0 commit start"], Rows(rail));
         var side = Lane(rail, "side");
-        Assert.Equal((RailLane.Merged, 1, 4), (side.Kind, side.JoinRow, side.ForkRow));
+        Assert.Equal((RailLane.Merged, 1, 5), (side.Kind, side.JoinRow, side.ForkRow));
+        Assert.Equal([RailEvent.Merged], side.Events.Select((one) => one.Kind));
     }
 
     [Fact]
@@ -130,6 +131,71 @@ public sealed class RailroadTests : IDisposable
         Assert.True(rail.More);
         Assert.Equal(["0 end main", "1 end prune", "1 commit Prune", "0 commit Two"], Rows(rail));
         Assert.Null(Lane(rail, "prune").ForkRow);
+    }
+
+    /// <summary>A landing's change is all it brought, also while only its newest commit is read, and stays so as older ones are.</summary>
+    [Fact]
+    public void ALandingCutByTheLimitStillCountsItsChangeFromWhereItBegan()
+    {
+        var before = Hash(repo, "HEAD");
+        Land("lens", "One", "Two", "Three");
+
+        var cut = Lane(Read(1), "lens");
+        var whole = Lane(Read(), "lens");
+
+        Assert.Null(cut.ForkRow);
+        Assert.Equal((before, before), (cut.From, whole.From));
+    }
+
+    /// <summary>
+    /// A look that failed saw nothing, so a branch found gone at the next one has no time: it may have gone at any time
+    /// since the last good look. A git folder without its HEAD is no repo to git, which fails every look until it is back.
+    /// </summary>
+    [Fact]
+    public void ABranchGoneAcrossALookThatFailedHasNoTime()
+    {
+        TempBrain.Git(repo, "branch", "spike");
+        using var recorder = RepoRecorder.Start(brain.Home, repo, records, TimeProvider.System);
+        WaitFor((lives) => lives.Branches.Count == 2);
+        var git = Path.Combine(repo, ".git");
+        File.Move(Path.Combine(git, "HEAD"), Path.Combine(git, "away"));
+        File.Delete(Path.Combine(git, "refs", "heads", "spike"));
+        WaitForLooks(git, 2);
+
+        File.Move(Path.Combine(git, "away"), Path.Combine(git, "HEAD"));
+
+        WaitFor((lives) => lives.Branches.Any((life) => life.Deleted));
+        var spike = Assert.Single(record.Read().Branches, (life) => life.Name == "spike");
+        Assert.Null(spike.DeletedAt);
+    }
+
+    /// <summary>With the user's log.showSignature on, git would print what gpg says of a signed commit among the commits read.</summary>
+    [Fact]
+    public void ASignedCommitReadsLikeAnyOtherWhateverTheUsersConfigSays()
+    {
+        var gpg = Path.Combine(brain.Root, "gpg");
+        File.WriteAllText(gpg, """
+            #!/bin/sh
+            case "$*" in
+                *--verify*) echo "gpg: Good signature" >&2; echo "[GNUPG:] GOODSIG 1 t" ;;
+                *) cat >/dev/null; echo "[GNUPG:] SIG_CREATED " >&2; echo "-----BEGIN PGP SIGNATURE-----"; echo "-----END PGP SIGNATURE-----" ;;
+            esac
+
+            """);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(gpg, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+        TempBrain.Git(repo, "config", "gpg.program", gpg);
+        TempBrain.Git(repo, "config", "log.showSignature", "true");
+        TempBrain.Git(repo, "commit", "-q", "--allow-empty", "-S", "-m", "Signed");
+        Assert.Contains("gpg: Good signature", TempBrain.Git(repo, "log", "-1", "--format=%s"), StringComparison.Ordinal);
+
+        var rail = Read();
+        var change = new GitHistory(new GitCalls(repo, records)).Change(null, Hash(repo, "HEAD"));
+
+        Assert.Equal(["0 end main", "0 commit Signed", "0 commit start"], Rows(rail));
+        Assert.Equal("Signed", change.Message);
     }
 
     [Fact]
@@ -320,6 +386,21 @@ public sealed class RailroadTests : IDisposable
             Thread.Sleep(20);
         }
     }
+
+    /// <summary>Has the recorder look <paramref name="more"/> times more, each for a change to a file that holds refs.</summary>
+    private void WaitForLooks(string git, int more)
+    {
+        var until = DateTime.UtcNow.AddSeconds(10);
+        var wanted = Looks() + more;
+        while (Looks() < wanted)
+        {
+            Assert.True(DateTime.UtcNow < until, "the recorder never looked");
+            File.WriteAllText(Path.Combine(git, "packed-refs"), "# pack-refs with: peeled fully-peeled sorted \n");
+            Thread.Sleep(100);
+        }
+    }
+
+    private int Looks() => records.Since(0).Records.Count((one) => one.Args == "look");
 
     private string AddTree(string branch)
     {

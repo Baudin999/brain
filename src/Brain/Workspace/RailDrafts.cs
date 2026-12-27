@@ -1,6 +1,9 @@
 namespace Brain.Workspace;
 
-/// <summary>A lane as it is laid out: Base is where a deleted one was seen to leave the default branch.</summary>
+/// <summary>
+/// A lane as it is laid out: Base is where a deleted one was seen to leave the default branch, From the commit its track
+/// leaves, and Since the one its change is counted from, null when that is From.
+/// </summary>
 internal sealed class LaneDraft(string kind, string? name)
 {
     public string Kind { get; } = kind;
@@ -12,6 +15,8 @@ internal sealed class LaneDraft(string kind, string? name)
     public bool Own { get; set; }
 
     public string? From { get; set; }
+
+    public string? Since { get; init; }
 
     public string? To { get; init; }
 

@@ -28,21 +28,25 @@ internal sealed class RailStories(RailFacts facts)
         return [Created(life.Created), .. Rebased(rebases), landed, .. Ends(life)];
     }
 
-    /// <summary>A branch merged with a merge commit, <paramref name="tip"/> its last commit; nothing but its deletion is known of one brain never saw.</summary>
-    public List<RailEvent> OfMerge(string? name, string tip)
+    /// <summary>
+    /// A branch merged at <paramref name="at"/> with a merge commit, <paramref name="tip"/> its last commit; of one brain
+    /// never saw nothing more is known than its deletion, and of one the merge does not name not even that.
+    /// </summary>
+    public List<RailEvent> OfMerge(string? name, string tip, DateTimeOffset at)
     {
+        var merged = new RailEvent(RailEvent.Merged, at, null);
         if (name is null)
         {
-            return [];
+            return [merged];
         }
 
         var life = facts.Lives.Branches.LastOrDefault((one) => one.Name == name && one.Tip == tip);
         if (life is null)
         {
-            return Unseen(name);
+            return [merged, .. Unseen(name)];
         }
 
-        return OfLife(life);
+        return [Created(life.Created), .. Rebased(life.Rebases), merged, .. Ends(life)];
     }
 
     /// <summary>A branch that stands: the life it has now.</summary>

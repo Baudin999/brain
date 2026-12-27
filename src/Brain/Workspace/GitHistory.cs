@@ -15,7 +15,7 @@ internal sealed partial class GitHistory(GitCalls calls)
     public GitChange Change(string? from, string to)
     {
         RefuseUnlessHash(to);
-        var shown = calls.Run("show " + to, WorkspaceGit.StatusBudget, "could not read " + to, "show", "-s", "--no-show-signature", "--format=%H%x00%P%x00%an%x00%ct%x00%B", to);
+        var shown = calls.Run("show " + to, WorkspaceGit.StatusBudget, "could not read " + to, "show", "-s", "--format=%H%x00%P%x00%an%x00%ct%x00%B", to);
         var parts = shown.Output.Split('\0', 5);
         var since = from ?? FirstParent(parts[1]);
         var listed = calls.Run("diff-tree " + to, WorkspaceGit.StatusBudget, "could not list the files of " + to, [.. Compared(since, to), "-z", "--name-status", "--no-renames"]);

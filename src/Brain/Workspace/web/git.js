@@ -143,17 +143,18 @@ async function gitRemote(ws) {
 }
 
 // What the git screen shows, read again.
-async function gitReload(ws) {
+async function gitReload(ws, source) {
   await gitStatus(ws);
   if (!ws.git.repo) return;
   await railRead(ws);
+  execute('rail.count', {}, source);
   await gitPatch(ws, true);
   await gitRemote(ws);
 }
 
 // Files changed on disk or git moved: the status reads again, the open file's diff when it or git moved, and the git
 // screen's patch and remote while it is shown.
-async function gitRefresh(ws, { all, paths, git }) {
+async function gitRefresh(ws, { all, paths, git }, source) {
   await gitStatus(ws);
   if (!ws.git.repo) return;
   await gitMarks(ws, all || git || paths.includes(ws.current?.path));
@@ -162,7 +163,11 @@ async function gitRefresh(ws, { all, paths, git }) {
   await gitPatch(ws, all || git || paths.includes(chosen?.path));
   if (all || git) {
     await railRead(ws);
+    execute('rail.count', {}, source);
     await gitRemote(ws);
+  } else {
+    const worktrees = railTouched(ws, paths);
+    if (worktrees.length > 0) execute('rail.count', { worktrees }, source);
   }
   if (all || git || changeTouched(ws, paths)) await changeRead(ws, true);
 }
@@ -195,20 +200,20 @@ function gitFileMarks(ws, file) {
 // ---- The screen ----
 
 // Shows the git view in place of the tree and the reader, its keys in the railroad; shown already, it stays as it is.
-async function gitShow(ws) {
+async function gitShow(ws, args, source) {
   if (gitShown(ws)) return;
   ws.git.before = ws.focus === 'bar' ? 'tree' : ws.focus;
   keepScroll(ws);
   ws.git.scrolled = document.querySelector('.ws-tree')?.scrollTop ?? 0;
   ws.screen = 'git';
   ws.focus = 'rail';
-  await gitReload(ws);
+  await gitReload(ws, source);
   await changeRead(ws, true);
 }
 
 // Shows staging, on the open end of the workspace's own checkout, wherever the user was.
-async function gitStaging(ws) {
-  await gitShow(ws);
+async function gitStaging(ws, source) {
+  await gitShow(ws, {}, source);
   if (!ws.git.repo) throw new Refusal('the workspace is in no git repo');
   railToOwn(ws);
 }
@@ -290,14 +295,14 @@ async function gitOpenFile(ws) {
 }
 
 // Reads the diff of the file open: the screen opens on it, in the list that holds its changes.
-async function gitDiff(ws) {
+async function gitDiff(ws, args, source) {
   if (!ws.current) throw new Refusal('no file is open');
   const file = ws.git.byPath.get(ws.current.path);
   if (!file) throw new Refusal(`${ws.current.path} has no changes against HEAD`);
   const side = file.unstaged ? 'unstaged' : 'staged';
   ws.git.side = side;
   ws.git.cursor[side] = file.path;
-  await gitStaging(ws);
+  await gitStaging(ws, source);
   ws.focus = 'git';
   await gitPatch(ws, false);
 }
@@ -310,12 +315,12 @@ function gitScroll(ws, direction) {
 // ---- The commit and the push ----
 
 // Takes the message as typed, or puts the keys in its field.
-async function gitMessage(ws, { message }) {
+async function gitMessage(ws, { message }, source) {
   if (message !== undefined) {
     ws.git.message = message;
     return;
   }
-  await gitStaging(ws);
+  await gitStaging(ws, source);
   ws.focus = 'message';
 }
 
@@ -324,7 +329,7 @@ function gitList(ws) {
 }
 
 // Runs a commit or a push, and says beside its button what it did or why git said no.
-async function gitSay(ws, area, act) {
+async function gitSay(ws, area, source, act) {
   try {
     const done = await act();
     ws.git.said = { area, ok: true, text: done.said };
@@ -332,23 +337,23 @@ async function gitSay(ws, area, act) {
     ws.git.said = { area, ok: false, text: error.message };
     throw error;
   }
-  await gitReload(ws);
+  await gitReload(ws, source);
 }
 
-async function gitCommit(ws) {
+async function gitCommit(ws, args, source) {
   if (ws.git.message.trim() === '') {
-    await gitMessage(ws, {});
+    await gitMessage(ws, {}, source);
     throw new Refusal('a commit needs a message');
   }
-  await gitStaging(ws);
-  await gitSay(ws, 'commit', () => ask('/api/git/commit', { message: ws.git.message }));
+  await gitStaging(ws, source);
+  await gitSay(ws, 'commit', source, () => ask('/api/git/commit', { message: ws.git.message }));
   ws.git.message = '';
   ws.focus = 'git';
 }
 
-async function gitPush(ws) {
-  await gitShow(ws);
-  await gitSay(ws, 'push', () => ask('/api/git/push', {}));
+async function gitPush(ws, args, source) {
+  await gitShow(ws, {}, source);
+  await gitSay(ws, 'push', source, () => ask('/api/git/push', {}));
 }
 
 // ---- The diff ----

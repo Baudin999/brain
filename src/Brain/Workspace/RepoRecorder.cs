@@ -7,8 +7,8 @@ namespace Brain.Workspace;
 /// Records the branches and worktrees of a repo as they come and go, and the rebases of its branches, in the repo's
 /// <see cref="RepoRecord"/>, while brain code is open on a project in it. It watches the git folder the worktrees share
 /// and never polls: 50 ms after git moved it looks at what is there and compares it with the record. What it sees go
-/// after its first look went just now, and takes that time. What was already gone at its first look went while nothing
-/// watched, and has no time; so has a worktree whose folder is gone while git still lists it, since only git's own
+/// after a good look went just now, and takes that time. What was already gone at its first look, or at the first after
+/// one that failed, went while nothing watched, and has no time; so has a worktree whose folder is gone while git still lists it, since only git's own
 /// removal is seen. The time of a branch's creation and of its rebases is git's own, from the branch's reflog.
 /// </summary>
 internal sealed partial class RepoRecorder : IDisposable
@@ -24,6 +24,8 @@ internal sealed partial class RepoRecorder : IDisposable
     private readonly ITimer looking;
     private readonly FileSystemWatcher? watch;
     private int due;
+
+    /// <summary>Whether the last look saw what git has, so what is gone at the next went in between.</summary>
     private bool looked;
     private bool ended;
 
@@ -80,7 +82,10 @@ internal sealed partial class RepoRecorder : IDisposable
         }
     }
 
-    /// <summary>Compares what git has now with the record. A look that fails is a record of its own, and the next one makes up for it.</summary>
+    /// <summary>
+    /// Compares what git has now with the record. A look that fails is a record of its own, and the next one is a first
+    /// look again: what it finds gone may have gone at any time since the last good one.
+    /// </summary>
     private void Look()
     {
         lock (gate)
@@ -91,14 +96,17 @@ internal sealed partial class RepoRecorder : IDisposable
             }
 
             Volatile.Write(ref due, 0);
+            var saw = false;
             try
             {
-                looked = records.Time("railroad", "look", null, See) || looked;
+                saw = records.Time("railroad", "look", null, See);
             }
             catch (Exception error) when (error is BrainException or IOException or UnauthorizedAccessException)
             {
                 // The record says the look failed.
             }
+
+            looked = saw;
         }
     }
 

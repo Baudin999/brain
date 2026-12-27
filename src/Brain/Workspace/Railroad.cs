@@ -25,9 +25,10 @@ internal sealed record RailBranch(string Name, string Tip, DateTimeOffset At);
 
 /// <summary>
 /// A landing on the default branch, from its reflog: the branch it named, the commit it ended on, and when. Count is how
-/// many commits of the default branch's own line it brought, the newest being the one it ended on.
+/// many commits of the default branch's own line it brought, the newest being the one it ended on, and Before is where the
+/// default branch was until then.
 /// </summary>
-internal sealed record RailLanding(string Name, string To, DateTimeOffset At, int Count);
+internal sealed record RailLanding(string Name, string Before, string To, DateTimeOffset At, int Count);
 
 /// <summary>
 /// What the railroad is drawn from, all read from git and from brain's record of the repo: the default branch's own
@@ -162,7 +163,7 @@ internal sealed class Railroad(string root, GitCalls calls, RepoRecord record, B
             }
 
             var at = DateTimeOffset.FromUnixTimeSeconds(move.At);
-            landings.Add(new RailLanding(branch, move.After, at, Count(move, places)));
+            landings.Add(new RailLanding(branch, move.Before, move.After, at, Count(move, places)));
         }
 
         return landings;

@@ -320,8 +320,8 @@ button.chip:is(:hover, [data-hover]):not(:disabled) { background: var(--select);
 .git-commit-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The railroad of a workspace's git view: a row for a commit or for a lane's head, and the tracks beside the rows. A lane
-   has its tone on its name, its track and its marks. A commit is a dot, a landing a ring, an open end a filled mark, and
-   a lane deleted without landing a cross on a dashed track. */
+   has its tone on its name, its track and its marks. A commit is a dot, a landing or a merged branch a ring, an
+   open end a filled mark, and a lane deleted without landing a cross on a dashed track. */
 
 [data-tone="0"] { --tone: var(--rail-0); }
 [data-tone="1"] { --tone: var(--rail-1); }
@@ -339,7 +339,7 @@ button.chip:is(:hover, [data-hover]):not(:disabled) { background: var(--select);
 .rail-track { fill: none; stroke: var(--tone); stroke-width: 2; }
 .rail-track[data-kind="deleted"] { stroke: var(--rail-gone); stroke-dasharray: 3 3; }
 .rail-node { fill: var(--tone); stroke: var(--canvas); stroke-width: 1.5; }
-.rail-node[data-kind="landing"] { fill: var(--canvas); stroke: var(--tone); stroke-width: 2; }
+.rail-node:is([data-kind="landing"], [data-kind="merged"]) { fill: var(--canvas); stroke: var(--tone); stroke-width: 2; }
 .rail-node[data-kind="deleted"] { fill: none; stroke: var(--rail-gone); stroke-width: 2; }
 
 /* The pane head: the head over a pane, or over a view's panes, ruled off from what scrolls under it. Its title leads in

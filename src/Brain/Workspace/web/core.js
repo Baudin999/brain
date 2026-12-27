@@ -87,20 +87,20 @@ class Refusal extends Error {}
 
 // plugin({ name, state, commands, keys, holds, hosted, views, renderers, kinds, refresh, start, opened, tone, entries,
 // marks }) adds a plugin. hosted lists the plugin's commands the host may execute, with the arguments it gives. state
-// becomes the workspace's part under name. A command is { name, title, budget, run(workspace, args) }; budget is in
-// milliseconds, one frame unless it says, and Infinity for one that waits on the network. A key is { key, focus,
-// command, args(workspace), when(workspace) }; focus is tree, reader, bar, a plugin's own or * for any. holds lists the
-// plugin's own foci that hold every key, as a page over the whole window does: in one, only its keys apply. A view is {
-// slot, name, draw(workspace), painted(host) }, its slot side, main, overlay, status or screen; a screen view is drawn
-// while the workspace's screen is its name, instead of the side and the main slot. A renderer is { name, rank,
-// test(file, workspace), draw(file, workspace) }; of those that take a file the highest rank draws it. A kind of buffer
-// is { name, focus, label(buffer), close(ws, buffer) }: the focus the main pane has while one is current, the name its
-// tab shows, and what closing its tab does past dropping it, such as ending a terminal's shell. refresh(workspace,
-// changes) runs when files changed on disk or git moved, start(workspace) once the window has its session and
-// opened(workspace) once a file opened. tone(workspace, path) says what a path is, such as changed, or null;
-// entries(workspace, folder) lists entries a folder no longer holds on disk, such as a deleted file; marks(workspace,
-// file) gives the current file's marked lines, { lines: [{ from, to, tone }], gaps: [line] }, lines counted from 0 and
-// a gap before the line it names, or null.
+// becomes the workspace's part under name. A command is { name, title, budget, run(workspace, args, source) }, where
+// source is one of FROM; budget is in milliseconds, one frame unless it says, and Infinity for one that waits on the
+// network. A key is { key, focus, command, args(workspace), when(workspace) }; focus is tree, reader, bar, a plugin's
+// own or * for any. holds lists the plugin's own foci that hold every key, as a page over the whole window does: in
+// one, only its keys apply. A view is { slot, name, draw(workspace), painted(host) }, its slot side, main, overlay,
+// status or screen; a screen view is drawn while the workspace's screen is its name, instead of the side and the main
+// slot. A renderer is { name, rank, test(file, workspace), draw(file, workspace) }; of those that take a file the
+// highest rank draws it. A kind of buffer is { name, focus, label(buffer), close(ws, buffer) }: the focus the main pane
+// has while one is current, the name its tab shows, and what closing its tab does past dropping it, such as ending a
+// terminal's shell. refresh(workspace, changes) runs when files changed on disk or git moved, start(workspace) once the
+// window has its session and opened(workspace) once a file opened. tone(workspace, path) says what a path is, such as
+// changed, or null; entries(workspace, folder) lists entries a folder no longer holds on disk, such as a deleted file;
+// marks(workspace, file) gives the current file's marked lines, { lines: [{ from, to, tone }], gaps: [line] }, lines
+// counted from 0 and a gap before the line it names, or null.
 function plugin(added) {
   if (added.state) workspace[added.name] = added.state;
   for (const command of added.commands || []) commands.set(command.name, command);
@@ -171,7 +171,7 @@ async function execute(name, args = {}, source = FROM.key, at = performance.now(
   let outcome = 'ok';
   try {
     workspace.problem = null;
-    await command.run(workspace, args);
+    await command.run(workspace, args, source);
   } catch (error) {
     outcome = 'failed';
     if (error instanceof Refusal) outcome = 'refused';
@@ -425,8 +425,8 @@ async function back(ws) {
 }
 
 // Files changed on disk, git moved, or a key asked: the open file reads again when it changed, and each plugin
-// refreshes its part.
-async function refresh(ws, changes) {
+// refreshes its part, told what asked.
+async function refresh(ws, changes, source) {
   const all = changes.all !== false;
   const paths = changes.paths || [];
   const git = changes.git === true;
@@ -434,7 +434,7 @@ async function refresh(ws, changes) {
     if (!isFile(buffer)) continue;
     if (all || paths.includes(buffer.path)) buffer.file = await ask(`/api/file?path=${encodeURIComponent(buffer.path)}`);
   }
-  for (const refresher of refreshers) await refresher(ws, { all, paths, git });
+  for (const refresher of refreshers) await refresher(ws, { all, paths, git }, source);
 }
 
 function nextFocus(ws) {

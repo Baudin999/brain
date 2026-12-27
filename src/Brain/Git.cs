@@ -148,9 +148,10 @@ internal static class Git
     /// The text of each object, named as <c>commit:path</c> with the path from the repo's top, read by one git process;
     /// null for an object git does not have, which git says on stdout. A git that fails or answers too few is a failure.
     /// </summary>
+    // navarone: 0000085
     public static IReadOnlyList<string?> Blobs(string directory, IReadOnlyList<string> objects)
     {
-        using var process = Start(directory, [CatFile, "--batch"], input: true);
+        using var process = StartFed(directory, CatFile, "--batch");
         using var watch = new Watch(process);
         var errors = process.StandardError.ReadToEndAsync();
         var asked = Task.Run(() =>
@@ -189,7 +190,7 @@ internal static class Git
     /// </summary>
     public static IReadOnlySet<string> Ignored(string directory, IReadOnlyList<string> paths)
     {
-        using var process = Start(directory, ["check-ignore", "-z", "--stdin"], input: true);
+        using var process = StartFed(directory, "check-ignore", "-z", "--stdin");
         using var watch = new Watch(process);
         var errors = process.StandardError.ReadToEndAsync();
         var asked = Task.Run(() =>
@@ -394,7 +395,7 @@ internal static class Git
     /// </summary>
     internal static GitRun RunWith(string directory, string? index, params string[] arguments)
     {
-        using var process = Start(directory, arguments, input: false, index);
+        using var process = Start(Asked(directory, arguments, index));
         using var watch = new Watch(process);
         var errors = process.StandardError.ReadToEndAsync();
         var output = process.StandardOutput.ReadToEnd();
@@ -403,19 +404,28 @@ internal static class Git
         return new GitRun(process.ExitCode, output, errors.Result);
     }
 
-    /// <summary>
-    /// Starts git in <paramref name="directory"/>, its messages in English so <see cref="GitRun.NotARepo"/> reads them. It
-    /// never asks for a password on a terminal: a push that needs one fails and says why.
-    /// </summary>
-    private static Process Start(string directory, IReadOnlyList<string> arguments, bool input, string? index = null)
+    /// <summary>Starts git in <paramref name="directory"/> with its input open, in UTF-8, for the caller to write to and close.</summary>
+    private static Process StartFed(string directory, params string[] arguments)
     {
-        var start = new ProcessStartInfo(Executable)
+        var start = Asked(directory, arguments);
+        start.RedirectStandardInput = true;
+        start.StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        return Start(start);
+    }
+
+    /// <summary>
+    /// How git is asked in <paramref name="directory"/>, its messages in English so <see cref="GitRun.NotARepo"/> reads
+    /// them. It never asks for a password on a terminal: a push that needs one fails and says why. It never checks a
+    /// commit's signature for a log, whatever the user's config says: what gpg says of one would stand among the commits.
+    /// </summary>
+    private static ProcessStartInfo Asked(string directory, string[] arguments, string? index = null)
+    {
+        string[] first = [InDirectory, directory, "-c", "log.showSignature=false"];
+        var start = new ProcessStartInfo(Executable, [.. first, .. arguments])
         {
-            RedirectStandardInput = input,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
-            StandardInputEncoding = input ? new UTF8Encoding(encoderShouldEmitUTF8Identifier: false) : null,
         };
         start.Environment["LC_ALL"] = "C";
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";
@@ -424,13 +434,11 @@ internal static class Git
             start.Environment["GIT_INDEX_FILE"] = index;
         }
 
-        start.ArgumentList.Add(InDirectory);
-        start.ArgumentList.Add(directory);
-        foreach (var argument in arguments)
-        {
-            start.ArgumentList.Add(argument);
-        }
+        return start;
+    }
 
+    private static Process Start(ProcessStartInfo start)
+    {
         try
         {
             return Process.Start(start) ?? throw BrainException.Failed("git did not start; install git or put it on PATH");

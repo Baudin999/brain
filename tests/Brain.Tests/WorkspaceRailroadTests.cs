@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using Brain.Windows;
@@ -75,6 +76,13 @@ public sealed partial class WorkspaceServerTests
             await window.Until("workspace.git.said?.area + ' ' + workspace.git.said?.ok + ' ' + workspace.git.ahead", "push true 0").ConfigureAwait(false);
             Assert.Equal("Name the lens\n", TempBrain.Git(remote, "log", "-1", "--format=%s", "main"));
 
+            await window.Press("Enter", "Enter").ConfigureAwait(false);
+            await window.Until("workspace.focus", "git").ConfigureAwait(false);
+            await window.Press("s", "KeyS").ConfigureAwait(false);
+            await window.Until(Staged, "src/Fold.cs").ConfigureAwait(false);
+            await window.Press("l", "KeyL").ConfigureAwait(false);
+            await window.Press("s", "KeyS").ConfigureAwait(false);
+            await window.Until(Staged + " + ' / ' + " + Unstaged, " / src/Fold.cs").ConfigureAwait(false);
             await window.Click("[data-side=\"unstaged\"] .row.git-file", 1).ConfigureAwait(false);
             await window.Click(".ws-git-toggle .button", 1).ConfigureAwait(false);
             await window.Until(Staged, "src/Fold.cs").ConfigureAwait(false);
@@ -143,4 +151,106 @@ public sealed partial class WorkspaceServerTests
             await window.DisposeAsync().ConfigureAwait(false);
         }
     }
+
+    /// <summary>
+    /// Each other worktree's row says first how much is uncommitted in it: as the view shows, as a file changes in one
+    /// inside the folder, and after F5 for one outside it. A pick by the mouse is recorded as a click.
+    /// </summary>
+    [WindowFact]
+    public async Task EachWorktreesRowSaysHowMuchIsUncommittedInItAndFollowsIt()
+    {
+        await File.AppendAllTextAsync(Path.Combine(project, ".gitignore"), "trees/\n").ConfigureAwait(false);
+        TempBrain.CommitAll(project);
+        TempBrain.Git(project, "branch", "-M", "main");
+        var inside = Path.Combine(project, "trees", "inside");
+        var outside = Path.Combine(brain.Root, "outside");
+        TempBrain.Git(project, "worktree", "add", "-q", "-b", "inside", inside);
+        TempBrain.Git(project, "worktree", "add", "-q", "-b", "outside", outside);
+        await File.WriteAllTextAsync(Path.Combine(inside, "one.md"), "One\n").ConfigureAwait(false);
+        var window = await Headless.Open(await Launch().ConfigureAwait(false), Path.Combine(brain.Root, "chromium")).ConfigureAwait(false);
+        try
+        {
+            await window.Until("workspace.git.repo", "true").ConfigureAwait(false);
+            await window.Press("g", "KeyG", modifiers: 2).ConfigureAwait(false);
+            await window.Until(Note("inside"), "1 file uncommitted · worktree").ConfigureAwait(false);
+            await window.Until(Note("outside"), "nothing uncommitted · worktree").ConfigureAwait(false);
+
+            await File.WriteAllTextAsync(Path.Combine(inside, "two.md"), "Two\n").ConfigureAwait(false);
+            await window.Until(Note("inside"), "2 files uncommitted · worktree").ConfigureAwait(false);
+
+            await File.WriteAllTextAsync(Path.Combine(outside, "three.md"), "Three\n").ConfigureAwait(false);
+            await window.Press("F5", "F5").ConfigureAwait(false);
+            await window.Until(Note("outside"), "1 file uncommitted · worktree").ConfigureAwait(false);
+
+            await ClickRow(window, "commit").ConfigureAwait(false);
+            await window.Until("workspace.records.findLast((record) => record.name === 'change.read')?.source", "click").ConfigureAwait(false);
+            Assert.True(window.Exceptions.Count == 0, string.Join('\n', window.Exceptions));
+        }
+        finally
+        {
+            await window.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Two worktrees on no branch, deleted at the same commit, are two rows: the keys step through both, one is selected
+    /// at a time, and each shows its own story. A merged branch's name heads its lane, and its story says when it merged.
+    /// </summary>
+    [WindowFact]
+    public async Task LanesDeletedAtOneCommitAreRowsOfTheirOwnAndAMergedBranchIsNamed()
+    {
+        TempBrain.CommitAll(project);
+        TempBrain.Git(project, "branch", "-M", "main");
+        TempBrain.Git(project, "switch", "-q", "-c", "side");
+        TempBrain.Git(project, "commit", "-q", "--allow-empty", "-m", "Side");
+        TempBrain.Git(project, "switch", "-q", "main");
+        TempBrain.Git(project, "merge", "-q", "--no-ff", "--no-edit", "side");
+        TempBrain.Git(project, "branch", "-q", "-D", "side");
+        var head = TempBrain.Git(project, "rev-parse", "HEAD").Trim();
+        var record = new RepoRecord(brain.Home, Path.Combine(project, ".git"));
+        record.Make();
+        record.Update((lives) => new RepoLives(lives.Branches, [Gone("first", head), Gone("second", head), Gone("second", head)]));
+        var window = await Headless.Open(await Launch().ConfigureAwait(false), Path.Combine(brain.Root, "chromium")).ConfigureAwait(false);
+        try
+        {
+            await window.Until("workspace.git.repo", "true").ConfigureAwait(false);
+            await window.Press("g", "KeyG", modifiers: 2).ConfigureAwait(false);
+            await window.Until("document.querySelectorAll('.row.rail[data-kind=\"deleted\"]').length", "3").ConfigureAwait(false);
+            await window.Until("new Set([...document.querySelectorAll('.row.rail')].map((row) => row.dataset.key)).size === document.querySelectorAll('.row.rail').length", "true").ConfigureAwait(false);
+            for (var at = 1; at <= 4; at++)
+            {
+                await window.Press("j", "KeyJ").ConfigureAwait(false);
+                await window.Until("[...document.querySelectorAll('.row.rail')].map((row, at) => [row.getAttribute('aria-selected'), at]).filter(([selected]) => selected === 'true').map(([, at]) => at).join()", at.ToString(CultureInfo.InvariantCulture)).ConfigureAwait(false);
+            }
+
+            foreach (var name in new[] { "first", "second" })
+            {
+                await window.Eval($"[...document.querySelectorAll('.row.rail')].find((row) => row.querySelector('.rail-name')?.textContent === '{name}').click()").ConfigureAwait(false);
+                await window.Until("document.querySelector('.ws-change .pane-title')?.textContent", name).ConfigureAwait(false);
+            }
+
+            await window.Until(Note("side"), "merged · branch deleted").ConfigureAwait(false);
+            await ClickRow(window, "merged").ConfigureAwait(false);
+            await window.Until("/^Merged, .*Branch deleted, at a time nothing saw$/s.test(document.querySelector('.ws-change-story')?.textContent.trim())", "true").ConfigureAwait(false);
+            Assert.True(window.Exceptions.Count == 0, string.Join('\n', window.Exceptions));
+        }
+        finally
+        {
+            await window.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Clicks the first row of <paramref name="kind"/>, brought into view first: the tests' window is low.</summary>
+    private static async Task ClickRow(Headless window, string kind)
+    {
+        var row = $".row.rail[data-kind=\"{kind}\"]";
+        await window.Eval($"document.querySelector('{row}').scrollIntoView({{ block: 'nearest' }})").ConfigureAwait(false);
+        await window.Click(row, 1).ConfigureAwait(false);
+    }
+
+    private WorktreeLife Gone(string name, string head) =>
+        new(Path.Combine(brain.Root, name), null, head, null) { Deleted = true };
+
+    private static string Note(string lane) =>
+        $"[...document.querySelectorAll('.row.rail')].find((row) => row.querySelector('.rail-name')?.textContent === '{lane}')?.querySelector('.rail-note').textContent";
 }

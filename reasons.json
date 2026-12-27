@@ -633,9 +633,13 @@
       "id": "0000085",
       "check": "split-complexity",
       "symbol": "brain::Brain.Git.Blobs(string, IReadOnlyList\u003Cstring\u003E)",
-      "fingerprint": "f6830b33f25758223e474909131cbce189e1976aef4a1d37a18fce21e419faee",
+      "fingerprint": "4f26da7a5bb3d9bb969253e0b48d6476130d8722618eb4e6ab525566bcb2c238",
       "value": 13,
-      "resolution": null
+      "resolution": {
+        "reason": "Blobs talks to one git process and judges how it ended; Read and ReadLine know the format git cat-file --batch answers in, a header line and then exactly as many bytes as it names. The limits lie between the two: Blobs decides what a stopped, failed or short answer means, and Read decides only which object is a text and which is not there. One method of both would mix the pipe\u0027s waits, whose order matters, with counting bytes.",
+        "fingerprint": "4f26da7a5bb3d9bb969253e0b48d6476130d8722618eb4e6ab525566bcb2c238",
+        "value": 13
+      }
     },
     {
       "id": "0000086",
@@ -928,14 +932,6 @@
         "fingerprint": "e4205b23d133eb03a6e5af43e6662a0487a1a0a5912ec67d2e3a63d4f266274a",
         "value": 1
       }
-    },
-    {
-      "id": "0000125",
-      "check": "control-coupling",
-      "symbol": "brain::Brain.Git.Start(string, IReadOnlyList\u003Cstring\u003E, bool, string)",
-      "fingerprint": "70524dc868a742ddcdb70680b957692b4d3f37c7e4a4b7d02990fe59f60c0dd8",
-      "value": 1,
-      "resolution": null
     },
     {
       "id": "0000126",
@@ -2573,11 +2569,11 @@
       "id": "0000326",
       "check": "split-complexity",
       "symbol": "brain::Brain.Workspace.RailPlan.Draw()",
-      "fingerprint": "2c78affd413b3b26a0c24a0de64f5f2aecf3fd184e889151069a7bf313a386cf",
+      "fingerprint": "e4600503835ee01693ee39fa8ce63b50879178581223fd3d0a0dd77c0277e859",
       "value": 39,
       "resolution": {
-        "reason": "Draw lays out in the order the railroad is read: DrawLine walks the default branch with AddLanding, AddCommit and AddMerged, one per kind of row, and MergedName reads a merge\u0027s subject; DrawBeside gives each lane beside it its commits with Walk, what it left with LeftAt, and its place with Place and PlaceOf; DrawMainEnd and HeadKind name the heads. Which lanes stand beside is RailBeside\u0027s and the columns are RailColumns\u0027s. What is left is one job, the order of rows, whose cases are the kinds of row there are.",
-        "fingerprint": "2c78affd413b3b26a0c24a0de64f5f2aecf3fd184e889151069a7bf313a386cf",
+        "reason": "Draw tells the layout as four steps, and the decisions are the rules of the picture, each kept where it is told: DrawLine walks the default branch and AddLanding and AddCommit put its rows down; AddMerged names the branch a merge brought in, by the reflog or by MergedName, and gives it a head row; Walk says where a lane stops; DrawBeside asks LeftAt for the fork and Place and PlaceOf for the height of each lane beside the line; HeadKind and DrawMainEnd say what stands at a head. The added merged head is one row in AddMerged and no new branch elsewhere.",
+        "fingerprint": "e4600503835ee01693ee39fa8ce63b50879178581223fd3d0a0dd77c0277e859",
         "value": 39
       }
     },
@@ -2585,11 +2581,11 @@
       "id": "0000327",
       "check": "split-complexity",
       "symbol": "brain::Brain.Workspace.Railroad.Read(int)",
-      "fingerprint": "ec79ffc1cf1bbc972e1717206c2c475126075f136a4f847d371c9f74a8883ad6",
+      "fingerprint": "540c4cdac1d9107e761ba1b338172ad906ed773fa838f21b86d7f21116a41e69",
       "value": 21,
       "resolution": {
-        "reason": "Read gathers the facts one git call at a time: Branches lists the branches with their upstreams, Commits parses a log, ByHash indexes it, Merged reads what the merges brought in, Landings and Merges read the default branch\u0027s moves, with Count for how far a landing reaches and Named for the branch a move names, and OwnCheckout finds the checkout the workspace is in. Each is one question and its parse, and RailPlan decides nothing here.",
-        "fingerprint": "ec79ffc1cf1bbc972e1717206c2c475126075f136a4f847d371c9f74a8883ad6",
+        "reason": "Read asks git once for each kind of fact and hands them all to RailPlan. Each helper turns one answer of git into one kind of fact: Commits and ByHash read the log, Branches the refs, Landings and its Count the default branch\u0027s fast-forwards with the commit each began from, Merges and Merged the merge commits, Named a call that names what it refuses, OwnCheckout the checkout the workspace is in. No helper calls for a decision another one took.",
+        "fingerprint": "540c4cdac1d9107e761ba1b338172ad906ed773fa838f21b86d7f21116a41e69",
         "value": 21
       }
     },
@@ -2597,24 +2593,24 @@
       "id": "0000328",
       "check": "split-complexity",
       "symbol": "brain::Brain.Workspace.RailroadCalls.Answer(HttpListenerRequest, HttpListenerResponse, string)",
-      "fingerprint": "ea70fece0851e24a281da9f3b9049dd8605d14c9e1115dc7a7e358df567ec968",
-      "value": 13,
+      "fingerprint": "0b8ada5b31b3b9d1267513bfd425e8beac0a100c82527e94434b6773330d6255",
+      "value": 20,
       "resolution": {
-        "reason": "Answer is a route table of five GETs, one line each. Count refuses a count that is no number and Worktree refuses a folder that is no worktree of this repo: both are checks at the boundary, before anything is read.",
-        "fingerprint": "ea70fece0851e24a281da9f3b9049dd8605d14c9e1115dc7a7e358df567ec968",
-        "value": 13
+        "reason": "Answer is the table of the calls: a case for each address, all of one form. The counts brought their own: Uncommitted picks the worktrees asked for, and CountIn asks one of them and answers null when its folder is gone or git refuses, so the others still count. Worktree refuses a folder that is not of this repo, and Count refuses a count that is not a number; both are the boundary\u0027s checks of what the window sent.",
+        "fingerprint": "0b8ada5b31b3b9d1267513bfd425e8beac0a100c82527e94434b6773330d6255",
+        "value": 20
       }
     },
     {
       "id": "0000329",
       "check": "split-complexity",
       "symbol": "brain::Brain.Workspace.RepoRecorder.Start(string, string, Records, TimeProvider)",
-      "fingerprint": "39e94367d40e5420e5279a14cd7dc782b99f91a88fc4e8120ac58671f454eebe",
-      "value": 36,
+      "fingerprint": "4cb69f84b5f67f85e8ceb3384a3e82436c6704066493e4a536841b44c7b251e6",
+      "value": 35,
       "resolution": {
-        "reason": "Start makes the recorder, and the rest runs on git\u0027s moves: Moved and Soon turn a burst of file events into one look, Look records it and survives a failure, See asks git what stands, Branches and Worktrees bring each list of lives up to that, one case per thing that can have happened to a life, Life reads a branch\u0027s reflog and Base asks where a lane left. They share only the timer that calls them; inlined they would be one method from a file event to a merge base.",
-        "fingerprint": "39e94367d40e5420e5279a14cd7dc782b99f91a88fc4e8120ac58671f454eebe",
-        "value": 36
+        "reason": "Start only makes the recorder; what it adds up is the recorder\u0027s whole life. Soon and Moved gather a burst of changes into one look, Look guards the look and keeps whether it saw, so a failed one makes the next a first look again, See reads git, and Branches, Life, Base and Worktrees each hold one rule of how a life begins, moves and ends. Those rules are what the record promises about times, and one method of them all would hide which rule gave a time.",
+        "fingerprint": "4cb69f84b5f67f85e8ceb3384a3e82436c6704066493e4a536841b44c7b251e6",
+        "value": 35
       }
     },
     {
@@ -2665,12 +2661,12 @@
       "id": "0000336",
       "check": "split-complexity",
       "symbol": "brain::Brain.Workspace.RailColumns.Draw(IReadOnlyDictionary\u003Cstring, RowDraft\u003E)",
-      "fingerprint": "2a2a427995d62cba0654ab2df34565ad1976f46c287816cfce81a468af4c858b",
-      "value": 20,
+      "fingerprint": "a74ff16a828c7553c8d7c9a1caf2e8f9e774f45ad1913e4cabba509705025cf2",
+      "value": 21,
       "resolution": {
-        "reason": "Draw numbers the lanes and rows, ties each lane to the row it left, and maps both to what the window reads. Columns gives each lane the first column free; EndOf, ColumnOf and the two Drawn only say what is null for a lane that joined or left nothing. The passes run in order because each needs the numbers of the one before.",
-        "fingerprint": "2a2a427995d62cba0654ab2df34565ad1976f46c287816cfce81a468af4c858b",
-        "value": 20
+        "reason": "Draw gives each lane a column in one pass over the rows, and Columns, the pass itself, reads as a sweep that frees a column where EndOf says its lane ends. ColumnOf and the two Drawn methods only write the drafts out in the form the window reads, with the null a lane without a fork or a join has, and where its change is counted from.",
+        "fingerprint": "a74ff16a828c7553c8d7c9a1caf2e8f9e774f45ad1913e4cabba509705025cf2",
+        "value": 21
       }
     },
     {

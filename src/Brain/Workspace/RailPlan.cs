@@ -93,6 +93,7 @@ internal sealed partial class RailPlan
         {
             To = landing.To,
             From = facts.Line[end - 1].FirstParent,
+            Since = landing.Before,
         };
         lane.Events.AddRange(stories.OfLanding(landing));
         lanes.Add(lane);
@@ -119,6 +120,7 @@ internal sealed partial class RailPlan
         }
     }
 
+    /// <summary>The lane of a branch a merge commit brought in, under that commit: its head, with its name, and its commits.</summary>
     private void AddMerged(BlockDraft block, RailCommit merge, RowDraft row, string tip)
     {
         var name = facts.Merges.GetValueOrDefault(merge.Hash) ?? MergedName(merge.Subject);
@@ -129,8 +131,9 @@ internal sealed partial class RailPlan
             return;
         }
 
-        lane.Events.AddRange(stories.OfMerge(name, tip));
+        lane.Events.AddRange(stories.OfMerge(name, tip, merge.At));
         lanes.Add(lane);
+        Add(block, new RowDraft(RailRow.Merged, lane, null, merge.At));
         foreach (var commit in commits)
         {
             AddCommit(block, lane, commit);

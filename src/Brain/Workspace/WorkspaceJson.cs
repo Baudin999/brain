@@ -88,7 +88,7 @@ internal sealed record GitRailroad(string? Default, IReadOnlyList<RailLane> Lane
 /// One lane of the railroad: the default branch, which is lane 0, an open branch or worktree, a landing, a merge, or a
 /// branch or worktree that was deleted without landing. Name is its branch, or null for a worktree on none; Worktree is
 /// the folder of its worktree while it stands, and Own says that is the checkout the workspace is in. To is the commit
-/// it ends on and From the one it left, null while that is not known. It stands in Column from row Top to row Bottom.
+/// it ends on and From the one its work began from, null while that is not known. It stands in Column from row Top to row Bottom.
 /// It joins another lane's track in row JoinRow at JoinColumn, null for one that joined none, and left one in row
 /// ForkRow at ForkColumn, null when that row is older than those read. Events tell its story, the oldest first.
 /// </summary>
@@ -116,22 +116,23 @@ internal sealed record RailLane(
 }
 
 /// <summary>
-/// One thing that happened to a lane: it was created, rebased onto the commit What, landed, its branch was deleted, or
-/// its worktree What was. At is null when nothing saw when.
+/// One thing that happened to a lane: it was created, rebased onto the commit What, landed, merged, its branch was
+/// deleted, or its worktree What was. At is null when nothing saw when.
 /// </summary>
 internal sealed record RailEvent(string Kind, DateTimeOffset? At, string? What)
 {
     public const string Created = "created";
     public const string Rebased = "rebased";
     public const string Landed = "landed";
+    public const string Merged = "merged";
     public const string BranchDeleted = "branch deleted";
     public const string WorktreeDeleted = "worktree deleted";
 }
 
 /// <summary>
 /// One row of the railroad, its node in Column: a commit of its lane, or the head of a lane, which is the open end of a
-/// worktree, the name of a branch without one, the landing of a lane on the default branch, or the end of a lane that
-/// was deleted.
+/// worktree, the name of a branch without one, the landing of a lane on the default branch, the name of a merged one
+/// under its merge commit, or the end of a lane that was deleted.
 /// </summary>
 internal sealed record RailRow(string Kind, int Lane, int Column, string? Hash, string? Subject, DateTimeOffset? At)
 {
@@ -139,8 +140,15 @@ internal sealed record RailRow(string Kind, int Lane, int Column, string? Hash, 
     public const string End = "end";
     public const string Branch = "branch";
     public const string Landing = "landing";
+    public const string Merged = "merged";
     public const string Deleted = "deleted";
 }
+
+/// <summary>
+/// How many files are uncommitted in a worktree, in the workspace's folder of it. Cut says there are more than were
+/// counted.
+/// </summary>
+internal sealed record WorktreeCount(string Worktree, int Files, bool Cut);
 
 /// <summary>The file a window stages or unstages.</summary>
 internal sealed record GitPath(string? Path);
@@ -177,6 +185,7 @@ internal sealed record TerminalCall(string? Id, string? Data, int Columns, int R
 [JsonSerializable(typeof(GitRemote))]
 [JsonSerializable(typeof(GitChange))]
 [JsonSerializable(typeof(GitRailroad))]
+[JsonSerializable(typeof(List<WorktreeCount>))]
 [JsonSerializable(typeof(GitPath))]
 [JsonSerializable(typeof(GitMessage))]
 [JsonSerializable(typeof(GitDone))]
