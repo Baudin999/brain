@@ -12,7 +12,7 @@ brain code has its own windows and server, apart from brain's window, and it is 
 - brain ui is there for alerts and node review, used by product owners and senior developers.
 - brain code, one window per project, is how developers work with agents, asking them to actually do the work, and where they read the code those agents work in. The workspace and Navarone are folded into it.
 
-The workspace keeps its own server for its folder; a project's brain code window is only the aggregation that shows it. A session's conversation and its folder's workspace are tabs in the same strip brain ui uses, and a side by side view, which a toggle turns on and off, shows the two at once. Navarone's clashes are seen and judged through the workspace, not in brain ui.
+The workspace keeps its own server for its folder; a project's brain code window is only the aggregation that shows it. A session's conversation, its folder's workspace and git are three views, tabs in the same strip brain ui uses. Side by side, which a toggle turns on and off, shows the conversation with either the workspace or git, and the tabs select which. On a smaller screen the user toggles between the three. Navarone's clashes are seen and judged through the workspace, not in brain ui.
 
 A sitting in brain ui is not the same as a brain code session. The questions an agent asks and the commands it hands over belong in brain code, as does the open agent asking for input before it sends a builder: that never goes through brain ui.
 

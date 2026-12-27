@@ -7,8 +7,7 @@ session: eb2b8519-f279-4098-a18e-cfb794315943
 ---
 # brain code is one window per project, holding that project's sessions; brain ui is the one shared window
 
-brain code is project based. A project is a folder the user opens with his project opener, SUPER+SHIFT+P, the same
-folder brain workspace opens its window over. Each project has its own brain code window. A `brain code` over a project
+brain code is project based. A project is a folder the user opens with his project opener, SUPER+SHIFT+P. Each project has its own brain code window. A `brain code` over a project
 whose window is open adds a session to that window, shows it and brings the window forward; over a project with no
 window it opens a new one. Two projects are two windows, side by side on their own workspaces, and opening one never
 pulls the other's window away. Inside a window the sessions are listed on the side, several alive at once, and its
